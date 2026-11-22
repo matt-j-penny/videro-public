@@ -1,7 +1,7 @@
 {
-  "name": "palmier-pro-mcpb-shim",
+  "name": "vidiot-mcpb-shim",
   "version": "0.2.0",
   "private": true,
-  "description": "Stdio→HTTP shim packaged inside palmier-pro.mcpb for Claude Desktop. Reconnects indefinitely across Vidiot restarts.",
+  "description": "Stdio→HTTP shim packaged inside vidiot.mcpb for Claude Desktop. Reconnects indefinitely across Vidiot restarts.",
   "main": "index.js"
 }

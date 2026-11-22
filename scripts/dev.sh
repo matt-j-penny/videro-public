@@ -25,7 +25,7 @@ echo "Streaming OSLog (subsystem=com.vidiot.app). Ctrl-C to quit app and stop." 
 echo >&2
 
 cleanup() {
-    pid=$(pgrep -f "Vidiot.app/Contents/MacOS/PalmierPro" | head -1 || true)
+    pid=$(pgrep -f "Vidiot.app/Contents/MacOS/Vidiot" | head -1 || true)
     if [ -n "$pid" ]; then
         osascript -e 'quit app "Vidiot"' 2>/dev/null || kill "$pid" 2>/dev/null || true
     fi

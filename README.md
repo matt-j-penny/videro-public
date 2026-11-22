@@ -1,121 +1,49 @@
-<div align="center">
-
 # Vidiot
 
-**The video editor built for AI.**
+An AI-native video editor for Mac. You and your agent edit and generate video together inside the timeline.
 
-Vidiot is a modified fork of [Palmier Pro](https://github.com/palmier-io/palmier-pro), taken from its last GPLv3 source commit (`8805801`, 24 August 2026) and changed since 22 November 2026. It is not affiliated with Palmier, Inc. The rest of this README is Palmier Pro's and describes the upstream app.
+Requires macOS 26 (Tahoe) on Apple Silicon.
 
-<sub><i>Requires macOS 26 (Tahoe) on Apple Silicon</i></sub>
+## Status
 
-<a href="https://x.com/Palmier_io"><img src="https://img.shields.io/badge/Follow-%40Palmier__io-000000?style=flat&logo=x&logoColor=white" alt="Follow on X" /></a>
-<a href="https://discord.com/invite/SMVW6pKYmg"><img src="https://img.shields.io/badge/Join-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Join Discord" /></a>
-<a href="https://www.ycombinator.com/companies/palmier"><img src="https://img.shields.io/badge/Y%20Combinator-S24-orange" alt="Y Combinator S24" /></a>
-<br />
-<a href="https://trendshift.io/repositories/41342?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-41342" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/41342" alt="palmier-io%2Fpalmier-pro | Trendshift" width="250" height="55"/></a>
+Vidiot is an early fork. The changes made since forking have not yet been compiled or tested, and there are no releases. Sign-in, credits, and cloud AI generation need a backend, which this repository does not include.
 
-<p>
-  <strong>English</strong> ·
-  <a href="docs/readme/README.es.md">Español</a> ·
-  <a href="docs/readme/README.zh-CN.md">简体中文</a> ·
-  <a href="docs/readme/README.zh-TW.md">繁體中文</a> ·
-  <a href="docs/readme/README.ja.md">日本語</a> ·
-  <a href="docs/readme/README.ko.md">한국어</a> ·
-  <a href="docs/readme/README.vi.md">Tiếng Việt</a> ·
-  <a href="docs/readme/README.hi.md">हिन्दी</a> ·
-  <a href="docs/readme/README.bn.md">বাংলা</a> ·
-  <a href="docs/readme/README.ar.md">العربية</a> ·
-  <a href="docs/readme/README.it.md">Italiano</a> ·
-  <a href="docs/readme/README.pt-BR.md">Português (Brasil)</a> ·
-  <a href="docs/readme/README.fr.md">Français</a> ·
-  <a href="docs/readme/README.ru.md">Русский</a> ·
-  <a href="docs/readme/README.tr.md">Türkçe</a>
-</p>
+## Build
 
-</div>
+You need Xcode 26 and the Swift 6.2 toolchain.
 
-<img src="./assets/palmier-ui.png" alt="Palmier Pro UI" width="900" />
+```bash
+git clone https://github.com/matt-j-penny/vidiot
+cd vidiot
+swift build
+swift run
+```
 
----
+For a bundled debug build that launches the `.app` and streams its log:
 
-Palmier Pro is an open source video editor for Mac. You and your agent can generate and edit videos together inside the timeline.
+```bash
+./scripts/dev.sh
+```
 
-### Swift-native video editor
-
-We built Palmier Pro from scratch with Swift. The north star is Premiere Pro, with our take on integrating AI into the workflow.
-
-### Built-in Generative AI
-
-Generate videos and images with SOTA models like Seedance, Kling, Nano Banana Pro inside the timeline editor.
-
-### Integrates with your agents
-
-Connects your Claude/Codex/Cursor via MCP, or use the in-app agent to work on the same project together.
+Run the tests with `swift test`.
 
 ## MCP server
 
-When the app is open, it exposes an MCP server at `http://127.0.0.1:19789/mcp` via HTTP. To connect:
+Vidiot runs a local MCP server while it is open, so an agent can read the timeline, edit clips, and manage tracks.
 
-**Claude Code**
 ```bash
-claude mcp add --transport http palmier-pro http://127.0.0.1:19789/mcp
+claude mcp add --transport http vidiot http://127.0.0.1:19789/mcp
 ```
 
-**Codex**
 ```bash
-codex mcp add palmier-pro --url http://127.0.0.1:19789/mcp
+codex mcp add vidiot --url http://127.0.0.1:19789/mcp
 ```
 
-**Cursor**
+## Origin and license
 
-The easiest way is go inside the app `Help` -> `MCP Instructions` -> `Install in Cursor`, or install manually by adding this to `~/.cursor/mcp.json`:
-
-```
-{
-  "mcpServers": {
-    "palmier-pro": {
-      "type": "http",
-      "url": "http://127.0.0.1:19789/mcp"
-    }
-  }
-}
-```
-
-**Claude Desktop**
-
-We bundle a [mcpb](https://github.com/modelcontextprotocol/mcpb) with the app that allows a one click install Desktop Extension on Claude Desktop. Go to `Help` -> `MCP Instructions` -> `Install in Claude Desktop`
-
-## FAQ
-
-**Is Palmier Pro fully open source?**
-
-The video editor (without the generative AI features) is fully open source. The MCP server and the agent chat are also open source. The only thing that is closed source is the generative AI processing.
-
-**Is it free?**
-
-The editor is free. You can download it with no login required, and use it as a video editor like CapCut or Adobe Premiere. You can also use the MCP server for free, and start experimenting using Claude Code/Desktop or Cursor to interact with your timeline editor.
-
-Generative AI features require login and subscription.
-
-**What platforms does it support?**
-
-macOS 26 (Tahoe) on Apple Silicon only.
-
-See [FAQ.md](FAQ.md) for more.
-
-## Development
-
-See [CONTRIBUTING.md](CONTRIBUTING.md)
-
-## Community &amp; Support
-
-- **Discord:** Join the community on **[Discord](https://discord.com/invite/SMVW6pKYmg)**.
-- **Twitter / X:** Follow **[@Palmier_io](https://x.com/Palmier_io)** for updates and announcements.
-- **Instagram:** Follow [@palmier.io](https://www.instagram.com/palmier.io) 
-- **Feedback &amp; Support:** Create a [Github Issue](https://github.com/palmier-io/palmier-pro/issues) or email us at founders@palmier.io
-
-## License
+Vidiot is a modified fork of [Palmier Pro](https://github.com/palmier-io/palmier-pro), taken from its last GPLv3 source commit (`8805801`, 24 August 2026) and changed since 22 November 2026. It is not affiliated with or endorsed by Palmier, Inc.
 
 Copyright (C) 2026 Palmier, Inc.
+Modifications copyright (C) 2026 the Vidiot contributors.
 
-Palmier Pro is open source under [GPLv3](LICENSE).
+Vidiot is open source under [GPLv3](LICENSE).

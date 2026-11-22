@@ -1,0 +1,4 @@
+/* Text displayed by macOS for Vidiot project packages. */
+
+"CFBundleTypeName" = "Proyek Vidiot";
+"UTTypeDescription" = "Proyek Vidiot";
