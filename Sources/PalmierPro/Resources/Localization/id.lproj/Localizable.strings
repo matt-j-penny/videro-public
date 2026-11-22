@@ -690,9 +690,9 @@
 "Overline" = "Garis atas";
 "Padding" = "Padding";
 "Palmier Project" = "Proyek Palmier";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier tidak dapat memuat file sumber klip ini. File mungkin hilang, berada di drive yang dikeluarkan, atau tidak dapat dibaca.";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier tidak dapat memuat file sumber ini. File mungkin hilang, berada di drive yang dikeluarkan, atau tidak dapat dibaca.";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier memuat file sumber klip ini tetapi tidak dapat menyiapkannya untuk pemutaran. File mungkin rusak atau dalam format yang tidak didukung.";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot tidak dapat memuat file sumber klip ini. File mungkin hilang, berada di drive yang dikeluarkan, atau tidak dapat dibaca.";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot tidak dapat memuat file sumber ini. File mungkin hilang, berada di drive yang dikeluarkan, atau tidak dapat dibaca.";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot memuat file sumber klip ini tetapi tidak dapat menyiapkannya untuk pemutaran. File mungkin rusak atau dalam format yang tidak didukung.";
 "Paste" = "Tempel";
 "Paste Clip Settings" = "Tempel Pengaturan Klip";
 "Paste Settings" = "Tempel Pengaturan";

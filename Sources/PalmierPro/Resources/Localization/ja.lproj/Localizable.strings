@@ -690,9 +690,9 @@
 "Overline" = "上線";
 "Padding" = "パディング";
 "Palmier Project" = "Palmierプロジェクト";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmierはこのクリップのソースファイルを読み込めませんでした。ファイルが見つからない、取り外したドライブ上にある、または読み取れない可能性があります。";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmierはこのソースファイルを読み込めませんでした。ファイルが見つからない、取り外したドライブ上にある、または読み取れない可能性があります。";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmierはこのクリップのソースファイルを読み込みましたが、再生の準備ができませんでした。ファイルが破損しているか、対応していない形式の可能性があります。";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiotはこのクリップのソースファイルを読み込めませんでした。ファイルが見つからない、取り外したドライブ上にある、または読み取れない可能性があります。";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiotはこのソースファイルを読み込めませんでした。ファイルが見つからない、取り外したドライブ上にある、または読み取れない可能性があります。";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiotはこのクリップのソースファイルを読み込みましたが、再生の準備ができませんでした。ファイルが破損しているか、対応していない形式の可能性があります。";
 "Paste" = "ペースト";
 "Paste Clip Settings" = "クリップ設定をペースト";
 "Paste Settings" = "設定をペースト";

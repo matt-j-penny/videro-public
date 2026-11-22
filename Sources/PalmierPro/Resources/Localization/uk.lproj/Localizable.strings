@@ -690,9 +690,9 @@
 "Overline" = "Надкреслення";
 "Padding" = "Внутрішній відступ";
 "Palmier Project" = "Проєкт Palmier";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier не зміг завантажити вихідний файл цього кліпу. Файл може бути відсутній, на витягнутому диску або непридатний для читання.";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier не зміг завантажити цей вихідний файл. Файл може бути відсутній, на витягнутому диску або непридатний для читання.";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier завантажив вихідний файл цього кліпу, але не зміг підготувати його до відтворення. Файл може бути пошкоджений або в непідтримуваному форматі.";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot не зміг завантажити вихідний файл цього кліпу. Файл може бути відсутній, на витягнутому диску або непридатний для читання.";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot не зміг завантажити цей вихідний файл. Файл може бути відсутній, на витягнутому диску або непридатний для читання.";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot завантажив вихідний файл цього кліпу, але не зміг підготувати його до відтворення. Файл може бути пошкоджений або в непідтримуваному форматі.";
 "Paste" = "Вставити";
 "Paste Clip Settings" = "Вставити параметри кліпу";
 "Paste Settings" = "Вставити параметри";

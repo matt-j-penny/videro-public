@@ -691,9 +691,9 @@
 "Overline" = "Overline";
 "Padding" = "Padding";
 "Palmier Project" = "Palmier Project";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable.";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable.";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format.";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable.";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable.";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format.";
 "Paste" = "Paste";
 "Paste Clip Settings" = "Paste Clip Settings";
 "Paste Settings" = "Paste Settings";

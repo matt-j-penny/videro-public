@@ -690,9 +690,9 @@
 "Overline" = "Bovenstreep";
 "Padding" = "Opvulling";
 "Palmier Project" = "Palmier-project";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier kon het bronbestand van deze clip niet laden. Het ontbreekt mogelijk, staat op een uitgeworpen schijf of is onleesbaar.";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier kon dit bronbestand niet laden. Het ontbreekt mogelijk, staat op een uitgeworpen schijf of is onleesbaar.";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier heeft het bronbestand van deze clip geladen maar kon het niet voorbereiden voor weergave. Het bestand is mogelijk beschadigd of in een niet-ondersteund formaat.";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot kon het bronbestand van deze clip niet laden. Het ontbreekt mogelijk, staat op een uitgeworpen schijf of is onleesbaar.";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot kon dit bronbestand niet laden. Het ontbreekt mogelijk, staat op een uitgeworpen schijf of is onleesbaar.";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot heeft het bronbestand van deze clip geladen maar kon het niet voorbereiden voor weergave. Het bestand is mogelijk beschadigd of in een niet-ondersteund formaat.";
 "Paste" = "Plak";
 "Paste Clip Settings" = "Plak clipinstellingen";
 "Paste Settings" = "Plak instellingen";

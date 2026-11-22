@@ -690,9 +690,9 @@
 "Overline" = "خط علوي";
 "Padding" = "الحشو";
 "Palmier Project" = "مشروع Palmier";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "تعذّر على Palmier تحميل ملف مصدر هذا المقطع. قد يكون مفقودًا أو على محرك أقراص تمت إزالته أو غير قابل للقراءة.";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "تعذّر على Palmier تحميل ملف المصدر هذا. قد يكون مفقودًا أو على محرك أقراص تمت إزالته أو غير قابل للقراءة.";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "حمّل Palmier ملف مصدر هذا المقطع، لكنه تعذّر عليه إعداده للتشغيل. قد يكون الملف تالفًا أو بتنسيق غير مدعوم.";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "تعذّر على Vidiot تحميل ملف مصدر هذا المقطع. قد يكون مفقودًا أو على محرك أقراص تمت إزالته أو غير قابل للقراءة.";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "تعذّر على Vidiot تحميل ملف المصدر هذا. قد يكون مفقودًا أو على محرك أقراص تمت إزالته أو غير قابل للقراءة.";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "حمّل Vidiot ملف مصدر هذا المقطع، لكنه تعذّر عليه إعداده للتشغيل. قد يكون الملف تالفًا أو بتنسيق غير مدعوم.";
 "Paste" = "لصق";
 "Paste Clip Settings" = "لصق إعدادات المقطع";
 "Paste Settings" = "لصق الإعدادات";

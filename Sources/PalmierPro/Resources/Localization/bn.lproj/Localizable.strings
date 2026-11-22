@@ -690,9 +690,9 @@
 "Overline" = "ওভারলাইন";
 "Padding" = "প্যাডিং";
 "Palmier Project" = "Palmier প্রজেক্ট";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier এই ক্লিপের সোর্স ফাইল লোড করতে পারেনি। ফাইলটি নেই, খুলে নেওয়া কোনো ড্রাইভে আছে অথবা পড়া যাচ্ছে না।";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier এই সোর্স ফাইল লোড করতে পারেনি। ফাইলটি নেই, খুলে নেওয়া কোনো ড্রাইভে আছে অথবা পড়া যাচ্ছে না।";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier এই ক্লিপের সোর্স ফাইল লোড করেছে, কিন্তু প্লেব্যাকের জন্য প্রস্তুত করতে পারেনি। ফাইলটি নষ্ট বা সাপোর্ট না করা ফরম্যাটে হতে পারে।";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot এই ক্লিপের সোর্স ফাইল লোড করতে পারেনি। ফাইলটি নেই, খুলে নেওয়া কোনো ড্রাইভে আছে অথবা পড়া যাচ্ছে না।";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot এই সোর্স ফাইল লোড করতে পারেনি। ফাইলটি নেই, খুলে নেওয়া কোনো ড্রাইভে আছে অথবা পড়া যাচ্ছে না।";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot এই ক্লিপের সোর্স ফাইল লোড করেছে, কিন্তু প্লেব্যাকের জন্য প্রস্তুত করতে পারেনি। ফাইলটি নষ্ট বা সাপোর্ট না করা ফরম্যাটে হতে পারে।";
 "Paste" = "পেস্ট করুন";
 "Paste Clip Settings" = "ক্লিপ সেটিংস পেস্ট করুন";
 "Paste Settings" = "সেটিংস পেস্ট করুন";

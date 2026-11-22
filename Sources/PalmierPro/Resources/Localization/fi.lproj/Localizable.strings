@@ -690,9 +690,9 @@
 "Overline" = "Yläviiva";
 "Padding" = "Täyte";
 "Palmier Project" = "Palmier-projekti";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier ei voinut ladata tämän leikkeen lähdetiedostoa. Se voi puuttua, olla irrotetulla asemalla tai olla lukukelvoton.";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier ei voinut ladata tätä lähdetiedostoa. Se voi puuttua, olla irrotetulla asemalla tai olla lukukelvoton.";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier latasi tämän leikkeen lähdetiedoston, mutta ei voinut valmistella sitä toistoon. Tiedosto voi olla vioittunut tai muodoltaan tukematon.";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot ei voinut ladata tämän leikkeen lähdetiedostoa. Se voi puuttua, olla irrotetulla asemalla tai olla lukukelvoton.";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot ei voinut ladata tätä lähdetiedostoa. Se voi puuttua, olla irrotetulla asemalla tai olla lukukelvoton.";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot latasi tämän leikkeen lähdetiedoston, mutta ei voinut valmistella sitä toistoon. Tiedosto voi olla vioittunut tai muodoltaan tukematon.";
 "Paste" = "Sijoita";
 "Paste Clip Settings" = "Sijoita leikkeen asetukset";
 "Paste Settings" = "Sijoita asetukset";

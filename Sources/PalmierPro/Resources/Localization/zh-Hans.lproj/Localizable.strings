@@ -690,9 +690,9 @@
 "Overline" = "上划线";
 "Padding" = "内边距";
 "Palmier Project" = "Palmier 项目";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier 无法载入此片段的源文件。文件可能缺失、位于已推出的磁盘上或无法读取。";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier 无法载入此源文件。文件可能缺失、位于已推出的磁盘上或无法读取。";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier 已载入此片段的源文件，但无法准备播放。文件可能已损坏或格式不受支持。";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot 无法载入此片段的源文件。文件可能缺失、位于已推出的磁盘上或无法读取。";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot 无法载入此源文件。文件可能缺失、位于已推出的磁盘上或无法读取。";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot 已载入此片段的源文件，但无法准备播放。文件可能已损坏或格式不受支持。";
 "Paste" = "粘贴";
 "Paste Clip Settings" = "粘贴片段设置";
 "Paste Settings" = "粘贴设置";

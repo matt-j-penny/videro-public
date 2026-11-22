@@ -690,9 +690,9 @@
 "Overline" = "Overstrek";
 "Padding" = "Innrykk";
 "Palmier Project" = "Palmier-prosjekt";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier kunne ikke laste kildefilen til dette klippet. Den kan mangle, ligge på et utløst volum eller være uleselig.";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier kunne ikke laste denne kildefilen. Den kan mangle, ligge på et utløst volum eller være uleselig.";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier lastet kildefilen til dette klippet, men kunne ikke klargjøre den for avspilling. Filen kan være skadet eller i et format som ikke støttes.";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot kunne ikke laste kildefilen til dette klippet. Den kan mangle, ligge på et utløst volum eller være uleselig.";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot kunne ikke laste denne kildefilen. Den kan mangle, ligge på et utløst volum eller være uleselig.";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot lastet kildefilen til dette klippet, men kunne ikke klargjøre den for avspilling. Filen kan være skadet eller i et format som ikke støttes.";
 "Paste" = "Lim inn";
 "Paste Clip Settings" = "Lim inn klippinnstillinger";
 "Paste Settings" = "Lim inn innstillinger";

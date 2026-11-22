@@ -690,9 +690,9 @@
 "Overline" = "Nadtržení";
 "Padding" = "Vnitřní okraj";
 "Palmier Project" = "Projekt Palmier";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier nemohl načíst zdrojový soubor tohoto klipu. Může chybět, být na vysunutém disku nebo být nečitelný.";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier nemohl načíst tento zdrojový soubor. Může chybět, být na vysunutém disku nebo být nečitelný.";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier načetl zdrojový soubor tohoto klipu, ale nepřipravil ho k přehrání. Soubor může být poškozený nebo v nepodporovaném formátu.";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot nemohl načíst zdrojový soubor tohoto klipu. Může chybět, být na vysunutém disku nebo být nečitelný.";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot nemohl načíst tento zdrojový soubor. Může chybět, být na vysunutém disku nebo být nečitelný.";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot načetl zdrojový soubor tohoto klipu, ale nepřipravil ho k přehrání. Soubor může být poškozený nebo v nepodporovaném formátu.";
 "Paste" = "Vložit";
 "Paste Clip Settings" = "Vložit nastavení klipu";
 "Paste Settings" = "Vložit nastavení";

@@ -690,9 +690,9 @@
 "Overline" = "เส้นเหนือ";
 "Padding" = "ส่วนเสริม";
 "Palmier Project" = "โปรเจ็กต์ Palmier";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier ไม่สามารถโหลดไฟล์ต้นทางของคลิปนี้ได้ ไฟล์อาจหายไป อยู่ในไดรฟ์ที่ถอดออกแล้ว หรืออ่านไม่ได้";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier ไม่สามารถโหลดไฟล์ต้นทางนี้ได้ ไฟล์อาจหายไป อยู่ในไดรฟ์ที่ถอดออกแล้ว หรืออ่านไม่ได้";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier โหลดไฟล์ต้นทางของคลิปนี้แล้ว แต่เตรียมสำหรับการเล่นไม่ได้ ไฟล์อาจเสียหายหรืออยู่ในรูปแบบที่ไม่รองรับ";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot ไม่สามารถโหลดไฟล์ต้นทางของคลิปนี้ได้ ไฟล์อาจหายไป อยู่ในไดรฟ์ที่ถอดออกแล้ว หรืออ่านไม่ได้";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot ไม่สามารถโหลดไฟล์ต้นทางนี้ได้ ไฟล์อาจหายไป อยู่ในไดรฟ์ที่ถอดออกแล้ว หรืออ่านไม่ได้";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot โหลดไฟล์ต้นทางของคลิปนี้แล้ว แต่เตรียมสำหรับการเล่นไม่ได้ ไฟล์อาจเสียหายหรืออยู่ในรูปแบบที่ไม่รองรับ";
 "Paste" = "วาง";
 "Paste Clip Settings" = "วางการตั้งค่าคลิป";
 "Paste Settings" = "วางการตั้งค่า";

@@ -690,9 +690,9 @@
 "Overline" = "Gạch trên";
 "Padding" = "Khoảng đệm";
 "Palmier Project" = "Dự án Palmier";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier không thể tải tệp nguồn của clip này. Tệp có thể bị thiếu, nằm trên ổ đĩa đã tháo hoặc không đọc được.";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier không thể tải tệp nguồn này. Tệp có thể bị thiếu, nằm trên ổ đĩa đã tháo hoặc không đọc được.";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier đã tải tệp nguồn của clip nhưng không thể chuẩn bị để phát. Tệp có thể bị hỏng hoặc có định dạng không được hỗ trợ.";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot không thể tải tệp nguồn của clip này. Tệp có thể bị thiếu, nằm trên ổ đĩa đã tháo hoặc không đọc được.";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot không thể tải tệp nguồn này. Tệp có thể bị thiếu, nằm trên ổ đĩa đã tháo hoặc không đọc được.";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot đã tải tệp nguồn của clip nhưng không thể chuẩn bị để phát. Tệp có thể bị hỏng hoặc có định dạng không được hỗ trợ.";
 "Paste" = "Dán";
 "Paste Clip Settings" = "Dán cài đặt clip";
 "Paste Settings" = "Dán cài đặt";

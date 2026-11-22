@@ -690,9 +690,9 @@
 "Overline" = "Sopralineato";
 "Padding" = "Spaziatura";
 "Palmier Project" = "Progetto Palmier";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier non ha potuto caricare il file sorgente di questa clip. Potrebbe essere mancante, trovarsi su un'unità espulsa o essere illeggibile.";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier non ha potuto caricare questo file sorgente. Potrebbe essere mancante, trovarsi su un'unità espulsa o essere illeggibile.";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier ha caricato il file sorgente della clip, ma non ha potuto prepararlo per la riproduzione. Il file potrebbe essere danneggiato o in un formato non supportato.";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot non ha potuto caricare il file sorgente di questa clip. Potrebbe essere mancante, trovarsi su un'unità espulsa o essere illeggibile.";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot non ha potuto caricare questo file sorgente. Potrebbe essere mancante, trovarsi su un'unità espulsa o essere illeggibile.";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot ha caricato il file sorgente della clip, ma non ha potuto prepararlo per la riproduzione. Il file potrebbe essere danneggiato o in un formato non supportato.";
 "Paste" = "Incolla";
 "Paste Clip Settings" = "Incolla impostazioni clip";
 "Paste Settings" = "Incolla impostazioni";

@@ -690,9 +690,9 @@
 "Overline" = "ओवरलाइन";
 "Padding" = "पैडिंग";
 "Palmier Project" = "Palmier प्रोजेक्ट";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier इस क्लिप की सोर्स फ़ाइल लोड नहीं कर सका। यह उपलब्ध नहीं हो सकती, इजेक्ट की गई ड्राइव पर हो सकती है या पढ़ने योग्य नहीं हो सकती।";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier यह सोर्स फ़ाइल लोड नहीं कर सका। यह उपलब्ध नहीं हो सकती, इजेक्ट की गई ड्राइव पर हो सकती है या पढ़ने योग्य नहीं हो सकती।";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier ने इस क्लिप की सोर्स फ़ाइल लोड की, लेकिन उसे प्लेबैक के लिए तैयार नहीं कर सका। फ़ाइल खराब या असमर्थित फ़ॉर्मैट में हो सकती है।";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot इस क्लिप की सोर्स फ़ाइल लोड नहीं कर सका। यह उपलब्ध नहीं हो सकती, इजेक्ट की गई ड्राइव पर हो सकती है या पढ़ने योग्य नहीं हो सकती।";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot यह सोर्स फ़ाइल लोड नहीं कर सका। यह उपलब्ध नहीं हो सकती, इजेक्ट की गई ड्राइव पर हो सकती है या पढ़ने योग्य नहीं हो सकती।";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot ने इस क्लिप की सोर्स फ़ाइल लोड की, लेकिन उसे प्लेबैक के लिए तैयार नहीं कर सका। फ़ाइल खराब या असमर्थित फ़ॉर्मैट में हो सकती है।";
 "Paste" = "पेस्ट करें";
 "Paste Clip Settings" = "क्लिप सेटिंग्स पेस्ट करें";
 "Paste Settings" = "सेटिंग्स पेस्ट करें";

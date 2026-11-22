@@ -690,9 +690,9 @@
 "Overline" = "קו עליון";
 "Padding" = "ריפוד";
 "Palmier Project" = "פרויקט Palmier";
-"Palmier couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Palmier לא הצליח לטעון את קובץ המקור של הקליפ. ייתכן שהוא חסר, בכונן שנותק, או לא קריא.";
-"Palmier couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Palmier לא הצליח לטעון את קובץ המקור. ייתכן שהוא חסר, בכונן שנותק, או לא קריא.";
-"Palmier loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Palmier טען את קובץ המקור של הקליפ אך לא הצליח להכין אותו לניגון. ייתכן שהקובץ פגום או בפורמט לא נתמך.";
+"Vidiot couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot לא הצליח לטעון את קובץ המקור של הקליפ. ייתכן שהוא חסר, בכונן שנותק, או לא קריא.";
+"Vidiot couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Vidiot לא הצליח לטעון את קובץ המקור. ייתכן שהוא חסר, בכונן שנותק, או לא קריא.";
+"Vidiot loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Vidiot טען את קובץ המקור של הקליפ אך לא הצליח להכין אותו לניגון. ייתכן שהקובץ פגום או בפורמט לא נתמך.";
 "Paste" = "הדבק";
 "Paste Clip Settings" = "הדבק הגדרות קליפ";
 "Paste Settings" = "הדבק הגדרות";
