@@ -76,9 +76,11 @@ final class SpeechMaskStore {
 
     // MARK: - Dead air
 
-    // Marks a span as dead air if its median level is `speechGap` below the file's speech level, using normalized waveform values.
+    // Marks a cell as dead air if its level is `speechGap` below the file's speech level, using normalized waveform values.
     private nonisolated static let speechGap: Float = 0.24      // 12 dB
     private nonisolated static let noSpeechFloor: Float = 0.56  // absolute fallback ≈ -28 dB
+    /// Non-speech sound shorter than this inside silence is removed with it (8 cells ≈ 0.26 s).
+    private nonisolated static let sustainedSoundCells = 8
     /// Quiet, non-speech cells before minimum-pause and speech-padding policy is applied.
     nonisolated func quietNonSpeechMask(
         for mediaRef: String,
@@ -148,9 +150,21 @@ final class SpeechMaskStore {
             guard !speech[i] else { i += 1; continue }
             var j = i
             while j < n && !speech[j] { j += 1 }
-            if median((i..<j).map(cellPeak)) >= quietFloor {
-                for c in i..<j { dead[c] = true }
+            // Judge each cell, not the whole gap: a gap holding both silence and sustained sound
+            // (music, laughter) loses only its silence. Brief sounds inside silence still go.
+            var quiet = (i..<j).map { cellPeak($0) >= quietFloor }
+            var k = 0
+            while k < quiet.count {
+                guard !quiet[k] else { k += 1; continue }
+                var l = k
+                while l < quiet.count, !quiet[l] { l += 1 }
+                let insideSilence = k > 0 && l < quiet.count
+                if insideSilence, l - k < sustainedSoundCells {
+                    for c in k..<l { quiet[c] = true }
+                }
+                k = l
             }
+            for c in i..<j { dead[c] = quiet[c - i] }
             i = j
         }
         return dead

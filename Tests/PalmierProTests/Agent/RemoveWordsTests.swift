@@ -35,6 +35,33 @@ struct WordCutPlannerTests {
         #expect(WordCutPlanner.cutRanges(words: ws, clipStart: 0, clipEnd: 100, keepGapFrames: 6)
             == [FrameRange(start: 9, end: 20)])
     }
+
+    @Test func cutRangesMatchUnsnappedCuts() {
+        let cuts = WordCutPlanner.cuts(words: words([1]), clipStart: 0, clipEnd: 100, keepGapFrames: 6, slackFrames: 3)
+        #expect(cuts.map(\.range) == [FrameRange(start: 11, end: 20)])
+        #expect(cuts[0].startWindow == 10...14)
+        #expect(cuts[0].endWindow == 17...21)
+    }
+
+    @Test func quietEdgesStayPut() {
+        let cuts = WordCutPlanner.cuts(words: words([1]), clipStart: 0, clipEnd: 100, keepGapFrames: 6, slackFrames: 3)
+        var loudness = [Float](repeating: 1, count: 40)
+        for frame in [10, 11, 19, 20] { loudness[frame] = 0 }
+        #expect(WordCutPlanner.snapToQuiet(cuts, loudness: loudness, loudnessStart: 0) == [FrameRange(start: 11, end: 20)])
+    }
+
+    @Test func loudEdgesMoveToNearestQuietFrameInsideTheRemovedWord() {
+        let cuts = WordCutPlanner.cuts(words: words([1]), clipStart: 0, clipEnd: 100, keepGapFrames: 6, slackFrames: 3)
+        var loudness = [Float](repeating: 1, count: 40)
+        for frame in [12, 13, 17, 18] { loudness[frame] = 0 }
+        #expect(WordCutPlanner.snapToQuiet(cuts, loudness: loudness, loudnessStart: 0) == [FrameRange(start: 13, end: 18)])
+    }
+
+    @Test func flatLoudnessLeavesCutsAlone() {
+        let cuts = WordCutPlanner.cuts(words: words([1]), clipStart: 0, clipEnd: 100, keepGapFrames: 6, slackFrames: 3)
+        let loudness = [Float](repeating: 1, count: 40)
+        #expect(WordCutPlanner.snapToQuiet(cuts, loudness: loudness, loudnessStart: 0) == [FrameRange(start: 11, end: 20)])
+    }
 }
 
 @Suite("remove_words — param validation")

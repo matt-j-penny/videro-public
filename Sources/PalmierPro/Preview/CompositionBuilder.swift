@@ -30,6 +30,9 @@ struct CompositionResult {
 /// Builds an AVFoundation composition from a Timeline.
 enum CompositionBuilder {
 
+    /// One algorithm for preview, scrub, and every export, so speed-changed audio lands on the same samples everywhere.
+    static let audioTimePitchAlgorithm: AVAudioTimePitchAlgorithm = .timeDomain
+
     struct InvalidTimelineError: LocalizedError {
         let reason: String
         var errorDescription: String? { "Invalid timeline: \(reason)" }
@@ -462,11 +465,10 @@ enum CompositionBuilder {
             compTrack.insertEmptyTimeRange(CMTimeRange(start: cursor, duration: gap))
         }
 
-        let sourceFrames = clip.speed == 1.0
-            ? clip.durationFrames
-            : max(1, Int(Double(clip.durationFrames) * clip.speed))
-        let durationSeconds = Double(sourceFrames) / Double(timescale)
-        var sourceDuration = CMTime(seconds: durationSeconds, preferredTimescale: sourceTimescale)
+        // Exact source span for the clip's speed: whole-frame truncation here changes the playback rate.
+        let durationSeconds = Double(clip.durationFrames) * clip.speed / Double(timescale)
+        let requestedDuration = CMTime(seconds: durationSeconds, preferredTimescale: sourceTimescale)
+        var sourceDuration = requestedDuration
         // Baked sources can be a hair shorter than the original; clamp instead of throwing.
         if let assetDuration = try? await sourceAsset.load(.duration), assetDuration.isNumeric {
             sourceDuration = CMTimeMinimum(sourceDuration, assetDuration - trimStart)
@@ -488,7 +490,11 @@ enum CompositionBuilder {
             return false
         }
         if clip.speed != 1.0 {
-            compTrack.scaleTimeRange(CMTimeRange(start: clipStart, duration: sourceDuration), toDuration: clipDuration)
+            // A clamped source keeps the clip's speed and ends early instead of stretching to fill the clip.
+            let scaledDuration = sourceDuration == requestedDuration
+                ? clipDuration
+                : CMTimeMultiplyByFloat64(sourceDuration, multiplier: 1 / clip.speed)
+            compTrack.scaleTimeRange(CMTimeRange(start: clipStart, duration: sourceDuration), toDuration: scaledDuration)
         }
 
         cursor = clipStart + clipDuration
@@ -617,6 +623,11 @@ enum CompositionBuilder {
         vcConfig.renderSize = renderSize
         vcConfig.frameDuration = CMTime(value: 1, timescale: timescale)
 
+        // Rec. 709 throughout: AVFoundation converts wide-gamut and HDR sources (tone-mapping HDR) before the
+        // compositor sees them, and tags every rendered and exported frame to match.
+        vcConfig.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+        vcConfig.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+        vcConfig.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
         vcConfig.customVideoCompositorClass = CustomVideoCompositor.self
         vcConfig.instructions = compositorInstructions(
             timeline: timeline,

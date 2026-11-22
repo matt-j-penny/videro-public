@@ -252,7 +252,11 @@ extension EditorViewModel {
         let name = url.deletingPathExtension().lastPathComponent
         let asset = MediaAsset(url: url, type: type, name: name)
         asset.folderId = folderId
-        importMediaAsset(asset)
+        let before = mediaLibraryUndoSnapshot()
+        undo.withoutRegistration { importMediaAsset(asset) }
+        undo.register("Import Media", withTarget: self) { vm in
+            vm.restoreMediaLibraryUndoSnapshot(before, actionName: "Import Media")
+        }
         if finalize {
             Task { await finalizeImportedAsset(asset) }
         }

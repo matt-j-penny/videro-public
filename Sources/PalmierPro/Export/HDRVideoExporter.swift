@@ -102,6 +102,7 @@ enum HDRVideoExporter {
                 AVSampleRateKey: 48000,
             ])
             out.audioMix = audioMix
+            out.audioTimePitchAlgorithm = CompositionBuilder.audioTimePitchAlgorithm
             let aIn = AVAssetWriterInput(mediaType: .audio, outputSettings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVNumberOfChannelsKey: 2,
@@ -131,7 +132,7 @@ enum HDRVideoExporter {
             ?? CGColorSpace(name: CGColorSpace.itur_2020) ?? sdrWorkingSpace
         let processing = ProcessingContext(
             input: videoInput, output: videoOutput, reader: reader, adaptor: adaptor,
-            ciContext: CIContext(options: [.workingColorSpace: sdrWorkingSpace]),
+            ciContext: CIContext(options: [.workingColorSpace: sdrWorkingSpace, .cacheIntermediates: false]),
             renderSize: renderSize, inputSpace: sdrWorkingSpace, outputSpace: outputSpace
         )
 
@@ -213,23 +214,26 @@ enum HDRVideoExporter {
             var lastReported = -1.0
             box.input.requestMediaDataWhenReady(on: queue) {
                 while box.input.isReadyForMoreMediaData {
-                    guard let sample = box.output.copyNextSampleBuffer() else {
-                        box.input.markAsFinished()
-                        cont.resume()
-                        return
+                    // Drain per frame: this loop can run for the whole export without returning to the queue.
+                    // Returns the written sample's time, or nil once this pump has finished.
+                    let written: Double? = autoreleasepool {
+                        guard let sample = box.output.copyNextSampleBuffer() else {
+                            box.input.markAsFinished()
+                            cont.resume()
+                            return nil
+                        }
+                        if !box.input.append(sample) {
+                            // Cancel the shared reader so the other pump's undrained output unblocks.
+                            failure.set("audio append failed")
+                            box.reader.cancelReading()
+                            box.input.markAsFinished()
+                            cont.resume()
+                            return nil
+                        }
+                        return CMSampleBufferGetPresentationTimeStamp(sample).seconds
                     }
-                    if !box.input.append(sample) {
-                        // Cancel the shared reader so the other pump's undrained output unblocks.
-                        failure.set("audio append failed")
-                        box.reader.cancelReading()
-                        box.input.markAsFinished()
-                        cont.resume()
-                        return
-                    }
-                    if let onSeconds {
-                        let secs = CMSampleBufferGetPresentationTimeStamp(sample).seconds
-                        if secs.isFinite, secs - lastReported >= 0.25 { lastReported = secs; onSeconds(secs) }
-                    }
+                    guard let secs = written else { return }
+                    if let onSeconds, secs.isFinite, secs - lastReported >= 0.25 { lastReported = secs; onSeconds(secs) }
                 }
             }
         }
@@ -257,33 +261,36 @@ enum HDRVideoExporter {
             var lastReported = -1.0
             c.input.requestMediaDataWhenReady(on: queue) {
                 while c.input.isReadyForMoreMediaData {
-                    guard let sample = c.output.copyNextSampleBuffer(),
-                          let srcBuffer = CMSampleBufferGetImageBuffer(sample) else {
-                        c.input.markAsFinished()
-                        cont.resume()
-                        return
+                    // Drain per frame: this loop can run for the whole export without returning to the queue.
+                    // Returns the written sample's time, or nil once this pump has finished.
+                    let written: Double? = autoreleasepool {
+                        guard let sample = c.output.copyNextSampleBuffer(),
+                              let srcBuffer = CMSampleBufferGetImageBuffer(sample) else {
+                            c.input.markAsFinished()
+                            cont.resume()
+                            return nil
+                        }
+                        let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+                        let image = CIImage(cvPixelBuffer: srcBuffer, options: [.colorSpace: c.inputSpace])
+                        guard let pool = c.adaptor.pixelBufferPool else {
+                            failure.set("pixel buffer pool unavailable")
+                            c.reader.cancelReading(); c.input.markAsFinished(); cont.resume(); return nil
+                        }
+                        var outBuffer: CVPixelBuffer?
+                        let status = CVPixelBufferPoolCreatePixelBuffer(nil, pool, &outBuffer)
+                        guard let outBuffer else {
+                            failure.set("pixel buffer alloc failed (\(status))")
+                            c.reader.cancelReading(); c.input.markAsFinished(); cont.resume(); return nil
+                        }
+                        c.ciContext.render(image, to: outBuffer, bounds: bounds, colorSpace: c.outputSpace)
+                        if !c.adaptor.append(outBuffer, withPresentationTime: pts) {
+                            failure.set("frame append failed")
+                            c.reader.cancelReading(); c.input.markAsFinished(); cont.resume(); return nil
+                        }
+                        return pts.seconds
                     }
-                    let pts = CMSampleBufferGetPresentationTimeStamp(sample)
-                    let image = CIImage(cvPixelBuffer: srcBuffer, options: [.colorSpace: c.inputSpace])
-                    guard let pool = c.adaptor.pixelBufferPool else {
-                        failure.set("pixel buffer pool unavailable")
-                        c.reader.cancelReading(); c.input.markAsFinished(); cont.resume(); return
-                    }
-                    var outBuffer: CVPixelBuffer?
-                    let status = CVPixelBufferPoolCreatePixelBuffer(nil, pool, &outBuffer)
-                    guard let outBuffer else {
-                        failure.set("pixel buffer alloc failed (\(status))")
-                        c.reader.cancelReading(); c.input.markAsFinished(); cont.resume(); return
-                    }
-                    c.ciContext.render(image, to: outBuffer, bounds: bounds, colorSpace: c.outputSpace)
-                    if !c.adaptor.append(outBuffer, withPresentationTime: pts) {
-                        failure.set("frame append failed")
-                        c.reader.cancelReading(); c.input.markAsFinished(); cont.resume(); return
-                    }
-                    if let onSeconds {
-                        let secs = pts.seconds
-                        if secs.isFinite, secs - lastReported >= 0.25 { lastReported = secs; onSeconds(secs) }
-                    }
+                    guard let secs = written else { return }
+                    if let onSeconds, secs.isFinite, secs - lastReported >= 0.25 { lastReported = secs; onSeconds(secs) }
                 }
             }
         }

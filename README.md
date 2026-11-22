@@ -1,12 +1,10 @@
 <div align="center">
 
-# Palmier Pro
+# Vidiot
 
 **The video editor built for AI.**
 
-<a href="https://github.com/palmier-io/palmier-pro/releases/latest/download/PalmierPro.dmg">
-  <img src="./assets/macos-badge.png" alt="Download Palmier Pro for macOS" width="180" />
-</a>
+Vidiot is a modified fork of [Palmier Pro](https://github.com/palmier-io/palmier-pro), taken from its last GPLv3 source commit (`8805801`, 24 August 2026) and changed since 22 November 2026. It is not affiliated with Palmier, Inc. The rest of this README is Palmier Pro's and describes the upstream app.
 
 <sub><i>Requires macOS 26 (Tahoe) on Apple Silicon</i></sub>
 

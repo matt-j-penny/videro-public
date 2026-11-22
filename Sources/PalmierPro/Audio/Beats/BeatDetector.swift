@@ -38,7 +38,19 @@ final class BeatDetector: @unchecked Sendable {
     // MARK: - Cached analysis (UI + agent entry point)
 
     static let cache = DiskCache(named: "BeatAnalysis")
-    private static let shared = try? BeatDetector()
+    /// A failed model load is retried on the next request instead of disabling detection for the session.
+    private static let shared = SharedDetector()
+
+    private actor SharedDetector {
+        private var detector: BeatDetector?
+
+        func get() throws -> BeatDetector {
+            if let detector { return detector }
+            let created = try BeatDetector()
+            detector = created
+            return created
+        }
+    }
     private static let pipelineGate = AsyncSemaphore(value: 2)
     private static let cacheLookupGate = AsyncSemaphore(value: 2)
 
@@ -48,9 +60,9 @@ final class BeatDetector: @unchecked Sendable {
             return cached.analysis
         }
         try Task.checkCancellation()
-        guard let detector = shared else { throw DetectError.modelMissing }
         try await pipelineGate.wait()
         defer { Task { await pipelineGate.signal() } }
+        let detector = try await shared.get()
         let analysis = try await detector.detect(in: sourceURL)
         let outputURL = analysisURL(for: sourceURL, mediaRef: mediaRef)
         removeStaleCaches(for: mediaRef, keeping: outputURL)
@@ -92,7 +104,8 @@ final class BeatDetector: @unchecked Sendable {
         }
     }
 
-    init(computeUnits: MLComputeUnits = .all) throws {
+    /// CPU and GPU only: compiling this model for the Neural Engine on first load stalls for minutes on base chips.
+    init(computeUnits: MLComputeUnits = .cpuAndGPU) throws {
         guard let url = Self.modelURL() else {
             throw DetectError.modelMissing
         }
@@ -131,7 +144,7 @@ final class BeatDetector: @unchecked Sendable {
         return BeatAnalysis(
             bpm: Self.estimateBPM(beats) ?? 0,
             beats: beats,
-            downbeats: Self.pickPeaks(downbeatLogits)
+            downbeats: Self.alignDownbeats(Self.pickPeaks(downbeatLogits), to: beats)
         )
     }
 
@@ -242,16 +255,37 @@ final class BeatDetector: @unchecked Sendable {
 
     // MARK: - Postprocess
 
-    /// Picks times (in seconds) where sigmoid(logit) is a local max above 0.5.
-    private static func pickPeaks(_ logits: [Float], threshold: Float = 0.5) -> [Double] {
-        guard logits.count > 2 else { return [] }
-        var times: [Double] = []
-        for i in 1..<(logits.count - 1) {
-            let p = 1 / (1 + exp(-logits[i]))
-            guard p >= threshold, logits[i] >= logits[i - 1], logits[i] > logits[i + 1] else { continue }
-            times.append(Double(i * hop) / sampleRate)
+    /// Beat This peak picking: a frame is a beat when its probability is above 0.5 and it is the
+    /// maximum of the ±3 frames around it; peaks on adjacent frames merge into their mean.
+    static func pickPeaks(_ logits: [Float]) -> [Double] {
+        let radius = 3
+        var frames: [Double] = []
+        var run: [Int] = []
+        func flush() {
+            guard !run.isEmpty else { return }
+            frames.append(Double(run.reduce(0, +)) / Double(run.count))
+            run.removeAll()
         }
-        return times
+        for i in logits.indices where logits[i] > 0 {
+            let window = max(0, i - radius)...min(logits.count - 1, i + radius)
+            guard window.allSatisfy({ logits[$0] <= logits[i] }) else { continue }
+            if let last = run.last, i - last > 1 { flush() }
+            run.append(i)
+        }
+        flush()
+        return frames.map { $0 * Double(hop) / sampleRate }
+    }
+
+    /// Every downbeat is also a beat: move each to its nearest beat and drop duplicates.
+    static func alignDownbeats(_ downbeats: [Double], to beats: [Double]) -> [Double] {
+        guard !beats.isEmpty else { return downbeats }
+        var aligned: [Double] = []
+        for downbeat in downbeats {
+            guard let nearest = beats.min(by: { abs($0 - downbeat) < abs($1 - downbeat) }),
+                  aligned.last != nearest else { continue }
+            aligned.append(nearest)
+        }
+        return aligned
     }
 
     /// 60 / median inter-beat interval.

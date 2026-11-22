@@ -11,6 +11,9 @@ extension AVVideoComposition {
         config.instructions = instructions
         config.animationTool = animationTool
         config.sourceSampleDataTrackIDs = sourceSampleDataTrackIDs
+        config.colorPrimaries = colorPrimaries
+        config.colorTransferFunction = colorTransferFunction
+        config.colorYCbCrMatrix = colorYCbCrMatrix
         return config
     }
 }

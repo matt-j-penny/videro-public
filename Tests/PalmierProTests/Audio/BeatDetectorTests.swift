@@ -74,3 +74,27 @@ struct BeatDetectorTests {
         #expect(seam.count >= 3, "beats missing around chunk seam: \(seam)")
     }
 }
+
+@Suite("BeatDetector peak picking")
+struct BeatDetectorPeakPickingTests {
+    private func logits(_ peaks: [Int: Float], count: Int = 200) -> [Float] {
+        var values = [Float](repeating: -5, count: count)
+        for (frame, value) in peaks { values[frame] = value }
+        return values
+    }
+
+    @Test func nearbyWeakerPeakIsNotASecondBeat() {
+        let beats = BeatDetector.pickPeaks(logits([50: 4, 52: 2, 100: 3]))
+        #expect(beats == [1.0, 2.0])
+    }
+
+    @Test func adjacentEqualPeaksMergeIntoOneBeat() {
+        let beats = BeatDetector.pickPeaks(logits([50: 4, 51: 4]))
+        #expect(beats.count == 1)
+        #expect(abs(beats[0] - 1.01) < 0.0001)
+    }
+
+    @Test func downbeatsSnapToBeatsWithoutDuplicates() {
+        #expect(BeatDetector.alignDownbeats([0.98, 1.03, 3.1], to: [1.0, 2.0, 3.0]) == [1.0, 3.0])
+    }
+}

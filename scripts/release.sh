@@ -31,7 +31,7 @@ fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PLIST="$ROOT/Sources/PalmierPro/Resources/Info.plist"
 APPCAST="$ROOT/appcast.xml"
-DMG="$ROOT/.build/PalmierPro.dmg"
+DMG="$ROOT/.build/Vidiot.dmg"
 cd "$ROOT"
 
 echo "==> Preflight"

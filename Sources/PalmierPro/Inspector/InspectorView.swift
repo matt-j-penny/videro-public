@@ -442,7 +442,7 @@ struct InspectorView: View {
             EditorPanelGroup(L10n.string("Playback"), contentSpacing: AppTheme.Spacing.smMd) {
                 propertyRow(
                     label: L10n.string("Speed"),
-                    onReset: { editor.commitClipSpeed(ids: clips.map(\.id), newSpeed: 1) }
+                    onReset: { editor.commitClipSpeed(ids: editor.speedEditTargetIds(for: clips.map(\.id)), newSpeed: 1) }
                 ) {
                     ScrubbableNumberField(
                         value: sharedClipValue(clips) { $0.speed },
@@ -452,10 +452,10 @@ struct InspectorView: View {
                         dragSensitivity: 0.01,
                         fieldWidth: AppTheme.EditorPanel.numericFieldWidth,
                         onChanged: { newVal in
-                            for c in clips { editor.applyClipSpeed(clipId: c.id, newSpeed: newVal) }
+                            for id in editor.speedEditTargetIds(for: clips.map(\.id)) { editor.applyClipSpeed(clipId: id, newSpeed: newVal) }
                         }
                     ) { newVal in
-                        editor.commitClipSpeed(ids: clips.map(\.id), newSpeed: newVal)
+                        editor.commitClipSpeed(ids: editor.speedEditTargetIds(for: clips.map(\.id)), newSpeed: newVal)
                     }
                 }
             }

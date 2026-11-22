@@ -5,12 +5,12 @@ import Testing
 @MainActor
 struct AppNotificationsTests {
     @Test(arguments: [
-        (ClipType.video, "2 videos are ready in Palmier Pro."),
-        (.audio, "2 audio clips are ready in Palmier Pro."),
-        (.image, "2 images are ready in Palmier Pro."),
-        (.text, "2 text clips are ready in Palmier Pro."),
-        (.lottie, "2 Lottie animations are ready in Palmier Pro."),
-        (.sequence, "2 videos are ready in Palmier Pro."),
+        (ClipType.video, "2 videos are ready in Vidiot."),
+        (.audio, "2 audio clips are ready in Vidiot."),
+        (.image, "2 images are ready in Vidiot."),
+        (.text, "2 text clips are ready in Vidiot."),
+        (.lottie, "2 Lottie animations are ready in Vidiot."),
+        (.sequence, "2 videos are ready in Vidiot."),
     ])
     func generatedAssetCountsUseCompleteMessages(type: ClipType, expected: String) {
         #expect(AppNotifications.generationBody(assetName: "", assetType: type, count: 2) == expected)

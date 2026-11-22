@@ -174,6 +174,20 @@ extension EditorViewModel {
             guard let bounds = multicamTrimBounds(for: target) else { continue }
             deltaFrames = edge == .left ? max(deltaFrames, -bounds.left) : min(deltaFrames, bounds.right)
         }
+        // One shared delta, capped by the tightest clip, so linked clips keep the same edges.
+        for target in targets {
+            let room = target.durationFrames - 1
+            deltaFrames = edge == .left ? min(deltaFrames, room) : max(deltaFrames, -room)
+            guard target.mediaType != .image, target.mediaType != .text else { continue }
+            let speed = max(target.speed, 0.001)
+            switch edge {
+            case .left:
+                deltaFrames = max(deltaFrames, -Int((Double(target.trimStartFrame) / speed).rounded(.down)))
+            case .right:
+                deltaFrames = min(deltaFrames, Int((Double(effectiveTrimEnd(for: target)) / speed).rounded(.down)))
+            }
+        }
+        guard deltaFrames != 0 else { return }
         let edits = targets.map { clip -> (clipId: String, trimStartFrame: Int, trimEndFrame: Int) in
             let v = trimValues(for: clip, edge: edge, delta: deltaFrames)
             return (clip.id, v.trimStart, v.trimEnd)

@@ -272,7 +272,7 @@ struct AgentInputBox<LeadingTools: View>: View {
     private func handlePaste(_: [NSItemProvider]) {
         let pb = NSPasteboard.general
         if let urls = pb.readObjects(forClasses: [NSURL.self]) as? [URL], !urls.isEmpty {
-            urls.compactMap { editor.addMediaAsset(from: $0) }
+            editor.undo.perform("Import Media") { urls.compactMap { editor.addMediaAsset(from: $0) } }
                 .forEach { editor.agentService.attachMention(for: $0) }
             return
         }

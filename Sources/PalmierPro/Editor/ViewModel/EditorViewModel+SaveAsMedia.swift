@@ -303,6 +303,7 @@ extension EditorViewModel {
         guard let session = AVAssetExportSession(asset: composition, presetName: presetName) else {
             throw ExportError(reason: "export preset unsupported")
         }
+        session.audioTimePitchAlgorithm = CompositionBuilder.audioTimePitchAlgorithm
         let outType: AVFileType = mediaType == .audio ? .m4a : .mp4
         try await session.export(to: destURL, as: outType)
     }

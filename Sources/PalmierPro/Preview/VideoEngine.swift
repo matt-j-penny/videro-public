@@ -421,6 +421,7 @@ final class VideoEngine {
         )
         let item = AVPlayerItem(asset: result.composition)
         item.audioMix = appliedVisuals.audioMix
+        item.audioTimePitchAlgorithm = CompositionBuilder.audioTimePitchAlgorithm
         item.videoComposition = appliedVisuals.videoComposition
         timelinePreviewTimelineId = editor.timeline.id
         editor.timelineCompositionGeneration &+= 1

@@ -72,7 +72,7 @@ final class ScrubAudioEngine {
     nonisolated private static let failedDecodeRetryDelay = Duration.seconds(1)
 
     nonisolated private static let readerTeardownQueue = DispatchQueue(
-        label: "io.palmier.pro.scrub-reader-teardown",
+        label: "com.vidiot.app.scrub-reader-teardown",
         qos: .userInitiated
     )
 
@@ -479,6 +479,7 @@ final class ScrubAudioEngine {
             AVLinearPCMIsNonInterleaved: true,
         ])
         output.audioMix = source.audioMix
+        output.audioTimePitchAlgorithm = CompositionBuilder.audioTimePitchAlgorithm
         output.alwaysCopiesSampleData = false
         reader.timeRange = CMTimeRange(
             start: CMTime(value: startSample, timescale: sampleTimescale),

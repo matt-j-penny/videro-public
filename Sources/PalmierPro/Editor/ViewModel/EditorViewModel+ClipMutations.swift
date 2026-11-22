@@ -104,8 +104,9 @@ extension EditorViewModel {
 
     /// Splits at one or more project frames in a single undoable action
     func splitClips(at points: [(trackIndex: Int, atFrame: Int)]) -> [String] {
-        undo.perform(points.count > 1 ? "Split Clips" : "Split Clip") {
-            var rightIds: [String] = []
+        var rightIds: [String] = []
+        // One timeline swap, so undo and redo restore every half, link group, and the UI together.
+        withTimelineSwap(actionName: points.count > 1 ? "Split Clips" : "Split Clip") {
             for p in points {
                 guard p.trackIndex >= 0, p.trackIndex < timeline.tracks.count,
                       let clip = timeline.tracks[p.trackIndex].clips.first(where: {
@@ -115,18 +116,22 @@ extension EditorViewModel {
                 let groupIds: Set<String> = clip.linkGroupId != nil
                     ? Set([clip.id] + linkedPartnerIds(of: clip.id))
                     : [clip.id]
-                let rights = groupIds.compactMap { splitSingleClip(clipId: $0, atFrame: p.atFrame) }
-                if groupIds.count > 1 && !rights.isEmpty {
-                    let newGroup = UUID().uuidString
-                    mutateClips(ids: Set(rights), actionName: "Split Clip") { $0.linkGroupId = newGroup }
+                let rights = Set(groupIds.compactMap { splitSingleClip(clipId: $0, atFrame: p.atFrame) })
+                if groupIds.count > 1 {
+                    // The right halves form their own group; a lone right half is unlinked.
+                    let newGroup: String? = rights.count > 1 ? UUID().uuidString : nil
+                    for ti in timeline.tracks.indices {
+                        for ci in timeline.tracks[ti].clips.indices where rights.contains(timeline.tracks[ti].clips[ci].id) {
+                            timeline.tracks[ti].clips[ci].linkGroupId = newGroup
+                        }
+                    }
                 }
                 rightIds.append(contentsOf: rights)
             }
-            return rightIds
         }
+        return rightIds
     }
 
-    @discardableResult
     private func splitSingleClip(clipId: String, atFrame: Int) -> String? {
         guard let loc = findClip(id: clipId) else { return nil }
         let clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
@@ -135,14 +140,6 @@ extension EditorViewModel {
         timeline.tracks[loc.trackIndex].clips[loc.clipIndex] = left
         timeline.tracks[loc.trackIndex].clips.append(right)
         sortClips(trackIndex: loc.trackIndex)
-
-        registerTimelineUndo("Split Clip") { vm in
-            vm.removeClipInternal(id: right.id)
-            if let newLoc = vm.findClip(id: left.id) {
-                vm.timeline.tracks[newLoc.trackIndex].clips[newLoc.clipIndex] = clip
-            }
-        }
-        notifyTimelineChanged()
         return right.id
     }
 
@@ -220,6 +217,14 @@ extension EditorViewModel {
             refuseWithToast("Can't change speed on a multicam clip — it would slip out of sync with the group.")
         }
         return true
+    }
+
+    /// `ids` plus the linked partners that must retime with them to stay in sync.
+    func speedEditTargetIds(for ids: [String]) -> [String] {
+        let partners = timingPropagationPartners(of: Set(ids))
+            .filter { clipFor(id: $0)?.supportsRetiming == true }
+            .sorted()
+        return ids + partners
     }
 
     func applyClipSpeed(clipId: String, newSpeed: Double) {
@@ -698,9 +703,14 @@ extension EditorViewModel {
     // MARK: - Playhead-relative operations
 
     func splitAtPlayhead() {
-        for id in selectedClipIds {
-            splitClip(clipId: id, atFrame: currentFrame)
-        }
+        let frame = currentFrame
+        let tracks = Set(selectedClipIds.compactMap { id -> Int? in
+            guard let loc = findClip(id: id) else { return nil }
+            let clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
+            return frame > clip.startFrame && frame < clip.endFrame ? loc.trackIndex : nil
+        })
+        guard !tracks.isEmpty else { return }
+        _ = splitClips(at: tracks.sorted().map { (trackIndex: $0, atFrame: frame) })
     }
 
     func trimStartToPlayhead() {

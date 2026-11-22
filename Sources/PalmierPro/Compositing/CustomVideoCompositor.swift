@@ -12,7 +12,8 @@ final class CustomVideoCompositor: NSObject, AVVideoCompositing, @unchecked Send
         let options: [CIContextOption: Any] = [
             .workingColorSpace: NSNull(),
             .outputColorSpace: NSNull(),
-            .cacheIntermediates: true,
+            // Every video frame differs, so cached intermediates only hold memory.
+            .cacheIntermediates: false,
         ]
         if let device = MTLCreateSystemDefaultDevice() {
             return CIContext(mtlDevice: device, options: options)
@@ -47,7 +48,8 @@ final class CustomVideoCompositor: NSObject, AVVideoCompositing, @unchecked Send
             let live = self.pending.removeValue(forKey: ObjectIdentifier(request)) != nil
             self.lock.unlock()
             guard live else { return }
-            Self.process(request)
+            // Release each frame's Core Image objects and buffers now, not whenever the queue next drains.
+            autoreleasepool { Self.process(request) }
         }
     }
 

@@ -94,7 +94,7 @@ struct CompositionBuildValidationTests {
 @Suite("CompositionBuilder.buildVisuals — instructions")
 struct CompositionBuildVisualInstructionTests {
 
-    @Test func videoCompositionDoesNotOverrideSourceColorimetry() {
+    @Test func videoCompositionIsRec709() {
         let timeline = Fixtures.timeline(fps: 30, tracks: [])
 
         let (_, videoComposition) = CompositionBuilder.buildVisuals(
@@ -104,9 +104,9 @@ struct CompositionBuildVisualInstructionTests {
             renderSize: CGSize(width: 320, height: 180)
         )
 
-        #expect(videoComposition.colorPrimaries == nil)
-        #expect(videoComposition.colorTransferFunction == nil)
-        #expect(videoComposition.colorYCbCrMatrix == nil)
+        #expect(videoComposition.colorPrimaries == AVVideoColorPrimaries_ITU_R_709_2)
+        #expect(videoComposition.colorTransferFunction == AVVideoTransferFunction_ITU_R_709_2)
+        #expect(videoComposition.colorYCbCrMatrix == AVVideoYCbCrMatrix_ITU_R_709_2)
     }
 
     @Test func textInstructionsPreserveLayerOrderAcrossCaptionBoundaries() {
@@ -147,7 +147,7 @@ struct CompositionBuildVisualInstructionTests {
 @Suite("FrameRenderer — color tags")
 struct FrameRendererColorTagTests {
 
-    @Test func propagatesSourceTransferAndGammaTags() throws {
+    @Test func tagsEveryFrameRec709WhateverTheSourceTags() throws {
         let source = try pixelBuffer()
         let output = try pixelBuffer()
         CVBufferSetAttachment(source, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
@@ -174,8 +174,8 @@ struct FrameRendererColorTagTests {
 
         #expect(CVBufferCopyAttachment(output, kCVImageBufferColorPrimariesKey, nil) as? String == kCVImageBufferColorPrimaries_ITU_R_709_2 as String)
         #expect(CVBufferCopyAttachment(output, kCVImageBufferCGColorSpaceKey, nil) != nil)
-        #expect(CVBufferCopyAttachment(output, kCVImageBufferTransferFunctionKey, nil) as? String == kCVImageBufferTransferFunction_UseGamma as String)
-        #expect((CVBufferCopyAttachment(output, kCVImageBufferGammaLevelKey, nil) as? NSNumber)?.doubleValue == 2.4)
+        #expect(CVBufferCopyAttachment(output, kCVImageBufferTransferFunctionKey, nil) as? String == kCVImageBufferTransferFunction_ITU_R_709_2 as String)
+        #expect(CVBufferCopyAttachment(output, kCVImageBufferGammaLevelKey, nil) == nil)
         #expect(CVBufferCopyAttachment(output, kCVImageBufferYCbCrMatrixKey, nil) as? String == kCVImageBufferYCbCrMatrix_ITU_R_709_2 as String)
     }
 

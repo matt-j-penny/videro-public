@@ -591,6 +591,7 @@ final class ExportService {
             throw ExportError.unsupportedPreset
         }
         session.audioMix = result.audioMix
+        session.audioTimePitchAlgorithm = CompositionBuilder.audioTimePitchAlgorithm
         session.videoComposition = result.videoComposition
         return (session, result, renderSize)
     }

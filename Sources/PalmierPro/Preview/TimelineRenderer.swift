@@ -42,6 +42,7 @@ enum TimelineRenderer {
         }
         if includeAudio {
             session.audioMix = result.audioMix
+            session.audioTimePitchAlgorithm = CompositionBuilder.audioTimePitchAlgorithm
         } else {
             for track in result.composition.tracks(withMediaType: .audio) {
                 result.composition.removeTrack(track)

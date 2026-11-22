@@ -86,7 +86,16 @@ extension ToolExecutor {
             let plan = clipWords.map {
                 WordCutPlanner.Word(startFrame: $0.startFrame, endFrame: $0.endFrame, selected: selected.contains($0.index))
             }
-            let ranges = WordCutPlanner.cutRanges(words: plan, clipStart: clipStart, clipEnd: clipEnd, keepGapFrames: keepGapFrames)
+            let cuts = WordCutPlanner.cuts(
+                words: plan, clipStart: clipStart, clipEnd: clipEnd, keepGapFrames: keepGapFrames,
+                slackFrames: msToFrames(Self.cutSnapSlackMs, fps: editor.timeline.fps)
+            )
+            let ranges: [FrameRange]
+            if let loudness = await frameLoudness(editor, clipId: clipId) {
+                ranges = WordCutPlanner.snapToQuiet(cuts, loudness: loudness.frames, loudnessStart: loudness.start)
+            } else {
+                ranges = RippleEngine.mergeRanges(cuts.map(\.range))
+            }
             if !ranges.isEmpty {
                 rangesByTrack[trackIndex, default: []].append(contentsOf: ranges)
                 involvedClips.append(clipId)
@@ -137,6 +146,30 @@ extension ToolExecutor {
             editor, since: snapshot, extra: extra,
             notes: ["Word indices shifted — re-read get_transcript before another remove_words."]
         )
+    }
+
+    /// How far a cut edge may move into the removed words to find quiet audio.
+    private static let cutSnapSlackMs: Double = 80
+
+    /// Peak loudness of the clip's source audio for each timeline frame it covers.
+    private func frameLoudness(_ editor: EditorViewModel, clipId: String) async -> (start: Int, frames: [Float])? {
+        guard let location = editor.findClip(id: clipId) else { return nil }
+        let clip = editor.timeline.tracks[location.trackIndex].clips[location.clipIndex]
+        let fps = Double(editor.timeline.fps)
+        guard fps > 0, clip.durationFrames > 0,
+              let url = editor.mediaResolver.resolveURL(for: clip.mediaRef) else { return nil }
+        let sourceStart = max(0, Double(clip.trimStartFrame) / fps)
+        let sourceEnd = sourceStart + Double(clip.durationFrames) * clip.speed / fps
+        guard sourceEnd > sourceStart,
+              let envelope = try? await AudioEnvelopeExtractor.extract(from: url, range: sourceStart...sourceEnd),
+              !envelope.samples.isEmpty else { return nil }
+        let hopsPerFrame = clip.speed / fps / envelope.hopSeconds
+        let frames = (0..<clip.durationFrames).map { frame -> Float in
+            let lo = min(envelope.samples.count - 1, Int(Double(frame) * hopsPerFrame))
+            let hi = min(envelope.samples.count, max(lo + 1, Int(Double(frame + 1) * hopsPerFrame)))
+            return envelope.samples[lo..<hi].max() ?? 0
+        }
+        return (clip.startFrame, frames)
     }
 
     func removeSilence(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {

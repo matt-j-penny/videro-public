@@ -96,7 +96,7 @@ enum Project {
 
     static var storageDirectory: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Documents/Palmier Pro", isDirectory: true)
+            .appendingPathComponent("Documents/Vidiot", isDirectory: true)
     }
 
     nonisolated static func ensureStorageDirectory() {
