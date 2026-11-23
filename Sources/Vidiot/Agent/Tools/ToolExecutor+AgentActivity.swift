@@ -14,7 +14,7 @@ extension ToolName {
         .manageMulticam, .changeCam,
         .removeWords, .removeSilence,
         .addTexts, .updateText, .addCaptions,
-        .applyColor, .applyEffect, .denoiseAudio,
+        .applyColor, .applyEffect, .setMasks, .setSpeedRamp, .denoiseAudio,
         .generateAudio,
     ]
 

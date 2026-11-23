@@ -57,6 +57,7 @@ enum HDRVideoExporter {
         _ inputs: Inputs,
         renderSize: CGSize,
         transfer: Transfer = .hlg,
+        fileType: AVFileType = .mov,
         to outputURL: URL,
         onProgress: (@Sendable (Double) -> Void)? = nil
     ) async throws {
@@ -82,7 +83,7 @@ enum HDRVideoExporter {
         let audioTracks = try await composition.loadTracks(withMediaType: .audio)
 
         try? FileManager.default.removeItem(at: outputURL)
-        let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mov)
+        let writer = try AVAssetWriter(outputURL: outputURL, fileType: fileType)
 
         let videoInput = AVAssetWriterInput(
             mediaType: .video, outputSettings: videoWriterSettings(size: renderSize, transfer: transfer)

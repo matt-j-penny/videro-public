@@ -465,6 +465,17 @@ enum CompositionBuilder {
             compTrack.insertEmptyTimeRange(CMTimeRange(start: cursor, duration: gap))
         }
 
+        if clip.speedCurve != nil {
+            let assetDuration = try? await sourceAsset.load(.duration)
+            guard insertRampedSegments(
+                clip, sourceTrack: sourceTrack, into: compTrack, timescale: timescale,
+                sourceTimescale: sourceTimescale, trimStartSeconds: startSeconds,
+                assetSeconds: assetDuration.flatMap { $0.isNumeric ? $0.seconds : nil }
+            ) else { return false }
+            cursor = clipStart + clipDuration
+            return true
+        }
+
         let sourceFrames = clip.speed == 1.0
             ? clip.durationFrames
             : max(1, Int(Double(clip.durationFrames) * clip.speed))
@@ -501,6 +512,52 @@ enum CompositionBuilder {
 
         cursor = clipStart + clipDuration
         return true
+    }
+
+    /// A composition segment plays at one rate, so a speed ramp becomes a run of short constant-speed segments.
+    static let rampSegmentFrames = 3
+    static let maxRampSegments = 600
+
+    /// Timeline-frame boundaries of a ramped clip's segments, from 0 through its duration.
+    static func rampSegmentBoundaries(durationFrames: Int) -> [Int] {
+        guard durationFrames > 0 else { return [] }
+        let step = max(rampSegmentFrames, Int((Double(durationFrames) / Double(maxRampSegments)).rounded(.up)))
+        return Array(stride(from: 0, to: durationFrames, by: step)) + [durationFrames]
+    }
+
+    private static func insertRampedSegments(
+        _ clip: Clip,
+        sourceTrack: AVAssetTrack,
+        into compTrack: AVMutableCompositionTrack,
+        timescale: CMTimeScale,
+        sourceTimescale: CMTimeScale,
+        trimStartSeconds: Double,
+        assetSeconds: Double?
+    ) -> Bool {
+        let boundaries = rampSegmentBoundaries(durationFrames: clip.durationFrames)
+        var inserted = false
+        for (from, to) in zip(boundaries, boundaries.dropFirst()) {
+            let sourceStart = trimStartSeconds + clip.sourceFramesPlayed(atTimelineOffset: Double(from)) / Double(timescale)
+            var sourceEnd = trimStartSeconds + clip.sourceFramesPlayed(atTimelineOffset: Double(to)) / Double(timescale)
+            // Baked sources can be a hair shorter than the original; the clip ends early instead of throwing.
+            if let assetSeconds { sourceEnd = min(sourceEnd, assetSeconds) }
+            let start = CMTime(seconds: sourceStart, preferredTimescale: sourceTimescale)
+            let duration = CMTime(seconds: sourceEnd, preferredTimescale: sourceTimescale) - start
+            guard duration > .zero else { break }
+            let at = CMTime(value: CMTimeValue(clip.startFrame + from), timescale: timescale)
+            do {
+                try compTrack.insertTimeRange(CMTimeRange(start: start, duration: duration), of: sourceTrack, at: at)
+            } catch {
+                Log.preview.error("ramp insertTimeRange failed clipId=\(clip.id) at=\(from)f error=\(error.localizedDescription)")
+                break
+            }
+            compTrack.scaleTimeRange(
+                CMTimeRange(start: at, duration: duration),
+                toDuration: CMTime(value: CMTimeValue(to - from), timescale: timescale)
+            )
+            inserted = true
+        }
+        return inserted
     }
 
     private static func insertBlackBackground(

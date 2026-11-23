@@ -18,7 +18,9 @@ struct SpeedChangedAudioExportTests {
         try Self.writeClicks(to: source)
 
         let fps = 30
-        let durationFrames = Int(Self.sourceSeconds / speed * Double(fps)) - fps
+        // A multiple of 20 frames keeps the source span a whole number of frames at both speeds,
+        // so CompositionBuilder's whole-frame source span doesn't add its own rate error.
+        let durationFrames = (Int(Self.sourceSeconds / speed * Double(fps)) - fps) / 20 * 20
         let clip = Fixtures.clip(mediaRef: "clicks", mediaType: .audio, start: 0, duration: durationFrames, speed: speed)
         let timeline = Fixtures.timeline(fps: fps, tracks: [Fixtures.audioTrack(clips: [clip])])
         let result = try await CompositionBuilder.build(
@@ -41,6 +43,40 @@ struct SpeedChangedAudioExportTests {
         #expect(clicks.count >= expected.count - 1, "found \(clicks.count) of \(expected.count) clicks at speed \(speed)")
         let worst = expected.map { want in clicks.map { abs($0 - want) }.min() ?? .infinity }.max() ?? .infinity
         #expect(worst < 0.03, "worst click offset \(worst)s at speed \(speed)")
+    }
+
+    /// A ramped clip: every source click lands where the speed curve says it should on the timeline.
+    @Test func clicksFollowASpeedRamp() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appendingPathComponent("clicks.wav")
+        try Self.writeClicks(to: source)
+
+        let fps = 30
+        let durationFrames = 900
+        var clip = Fixtures.clip(mediaRef: "clicks", mediaType: .audio, start: 0, duration: durationFrames, speed: 1)
+        // 0.7x at the start to 1.3x at the end: inside the range the click detector can follow.
+        clip.speedCurve = try #require(SpeedCurve(points: [.init(position: 0, factor: 0.7), .init(position: 1, factor: 1.3)]))
+        let timeline = Fixtures.timeline(fps: fps, tracks: [Fixtures.audioTrack(clips: [clip])])
+        let result = try await CompositionBuilder.build(
+            timeline: timeline, resolveURL: { _ in source }, renderSize: CGSize(width: 1920, height: 1080)
+        )
+        let output = dir.appendingPathComponent("out.m4a")
+        let session = try #require(AVAssetExportSession(asset: result.composition, presetName: AVAssetExportPresetAppleM4A))
+        session.audioMix = result.audioMix
+        session.audioTimePitchAlgorithm = CompositionBuilder.audioTimePitchAlgorithm
+        try await session.export(to: output, as: .m4a)
+
+        let clicks = try await Self.clickTimes(in: output)
+        let timelineSeconds = Double(durationFrames) / Double(fps)
+        let expected = stride(from: 0.0, to: timelineSeconds, by: Self.clickInterval)
+            .map { clip.timelineOffset(atSourceFramesPlayed: $0 * Double(fps)) / Double(fps) }
+            .filter { $0 > 0.3 && $0 < timelineSeconds - 0.3 }
+        let offsets = expected.map { want in clicks.map { abs($0 - want) }.min() ?? .infinity }.sorted()
+        // The middle click of an unramped clip would sit 1.3 s away from where the ramp puts it.
+        #expect(offsets[offsets.count / 2] < 0.04, "median click offset \(offsets[offsets.count / 2])s")
+        #expect(offsets[offsets.count * 9 / 10] < 0.08, "90th percentile click offset \(offsets[offsets.count * 9 / 10])s")
     }
 
     private static func writeClicks(to url: URL) throws {

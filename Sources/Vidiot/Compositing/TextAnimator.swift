@@ -18,56 +18,65 @@ enum TextAnimator {
         var bgColor: TextStyle.RGBA?
     }
 
-    /// Whole-clip entrance. Non-entrance presets return identity.
+    /// Whole-clip entrance; identity unless the clip arrives as one piece.
     static func clipEntry(_ anim: TextAnimation, rel: Int) -> ClipState {
-        let dur = max(1, anim.perWordFrames)
-        let t = progress(rel, start: 0, dur: dur)
-        switch anim.preset {
-        case .popIn:
+        guard anim.hasClipEntrance else { return .identity }
+        let t = progress(rel, start: 0, dur: max(1, anim.perWordFrames))
+        switch anim.effect {
+        case .fade:
+            return ClipState(opacity: Float(t))
+        case .pop:
             return ClipState(opacity: Float(t), scale: 0.6 + 0.4 * CGFloat(t))
-        case .slideUp:
+        case .rise:
             return ClipState(opacity: Float(t), dy: 0.05 * (1 - CGFloat(t)))
-        default:
+        case .none, .typewriter:
             return .identity
         }
     }
 
-    /// Per-word state. `base` is the clip's static text color.
+    /// Per-word state: the word's own look (`wordStyle`), then its arrival, then the spoken-word highlight.
+    /// `base` is the clip's static text color.
     static func wordState(
-        _ anim: TextAnimation,
+        _ anim: TextAnimation?,
         word: WordTiming,
         nextWord: WordTiming?,
         rel: Int,
-        base: TextStyle.RGBA
+        base: TextStyle.RGBA,
+        wordStyle: WordStyle? = nil
     ) -> WordState {
-        let highlight = anim.highlight ?? TextAnimation.defaultHighlight
-        let hand = max(1, anim.perWordFrames)
-        switch anim.preset {
-        case .wordReveal:
-            let t = progress(rel, start: word.startFrame, dur: hand)
-            return WordState(opacity: Float(t), color: activeTint(anim, word, rel, base))
-        case .wordSlide:
-            let t = progress(rel, start: word.startFrame, dur: hand)
-            return WordState(opacity: Float(t), dy: 0.5 * (1 - CGFloat(t)), color: activeTint(anim, word, rel, base))
-        case .highlightPop:
-            let ramp = min(hand, 4)
-            let on = heldHighlightAmount(rel, word: word, nextWord: nextWord, ramp: ramp)
-            return WordState(color: lerp(base, highlight, CGFloat(on)))
-        case .highlightBlock:
-            let ramp = min(hand, 4)
-            let on = heldHighlightAmount(rel, word: word, nextWord: nextWord, ramp: ramp)
-            var bg = highlight; bg.a *= Double(on)
-            return WordState(color: base, bgColor: bg)
-        default:
-            return WordState(color: base)
-        }
-    }
+        var state = WordState(color: wordStyle?.color ?? base, bgColor: wordStyle?.background)
+        if let opacity = wordStyle?.opacity { state.opacity = Float(min(1, max(0, opacity))) }
+        guard let anim else { return state }
 
-    /// Tints the active word if a highlight is set.
-    private static func activeTint(_ anim: TextAnimation, _ word: WordTiming, _ rel: Int, _ base: TextStyle.RGBA) -> TextStyle.RGBA {
-        guard let hl = anim.highlight else { return base }
-        let on = activeRamp(rel, word: word, ramp: max(1, anim.perWordFrames))
-        return lerp(base, hl, CGFloat(on))
+        let hand = max(1, anim.perWordFrames)
+        if anim.delivery == .word {
+            let t = progress(rel, start: word.startFrame, dur: hand)
+            switch anim.effect {
+            case .fade:
+                state.opacity *= Float(t)
+            case .pop:
+                state.opacity *= Float(t)
+                state.scale = 0.6 + 0.4 * CGFloat(t)
+            case .rise:
+                state.opacity *= Float(t)
+                state.dy = 0.5 * (1 - CGFloat(t))
+            case .none, .typewriter:
+                break
+            }
+        }
+
+        if let highlight = anim.highlight {
+            let on = heldHighlightAmount(rel, word: word, nextWord: nextWord, ramp: min(hand, 4))
+            switch anim.highlightStyle {
+            case .text:
+                state.color = lerp(state.color, highlight, CGFloat(on))
+            case .block:
+                var block = highlight
+                block.a *= on
+                if block.a > 0.001 { state.bgColor = block }
+            }
+        }
+        return state
     }
 
     private static func heldHighlightAmount(
@@ -106,15 +115,6 @@ enum TextAnimator {
         guard rel > start else { return 0 }
         guard rel < start + dur else { return 1 }
         return Double(rel - start) / Double(dur)
-    }
-
-    /// 0 outside the active span, with the ramp shortened so fast words reach 1.
-    private static func activeRamp(_ rel: Int, word: WordTiming, ramp: Int) -> Double {
-        guard rel >= word.startFrame, rel < word.endFrame else { return 0 }
-        guard let r = rampDuration(for: word, maximum: ramp) else { return 1 }
-        let rampIn = smoothstep(min(1, Double(rel - word.startFrame) / Double(r)))
-        let rampOut = smoothstep(min(1, Double(word.endFrame - rel) / Double(r)))
-        return min(rampIn, rampOut)
     }
 
     private static func rampDuration(for word: WordTiming, maximum: Int) -> Int? {

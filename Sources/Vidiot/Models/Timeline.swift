@@ -23,6 +23,7 @@ struct Timeline: Codable, Sendable, Equatable, Identifiable {
     var folderId: String?
     var tracks: [Track] = []
     var markers: [TimelineMarker] = []
+    var outputColorSpace: OutputColorSpace = .rec709
 
     var totalFrames: Int {
         var maxFrame = 0
@@ -67,7 +68,7 @@ struct Timeline: Codable, Sendable, Equatable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, fps, width, height, settingsConfigured, folderId, tracks, markers
+        case id, name, fps, width, height, settingsConfigured, folderId, tracks, markers, outputColorSpace
     }
 }
 
@@ -83,7 +84,8 @@ extension Timeline {
             settingsConfigured: (try? c.decode(Bool.self, forKey: .settingsConfigured)) ?? false,
             folderId: try? c.decode(String.self, forKey: .folderId),
             tracks: try c.decode([Track].self, forKey: .tracks),
-            markers: (try? c.decode([TimelineMarker].self, forKey: .markers)) ?? []
+            markers: (try? c.decode([TimelineMarker].self, forKey: .markers)) ?? [],
+            outputColorSpace: (try? c.decode(OutputColorSpace.self, forKey: .outputColorSpace)) ?? .rec709
         )
     }
 }
@@ -190,6 +192,8 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     var textStyle: TextStyle?
     var textAnimation: TextAnimation?
     var wordTimings: [WordTiming]?
+    /// Per-word looks keyed by word index in `textContent`; absent words use the clip's style.
+    var wordStyles: [Int: WordStyle]?
     var textFillMode: TextFillMode?
 
     // Keyframe tracks for each animatable property. Nil when no animation exists.
@@ -205,15 +209,21 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     /// How this clip composites over the tracks below it. nil = normal (source-over).
     var blendMode: BlendMode?
 
+    /// Shapes that scope effects to part of the frame or cut the clip out; applied after the clip's own effects.
+    var masks: [ClipMask]?
+
+    /// Speed ramp: how the speed varies along the clip around its average, `speed`. nil = constant.
+    var speedCurve: SpeedCurve?
+
     private enum CodingKeys: String, CodingKey {
         case id, mediaRef, mediaType, sourceClipType, startFrame, durationFrames
         case trimStartFrame, trimEndFrame, speed, volume
         case fadeInFrames, fadeOutFrames, fadeInInterpolation, fadeOutInterpolation
         case opacity, transform, crop, edgeRounding, edgeSoftness
-        case linkGroupId, captionGroupId, multicamGroupId, textContent, textStyle, textAnimation, wordTimings
+        case linkGroupId, captionGroupId, multicamGroupId, textContent, textStyle, textAnimation, wordTimings, wordStyles
         case textFillMode
         case opacityTrack, positionTrack, scaleTrack, rotationTrack, cropTrack, volumeTrack
-        case effects, blendMode
+        case effects, blendMode, masks, speedCurve
     }
 
     /// Frame where this clip ends on the timeline
@@ -372,7 +382,10 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         let sourceFrame = t * Double(fps)
         let offsetFromTrim = sourceFrame - Double(trimStartFrame)
         guard offsetFromTrim >= 0 else { return nil }
-        let frame = Int((Double(startFrame) + offsetFromTrim / max(speed, 0.0001)).rounded())
+        let offset = speedCurve == nil
+            ? offsetFromTrim / max(speed, 0.0001)
+            : timelineOffset(atSourceFramesPlayed: offsetFromTrim)
+        let frame = Int((Double(startFrame) + offset).rounded())
         guard frame >= startFrame && frame < endFrame else { return nil }
         return frame
     }
@@ -530,6 +543,7 @@ extension Clip {
             textStyle: try? c.decode(TextStyle.self, forKey: .textStyle),
             textAnimation: try? c.decode(TextAnimation.self, forKey: .textAnimation),
             wordTimings: try? c.decode([WordTiming].self, forKey: .wordTimings),
+            wordStyles: try? c.decode([Int: WordStyle].self, forKey: .wordStyles),
             textFillMode: try? c.decode(TextFillMode.self, forKey: .textFillMode),
             opacityTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .opacityTrack),
             positionTrack: try? c.decode(KeyframeTrack<AnimPair>.self, forKey: .positionTrack),
@@ -538,7 +552,9 @@ extension Clip {
             cropTrack: try? c.decode(KeyframeTrack<Crop>.self, forKey: .cropTrack),
             volumeTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .volumeTrack),
             effects: try? c.decode([Effect].self, forKey: .effects),
-            blendMode: try? c.decode(BlendMode.self, forKey: .blendMode)
+            blendMode: try? c.decode(BlendMode.self, forKey: .blendMode),
+            masks: try? c.decode([ClipMask].self, forKey: .masks),
+            speedCurve: try? c.decode(SpeedCurve.self, forKey: .speedCurve)
         )
     }
 }

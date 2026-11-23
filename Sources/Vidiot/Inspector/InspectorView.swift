@@ -164,6 +164,7 @@ struct InspectorView: View {
                     menuMetadataRow(label: L10n.string("Resolution"), value: "\(editor.timeline.width) × \(editor.timeline.height)") { qualityMenuItems }
                     menuMetadataRow(label: L10n.string("Frame Rate"), value: "\(editor.timeline.fps) fps") { fpsMenuItems }
                     menuMetadataRow(label: L10n.string("Aspect Ratio"), value: CanvasAspectRatio.displayLabel(width: editor.timeline.width, height: editor.timeline.height)) { aspectMenuItems }
+                    menuMetadataRow(label: L10n.string("Output"), value: L10n.string(key: editor.timeline.outputColorSpace.displayName)) { outputColorSpaceMenuItems }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -266,6 +267,23 @@ struct InspectorView: View {
                 width: editor.timeline.width,
                 height: editor.timeline.height
             )
+        }
+    }
+
+    @ViewBuilder
+    private var outputColorSpaceMenuItems: some View {
+        ForEach(OutputColorSpace.allCases, id: \.self) { space in
+            Button {
+                editor.setOutputColorSpace(space)
+            } label: {
+                HStack {
+                    Text(L10n.string(key: space.displayName))
+                    Spacer()
+                    if editor.timeline.outputColorSpace == space {
+                        Image(systemName: "checkmark")
+                    }
+                }
+            }
         }
     }
 
@@ -433,6 +451,7 @@ struct InspectorView: View {
     private func videoTabContent(clips: [Clip], audioClips: [Clip]) -> some View {
         transformSection(clips: clips)
         imageAdjustmentSection(clips: clips)
+        if clips.count == 1 { MasksSection(clip: clips[0]) }
         speedSection(clips: (clips + audioClips).filter(\.supportsRetiming))
     }
 
@@ -458,6 +477,7 @@ struct InspectorView: View {
                         editor.commitClipSpeed(ids: editor.speedEditTargetIds(for: clips.map(\.id)), newSpeed: newVal)
                     }
                 }
+                SpeedRampControls(clips: clips)
             }
         }
     }

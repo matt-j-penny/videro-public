@@ -59,6 +59,8 @@ enum ToolName: String, CaseIterable, Sendable {
     // Color & effects
     case applyColor = "apply_color"
     case applyEffect = "apply_effect"
+    case setMasks = "set_masks"
+    case setSpeedRamp = "set_speed_ramp"
     case inspectColor = "inspect_color"
     case denoiseAudio = "denoise_audio"
 
@@ -904,6 +906,20 @@ enum ToolDefinitions {
                 ], textStyleProperties(detailed: true), [
                     "animation": ["type": "string", "enum": TextAnimation.Preset.agentValues, "description": "Animation preset; off clears."],
                     "highlightColor": ["type": "string", "description": "Active-word hex."],
+                    "wordStyles": [
+                        "type": "array",
+                        "description": "Static look for individual words, by 0-based word index in the clip's text. Each entry replaces that word's style; an entry with only `word` clears it; an empty array clears every word style. Styles are dropped for words that no longer exist after a content change.",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "word": ["type": "integer", "minimum": 0, "description": "0-based word index."],
+                                "color": ["type": "string", "description": "Text hex for this word."],
+                                "background": ["type": "string", "description": "Block hex behind this word."],
+                                "opacity": ["type": "number", "minimum": 0, "maximum": 1],
+                            ],
+                            "required": ["word"],
+                        ],
+                    ],
                     "fillMode": ["type": "string", "enum": TextFillMode.allCases.map(\.rawValue), "description": "color = solid typography. footage = stencil layers below through the letter shapes over a matte set by style.color, defaulting to black when entering without color. inverted = white Difference-blended glyphs; color, outline, shadow, and background are ignored while active."],
                 ]),
                 required: []
@@ -1005,6 +1021,90 @@ enum ToolDefinitions {
                     ],
                 ],
                 required: ["clipIds"]
+            )
+        ),
+        AgentTool(
+            name: .setSpeedRamp,
+            description: """
+            Give video or audio clips a speed ramp: the speed changes smoothly along the clip instead of staying \
+            constant (slow-motion into a hit, a fast middle, easing in or out). points is a list of \
+            [position, speed] pairs: position is 0 (clip start) through 1 (clip end), and speed is relative — \
+            only the ratios between points matter, so [[0, 1], [1, 4]] ends four times faster than it starts. \
+            Speed is linear between points and flat before the first and after the last. The clip keeps its \
+            timeline length and its average speed (set that with set_clip_properties speed); the ramp only \
+            changes how the same source is spread across it. Pass [] to remove the ramp. Linked audio/video \
+            partners get the same ramp. Refused on multicam, text, and image clips.
+            """,
+            inputSchema: objectSchema(
+                properties: [
+                    "clipIds": ["type": "array", "items": ["type": "string"], "description": "Clips to ramp."],
+                    "points": [
+                        "type": "array",
+                        "description": "[position, speed] pairs; [] removes the ramp.",
+                        "items": [
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "items": ["type": "number"],
+                        ],
+                    ],
+                ],
+                required: ["clipIds", "points"]
+            )
+        ),
+        AgentTool(
+            name: .setMasks,
+            description: """
+            Set the masks on one video or image clip. A mask is a rectangle or ellipse that limits effects to \
+            part of the frame ("darken everything outside the screen", "blur this face", "brighten the product") \
+            or cuts the clip out to that shape (cutOut). REPLACES the clip's whole mask list; pass [] to remove \
+            all masks. Each mask needs at least one effect or cutOut:true.
+
+            Geometry is 0–1 of the clip's own frame with origin top-left: centerX/centerY place the shape, \
+            width/height size it, rotation is clockwise degrees. feather softens the edge and expansion grows \
+            or shrinks the shape, both in pixels at 1080p. inverted flips the mask so effects (or the cut-out) \
+            apply outside the shape. effects use the same types and params as apply_effect and apply_color's \
+            slider effects, e.g. {type: "color.exposure", params: {ev: -2}} or {type: "blur.gaussian", \
+            params: {radius: 30}}. Masks render after the clip's own effects.
+            """,
+            inputSchema: objectSchema(
+                properties: [
+                    "clipId": ["type": "string", "description": "The clip ID."],
+                    "masks": [
+                        "type": "array",
+                        "description": "Replacement mask list; [] removes all masks.",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "shape": ["type": "string", "enum": ClipMask.Shape.allCases.map(\.rawValue)],
+                                "name": ["type": "string"],
+                                "enabled": ["type": "boolean"],
+                                "centerX": ["type": "number", "minimum": 0, "maximum": 1],
+                                "centerY": ["type": "number", "minimum": 0, "maximum": 1],
+                                "width": ["type": "number", "minimum": 0.01, "maximum": 2],
+                                "height": ["type": "number", "minimum": 0.01, "maximum": 2],
+                                "rotation": ["type": "number", "description": "Clockwise degrees."],
+                                "feather": ["type": "number", "minimum": 0, "maximum": 200],
+                                "expansion": ["type": "number", "minimum": -200, "maximum": 200],
+                                "inverted": ["type": "boolean"],
+                                "cutOut": ["type": "boolean", "description": "Hide the clip outside the mask."],
+                                "effects": [
+                                    "type": "array",
+                                    "items": [
+                                        "type": "object",
+                                        "properties": [
+                                            "type": ["type": "string"],
+                                            "params": ["type": "object", "additionalProperties": ["type": "number"]],
+                                        ],
+                                        "required": ["type"],
+                                    ],
+                                ],
+                            ],
+                            "required": ["shape"],
+                        ],
+                    ],
+                ],
+                required: ["clipId", "masks"]
             )
         ),
         AgentTool(

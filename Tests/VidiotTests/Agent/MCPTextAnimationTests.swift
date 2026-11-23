@@ -5,7 +5,7 @@ import Testing
 @Suite("MCP text animations")
 @MainActor
 struct MCPTextAnimationTests {
-    @Test func discoveryAndValidationExcludeRemovedPresets() async throws {
+    @Test func discoveryAndValidationRejectUnknownPresets() async throws {
         var clip = Fixtures.clip(
             id: "title", mediaRef: "text", mediaType: .text, start: 0, duration: 60
         )
@@ -30,7 +30,7 @@ struct MCPTextAnimationTests {
             let properties = try #require(updateText.inputSchema.objectValue?["properties"]?.objectValue)
             let presets = try #require(properties["animation"]?.objectValue?["enum"]?.arrayValue)
 
-            for preset in ["fadeIn", "wordPop", "wordCycle"] {
+            for preset in ["wordCycle"] {
                 #expect(!presets.contains(.string(preset)))
                 let result = try await client.callTool(name: "update_text", arguments: [
                     "clipIds": .array([.string(clip.id)]),

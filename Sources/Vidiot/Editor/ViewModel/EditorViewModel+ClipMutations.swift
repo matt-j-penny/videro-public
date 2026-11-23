@@ -146,8 +146,21 @@ extension EditorViewModel {
     nonisolated static func splitValues(of clip: Clip, atFrame: Int) -> (left: Clip, right: Clip)? {
         guard atFrame > clip.startFrame && atFrame < clip.endFrame else { return nil }
         let splitOffset = atFrame - clip.startFrame
-        let leftSource = Int((Double(splitOffset) * clip.speed).rounded())
-        let rightSource = Int((Double(clip.durationFrames - splitOffset) * clip.speed).rounded())
+        var leftSource = Int((Double(splitOffset) * clip.speed).rounded())
+        var rightSource = Int((Double(clip.durationFrames - splitOffset) * clip.speed).rounded())
+        // A ramped clip plays its source unevenly, so each half takes its own share and its own average speed.
+        var rampHalves: (left: (speed: Double, curve: SpeedCurve?), right: (speed: Double, curve: SpeedCurve?))?
+        if let curve = clip.speedCurve {
+            let total = Double(clip.durationFrames) * clip.speed
+            let played = clip.sourceFramesPlayed(atTimelineOffset: Double(splitOffset))
+            leftSource = Int(played.rounded())
+            rightSource = Int((total - played).rounded())
+            let u = Double(splitOffset) / Double(clip.durationFrames)
+            rampHalves = (
+                (played / Double(splitOffset), curve.slice(from: 0, to: u)),
+                ((total - played) / Double(clip.durationFrames - splitOffset), curve.slice(from: u, to: 1))
+            )
+        }
 
         var left = clip
         left.durationFrames = splitOffset
@@ -160,6 +173,10 @@ extension EditorViewModel {
         right.durationFrames = clip.durationFrames - splitOffset
         right.trimStartFrame = clip.trimStartFrame + leftSource
         right.fadeInFrames = 0
+        if let rampHalves {
+            (left.speed, left.speedCurve) = rampHalves.left
+            (right.speed, right.speedCurve) = rampHalves.right
+        }
 
         (left.opacityTrack,  right.opacityTrack)  = splitKeyframeTrack(clip.opacityTrack,  at: splitOffset, fallback: clip.opacity)
         (left.volumeTrack,   right.volumeTrack)   = splitKeyframeTrack(clip.volumeTrack,   at: splitOffset, fallback: clip.volume)
@@ -238,6 +255,16 @@ extension EditorViewModel {
             dragBefore[clipId] = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
         }
         setClipSpeed(at: loc, newSpeed: newSpeed)
+    }
+
+    /// Sets or clears the speed ramp on `ids` and their linked partners. The clips keep their length:
+    /// the ramp only redistributes the same source across it.
+    func commitSpeedCurve(ids: [String], curve: SpeedCurve?) {
+        let targets = speedEditTargetIds(for: ids).filter { clipFor(id: $0)?.supportsRetiming == true }
+        guard !targets.isEmpty, !refusesMulticamRetime(clipIds: targets) else { return }
+        mutateClips(ids: Set(targets), actionName: curve == nil ? "Remove Speed Ramp" : "Speed Ramp") {
+            $0.speedCurve = curve
+        }
     }
 
     func commitClipSpeed(ids: [String], newSpeed: Double, ripple: Bool = true) {
@@ -458,6 +485,7 @@ extension EditorViewModel {
         let canvasH = Double(timeline.height)
         applyClipProperty(clipId: clipId, rebuild: true) { clip in
             clip.textContent = content
+            clip.pruneWordStyles()
             _ = self.fitTextClipToContentIfNeeded(&clip, canvasW: canvasW, canvasH: canvasH)
         }
     }
@@ -467,6 +495,7 @@ extension EditorViewModel {
         let canvasH = Double(timeline.height)
         commitClipProperty(clipId: clipId, actionName: "Change Text") { clip in
             clip.textContent = content
+            clip.pruneWordStyles()
             _ = self.fitTextClipToContentIfNeeded(&clip, canvasW: canvasW, canvasH: canvasH)
         }
     }

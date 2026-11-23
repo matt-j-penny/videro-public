@@ -6,7 +6,7 @@ enum CaptionPreviewRender {
     private static let ciContext = CIContext(options: [.workingColorSpace: NSNull()])
     private static let syntheticClipID = "caption-preview"
 
-    static func loopFrames(_ preset: TextAnimation.Preset) -> Int { preset.renderMode == .entrance ? 28 : 54 }
+    static func loopFrames(_ preset: TextAnimation.Preset) -> Int { preset == .none || TextAnimation(preset: preset).hasClipEntrance ? 28 : 54 }
 
     /// A synthetic text clip for preview rendering.
     static func clip(content: String, style: TextStyle, transform: Transform,

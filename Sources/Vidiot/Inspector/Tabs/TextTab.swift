@@ -225,6 +225,7 @@ struct TextTab: View {
 struct TextAnimateTab: View {
     let clips: [Clip]
     @Environment(EditorViewModel.self) private var editor
+    @State private var selectedWord: Int?
 
     private var clip: Clip { clips[0] }
     private var targetIds: [String] {
@@ -241,16 +242,65 @@ struct TextAnimateTab: View {
                 ),
                 highlight: anim.highlight
             )
-            if anim.preset.usesHighlight { highlightRow(anim) }
+            menuRow(L10n.string("Effect"), value: anim.effect, onReset: { setAnim { $0.effect = .none } }) { new in
+                setAnim { $0.effect = new }
+            }
+            if anim.effect != .none, anim.effect != .typewriter {
+                menuRow(L10n.string("Arrives"), value: anim.delivery, onReset: { setAnim { $0.delivery = .clip } }) { new in
+                    setAnim { $0.delivery = new }
+                }
+            }
+            highlightModeRow(anim)
+            if anim.highlight != nil { highlightRow(anim) }
         }
+        if clips.count == 1 { wordStylesGroup }
     }
 
     private func setAnim(_ modify: (inout TextAnimation) -> Void) {
         var a = clip.textAnimation ?? TextAnimation()
         modify(&a)
-        let value: TextAnimation? = a.preset == .none ? nil : a
+        let value: TextAnimation? = a.isActive ? a : nil
         editor.cancelDebouncedCommit(key: "textHighlight")
         editor.commitClipProperties(clipIds: targetIds) { $0.textAnimation = value }
+    }
+
+    private func menuRow<Value: CaseIterable & Hashable>(
+        _ label: String,
+        value: Value,
+        onReset: @escaping () -> Void,
+        onSelect: @escaping (Value) -> Void
+    ) -> some View where Value.AllCases: RandomAccessCollection, Value: AnimationOption {
+        InspectorRow(label: label, onReset: onReset) {
+            Menu {
+                ForEach(Array(Value.allCases), id: \.self) { option in
+                    Button(L10n.string(key: option.displayName)) { onSelect(option) }
+                }
+            } label: {
+                EditorMenuValue(text: L10n.string(key: value.displayName))
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusable(false)
+        }
+    }
+
+    private func highlightModeRow(_ anim: TextAnimation) -> some View {
+        InspectorRow(label: L10n.string("Spoken Word"), onReset: { setAnim { $0.highlight = nil } }) {
+            Menu {
+                Button(L10n.string("Off")) { setAnim { $0.highlight = nil } }
+                ForEach(TextAnimation.HighlightStyle.allCases, id: \.self) { style in
+                    Button(L10n.string(key: style.displayName)) {
+                        setAnim {
+                            $0.highlight = $0.highlight ?? TextAnimation.defaultHighlight
+                            $0.highlightStyle = style
+                        }
+                    }
+                }
+            } label: {
+                EditorMenuValue(text: anim.highlight == nil
+                    ? L10n.string("Off")
+                    : L10n.string(key: anim.highlightStyle.displayName))
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusable(false)
+        }
     }
 
     private func highlightRow(_ anim: TextAnimation) -> some View {
@@ -269,7 +319,7 @@ struct TextAnimateTab: View {
                 displayColor: (anim.highlight ?? TextAnimation.defaultHighlight).swiftUIColor,
                 onUserChange: { new in
                     editor.debouncedCommitClipProperties(clipIds: targetIds, key: "textHighlight") {
-                        guard var a = $0.textAnimation, a.preset.usesHighlight else { return }
+                        guard var a = $0.textAnimation, a.highlight != nil else { return }
                         a.highlight = TextStyle.RGBA(new)
                         $0.textAnimation = a
                     }
@@ -277,4 +327,83 @@ struct TextAnimateTab: View {
             )
         }
     }
+
+    // MARK: - Word styles
+
+    private var words: [String] {
+        TextFrameRenderer.wordTokens(in: (clip.textStyle ?? TextStyle()).displayText(clip.textContent ?? ""))
+    }
+
+    private var wordStylesGroup: some View {
+        let words = words
+        let styles = clip.wordStyles ?? [:]
+        let selected = selectedWord.flatMap { words.indices.contains($0) ? $0 : nil }
+        return EditorPanelGroup(L10n.string("Word Styles")) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: AppTheme.Spacing.xs) {
+                    ForEach(Array(words.enumerated()), id: \.offset) { index, word in
+                        Button(word) { selectedWord = selected == index ? nil : index }
+                            .buttonStyle(.capsule(selected == index ? .prominent : .secondary))
+                            .foregroundStyle(styles[index]?.color?.swiftUIColor ?? AppTheme.Text.primaryColor)
+                    }
+                }
+            }
+            if let selected {
+                let style = styles[selected] ?? WordStyle()
+                InspectorRow(label: L10n.string("Color"), onReset: { setWordStyle(selected) { $0.color = nil } }) {
+                    ColorField(
+                        displayColor: (style.color ?? (clip.textStyle ?? TextStyle()).color).swiftUIColor,
+                        onUserChange: { new in setWordStyle(selected, debounced: true) { $0.color = TextStyle.RGBA(new) } }
+                    )
+                }
+                InspectorRow(label: L10n.string("Background"), onReset: { setWordStyle(selected) { $0.background = nil } }) {
+                    ColorField(
+                        displayColor: (style.background ?? TextStyle.RGBA(r: 0, g: 0, b: 0, a: 0)).swiftUIColor,
+                        onUserChange: { new in setWordStyle(selected, debounced: true) { $0.background = TextStyle.RGBA(new) } }
+                    )
+                }
+                InspectorRow(label: L10n.string("Opacity"), onReset: { setWordStyle(selected) { $0.opacity = nil } }) {
+                    ScrubbableNumberField(
+                        value: style.opacity ?? 1,
+                        range: 0...1,
+                        format: "%.2f",
+                        dragSensitivity: 0.01,
+                        fieldWidth: AppTheme.EditorPanel.numericFieldWidth,
+                        onChanged: { new in setWordStyle(selected, debounced: true) { $0.opacity = new } }
+                    ) { new in
+                        setWordStyle(selected) { $0.opacity = new }
+                    }
+                }
+            } else if !styles.isEmpty {
+                Button(L10n.string("Clear All Word Styles")) {
+                    editor.commitClipProperties(clipIds: [clip.id]) { $0.wordStyles = nil }
+                }
+                .buttonStyle(.capsule(.secondary))
+            }
+        }
+    }
+
+    private func setWordStyle(_ index: Int, debounced: Bool = false, _ modify: @escaping (inout WordStyle) -> Void) {
+        let apply: (inout Clip) -> Void = { clip in
+            var styles = clip.wordStyles ?? [:]
+            var style = styles[index] ?? WordStyle()
+            modify(&style)
+            styles[index] = style.isEmpty ? nil : style
+            clip.wordStyles = styles.isEmpty ? nil : styles
+        }
+        if debounced {
+            editor.debouncedCommitClipProperties(clipIds: [clip.id], key: "wordStyle", apply)
+        } else {
+            editor.cancelDebouncedCommit(key: "wordStyle")
+            editor.commitClipProperties(clipIds: [clip.id], apply)
+        }
+    }
 }
+
+/// A text animation choice shown in an inspector menu.
+protocol AnimationOption {
+    var displayName: String { get }
+}
+
+extension TextAnimation.Effect: AnimationOption {}
+extension TextAnimation.Delivery: AnimationOption {}

@@ -23,6 +23,13 @@ extension EditorViewModel {
         case mismatch(clipFPS: Int, clipWidth: Int, clipHeight: Int)
     }
 
+    func setOutputColorSpace(_ space: OutputColorSpace) {
+        guard timeline.outputColorSpace != space else { return }
+        withTimelineSwap(actionName: "Change Output Color Space", refreshVisuals: false) {
+            timeline.outputColorSpace = space
+        }
+    }
+
     func applyTimelineSettings(fps: Int, width: Int, height: Int) {
         let before = projectSettingsSnapshot()
         let prevFPS = timeline.fps

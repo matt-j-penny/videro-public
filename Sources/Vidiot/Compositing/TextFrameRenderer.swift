@@ -26,32 +26,34 @@ enum TextFrameRenderer {
         let box = boxRect(transform, renderSize)
         let boxes = layoutBoxes(style: style, box: box, renderSize: renderSize)
         let fontSize = CGFloat(style.fontSize) * (renderSize.height / TextLayout.referenceCanvasHeight)
-        let anim = clip.textAnimation
-        let wordMotion = anim?.isActive == true && anim?.preset.renderMode != .entrance
+        let anim = clip.textAnimation.flatMap { $0.isActive ? $0 : nil }
+        let wordStyles = clip.wordStyles ?? [:]
+        let typewriter = anim?.effect == .typewriter
+        // Word styles, word-by-word arrival, and highlights all draw the clip one word at a time.
+        let perWord = !typewriter && (anim?.isPerWord == true || !wordStyles.isEmpty)
         let raster = rasterBounds(style: style, boxes: boxes, fontSize: fontSize,
-                                  renderSize: renderSize, coversWordMotion: wordMotion)
+                                  renderSize: renderSize, coversWordMotion: perWord || typewriter)
 
-        if let anim, anim.isActive {
-            switch anim.preset.renderMode {
-            case .perWord:
-                return renderPerWord(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
-                                     fontSize: fontSize, anim: anim, frame: frame, renderSize: renderSize)
-            case .typewriter:
-                return renderTypewriter(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
-                                        fontSize: fontSize, frame: frame, renderSize: renderSize)
-            case .entrance:
-                break
+        if typewriter {
+            return renderTypewriter(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
+                                    fontSize: fontSize, frame: frame, renderSize: renderSize)
+        }
+
+        let base: CIImage?
+        if perWord {
+            base = renderPerWord(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
+                                 fontSize: fontSize, anim: anim, wordStyles: wordStyles, frame: frame,
+                                 renderSize: renderSize)
+        } else {
+            // Static text is frame-independent; entrance animation reuses it under a CI transform.
+            base = cachedImage(content: content, style: style, boxes: boxes, raster: raster,
+                               renderSize: renderSize) { ctx in
+                let textFrame = drawText(ctx, content: content, style: style, fontSize: fontSize, box: boxes.text)
+                drawOverlines(ctx, frame: textFrame, style: style, fontSize: fontSize)
             }
         }
-
-        // Static text is frame-independent; entrance animation reuses it under a CI transform.
-        let base = cachedImage(content: content, style: style, boxes: boxes, raster: raster,
-                               renderSize: renderSize) { ctx in
-            let textFrame = drawText(ctx, content: content, style: style, fontSize: fontSize, box: boxes.text)
-            drawOverlines(ctx, frame: textFrame, style: style, fontSize: fontSize)
-        }
         guard let base else { return nil }
-        guard let anim, anim.isActive else { return base }
+        guard let anim, anim.hasClipEntrance else { return base }
         return applyEntrance(base, TextAnimator.clipEntry(anim, rel: frame - clip.startFrame),
                              box: box, renderSize: renderSize)
     }
@@ -276,7 +278,8 @@ enum TextFrameRenderer {
     }
 
     private static func renderPerWord(clip: Clip, content: String, style: TextStyle, boxes: LayoutBoxes,
-                                      raster: CGRect, fontSize: CGFloat, anim: TextAnimation, frame: Int,
+                                      raster: CGRect, fontSize: CGFloat, anim: TextAnimation?,
+                                      wordStyles: [Int: WordStyle], frame: Int,
                                       renderSize: CGSize) -> CIImage? {
         let layout = perWordLayout(clip: clip, content: content, style: style, boxes: boxes,
                                    raster: raster, fontSize: fontSize, renderSize: renderSize)
@@ -290,7 +293,8 @@ enum TextFrameRenderer {
                 word: timing,
                 nextWord: nextWord,
                 rel: rel,
-                base: style.color
+                base: style.color,
+                wordStyle: wordStyles[index]
             )
         }
 
@@ -618,6 +622,11 @@ enum TextFrameRenderer {
             out += String(scalar).lowercased()
         }
         return out
+    }
+
+    /// The words the renderer draws for `content`, in order; word styles are keyed by index into this list.
+    static func wordTokens(in content: String) -> [String] {
+        words(in: content).map(\.text)
     }
 
     private static func words(in content: String) -> [(range: NSRange, text: String)] {

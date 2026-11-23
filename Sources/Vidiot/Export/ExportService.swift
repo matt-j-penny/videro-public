@@ -200,9 +200,15 @@ final class ExportService {
             resolution: resolution,
             context: analyticsContext
         )
-        if format.isHDR {
+        // An HDR timeline delivers H.265 as HDR; the dedicated HDR format follows the timeline, HLG by default.
+        let hdrTransfer: HDRVideoExporter.Transfer? = format.isHDR
+            ? (timeline.outputColorSpace.hdrTransfer ?? .hlg)
+            : (format == .h265 ? timeline.outputColorSpace.hdrTransfer : nil)
+        if let hdrTransfer {
             videoAnalytics.begin()
             await exportHDR(
+                transfer: hdrTransfer,
+                fileType: format.utType ?? .mov,
                 timeline: timeline,
                 resolver: resolver,
                 resolution: resolution,
@@ -423,8 +429,10 @@ final class ExportService {
         }
     }
 
-    /// Encode HEVC Main10 HDR; `HDRVideoExporter` converts the composition's SDR 709 frames to HLG.
+    /// Encode HEVC Main10 HDR; `HDRVideoExporter` converts the composition's SDR 709 frames to HLG or PQ.
     private func exportHDR(
+        transfer: HDRVideoExporter.Transfer,
+        fileType: AVFileType,
         timeline: Timeline,
         resolver: MediaResolver,
         resolution: ExportResolution,
@@ -451,7 +459,7 @@ final class ExportService {
                 )
                 setPhase(.exporting)
                 try await HDRVideoExporter.export(
-                    inputs, renderSize: renderSize, transfer: .hlg, to: stagingURL,
+                    inputs, renderSize: renderSize, transfer: transfer, fileType: fileType, to: stagingURL,
                     onProgress: { [weak self] p in Task { @MainActor in self?.setProgress(p) } }
                 )
             }

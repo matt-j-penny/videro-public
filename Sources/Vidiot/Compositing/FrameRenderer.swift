@@ -237,6 +237,12 @@ enum FrameRenderer {
             }
         }
 
+        if let masks = clip.masks, !masks.isEmpty {
+            image = MaskRenderer.apply(
+                masks, to: image, natSize: layer.natSize, preferredTransform: layer.preferredTransform,
+                srcHeight: srcHeight, atOffset: frame - clip.startFrame)
+        }
+
         image = EdgeRoundingKernel.apply(
             image,
             edgeRounding: clip.edgeRounding,

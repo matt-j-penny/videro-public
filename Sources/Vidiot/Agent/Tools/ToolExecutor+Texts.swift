@@ -116,12 +116,12 @@ struct ParsedTextTransform {
 extension ToolExecutor {
     private static let addTextsAllowedKeys: Set<String> = Set([
         "trackIndex", "startFrame", "endFrame", "content",
-        "style", "transform", "animation", "highlightColor", "fillMode",
+        "style", "transform", "animation", "highlightColor", "fillMode", "wordStyles",
     ])
 
     private static let updateTextAllowedKeys: Set<String> = Set([
         "clipIds", "captionGroupId", "content",
-        "style", "transform", "animation", "highlightColor", "fillMode",
+        "style", "transform", "animation", "highlightColor", "fillMode", "wordStyles",
     ])
 
     func parseTextStylePatch(_ args: [String: Any], path: String) throws -> ParsedTextStylePatch? {
@@ -355,6 +355,33 @@ extension ToolExecutor {
         }
     }
 
+    /// Per-word styles by word index; an empty array clears every word style.
+    func parseWordStyles(_ raw: Any?, path: String) throws -> [Int: WordStyle]? {
+        guard let raw else { return nil }
+        guard let rows = raw as? [Any] else { throw ToolError("\(path): expected an array") }
+        var styles: [Int: WordStyle] = [:]
+        for (i, row) in rows.enumerated() {
+            let rowPath = "\(path)[\(i)]"
+            guard let entry = row as? [String: Any] else { throw ToolError("\(rowPath): expected an object") }
+            try validateUnknownKeys(entry, allowed: ["word", "color", "background", "opacity"], path: rowPath)
+            guard let index = entry.int("word"), index >= 0 else {
+                throw ToolError("\(rowPath).word: expected a word index of 0 or more")
+            }
+            var style = WordStyle(
+                color: try parseColorHex(entry.string("color"), path: "\(rowPath).color"),
+                background: try parseColorHex(entry.string("background"), path: "\(rowPath).background")
+            )
+            if entry["opacity"] != nil {
+                guard let opacity = entry.double("opacity"), (0...1).contains(opacity) else {
+                    throw ToolError("\(rowPath).opacity: expected a number from 0 through 1")
+                }
+                style.opacity = opacity
+            }
+            styles[index] = style
+        }
+        return styles
+    }
+
     /// Returns a TextAnimation for an agent 'animation' spec, or nil if 'off' or not set.
     func parseTextAnimation(preset raw: String?, highlightColor: String?, path: String) throws -> TextAnimation? {
         guard let raw, raw != "off" else { return nil }
@@ -582,8 +609,9 @@ extension ToolExecutor {
         let shouldSetAnimation = args.string("animation") != nil
         let highlightOnly = shouldSetAnimation ? nil : try parseColorHex(args.string("highlightColor"), path: "update_text")
         let fillMode = try parseTextFillMode(args.string("fillMode"), path: "update_text")
+        let wordStyles = try parseWordStyles(args["wordStyles"], path: "update_text.wordStyles")
 
-        guard hasContent || textStylePatch?.hasAnyField == true || transform != nil || shouldSetAnimation || highlightOnly != nil || fillMode != nil else {
+        guard hasContent || wordStyles != nil || textStylePatch?.hasAnyField == true || transform != nil || shouldSetAnimation || highlightOnly != nil || fillMode != nil else {
             throw ToolError("update_text needs at least one text property to apply")
         }
 
@@ -641,6 +669,13 @@ extension ToolExecutor {
                         clip.wordTimings = nil
                     }
                     clip.textContent = content
+                    clip.pruneWordStyles()
+                }
+                if let wordStyles {
+                    var styles = wordStyles.isEmpty ? [:] : (clip.wordStyles ?? [:])
+                    for (index, style) in wordStyles { styles[index] = style.isEmpty ? nil : style }
+                    clip.wordStyles = styles.isEmpty ? nil : styles
+                    clip.pruneWordStyles()
                 }
                 if let textStylePatch, textStylePatch.hasAnyField {
                     var style = clip.textStyle ?? TextStyle()
