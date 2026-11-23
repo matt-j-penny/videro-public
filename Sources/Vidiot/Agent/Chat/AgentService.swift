@@ -145,6 +145,8 @@ final class AgentService {
     var currentSessionId: UUID?
     var messages: [AgentMessage] = []
     var isStreaming: Bool = false
+    /// Counts started runs, so a caller can tell its own run from a later one.
+    private(set) var streamGeneration = 0
     var streamError: AgentServiceError?
     var onSessionsChanged: (@MainActor () -> Void)?
 
@@ -420,6 +422,7 @@ final class AgentService {
     ) {
         currentTask?.cancel()
         isStreaming = true
+        streamGeneration += 1
         currentTask = Task { [weak self] in
             defer {
                 self?.isStreaming = false

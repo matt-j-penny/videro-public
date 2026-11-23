@@ -36,6 +36,7 @@ struct ToolbarView: View {
             HStack(spacing: AppTheme.Spacing.md) {
                 textGlyphButton("T", help: L10n.string("Add Text"), action: { _ = editor.addTextClip() })
                 markerButton
+                markerRequestsButton
             }
 
             Spacer()
@@ -132,6 +133,32 @@ struct ToolbarView: View {
         .hoverTooltip(L10n.string("Add Marker (M)"))
     }
 
+    private var markerRequestsButton: some View {
+        let isApplying = editor.isApplyingMarkerRequests
+        let help = isApplying
+            ? L10n.string("Applying marker comments…")
+            : L10n.string("Apply Marker Comments with AI")
+        return Button(action: editor.applyMarkerRequests) {
+            Group {
+                if isApplying {
+                    MarkerRequestProgressPie(progress: editor.markerRequestProgress)
+                } else {
+                    Image(systemName: "wand.and.sparkles")
+                        .font(.system(size: AppTheme.FontSize.md))
+                        .foregroundStyle(AppTheme.Text.secondaryColor)
+                }
+            }
+            .frame(width: AppTheme.IconSize.mdLg, height: AppTheme.IconSize.mdLg)
+            .contentShape(Rectangle())
+            .hoverHighlight()
+        }
+        .buttonStyle(.plain)
+        .disabled(editor.agentService.isStreaming)
+        .accessibilityLabel(help)
+        .accessibilityValue(isApplying ? Text(editor.markerRequestProgress, format: .percent.precision(.fractionLength(0))) : Text(verbatim: ""))
+        .hoverTooltip(help)
+    }
+
     private func toolbarButton(_ systemName: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
@@ -218,5 +245,25 @@ struct ToolbarView: View {
         }
         .buttonStyle(.plain)
         .hoverTooltip(help)
+    }
+}
+
+/// A disc that fills clockwise from the top as marker requests are completed.
+private struct MarkerRequestProgressPie: View {
+    let progress: Double
+
+    var body: some View {
+        let size = AppTheme.IconSize.xs
+        ZStack {
+            Circle()
+                .trim(from: 0, to: min(max(progress, 0), 1))
+                .stroke(AppTheme.Accent.brand, lineWidth: size / 2)
+                .frame(width: size / 2, height: size / 2)
+                .rotationEffect(.degrees(-90))
+            Circle()
+                .stroke(AppTheme.Accent.brand, lineWidth: AppTheme.BorderWidth.thin)
+                .frame(width: size, height: size)
+        }
+        .animation(.easeInOut(duration: AppTheme.Anim.hover), value: progress)
     }
 }
