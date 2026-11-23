@@ -4,9 +4,17 @@ An AI-native video editor for Mac. You and your agent edit and generate video to
 
 Requires macOS 26 (Tahoe) on Apple Silicon.
 
+## Download
+
+Get the latest build from the [releases page](https://github.com/matt-j-penny/vidiot/releases). Unzip it and move `Vidiot.app` to Applications.
+
+The build is not signed with an Apple Developer ID, so macOS refuses to open it the first time. Go to System Settings, Privacy & Security, and click **Open Anyway**.
+
 ## Status
 
-Vidiot is an early fork. The changes made since forking have not yet been compiled or tested, and there are no releases. Sign-in, credits, and cloud AI generation need a backend, which this repository does not include.
+Vidiot is an early fork. It builds and passes its automated tests, but has had little hands-on use. There are no accounts and no backend, so cloud AI generation, upscaling, cloud captions, and music generation are unavailable. The AI agent works with your own API key or through the local MCP server.
+
+See the [roadmap](ROADMAP.md) for what is planned.
 
 ## Build
 
