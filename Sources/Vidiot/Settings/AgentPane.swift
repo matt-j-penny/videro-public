@@ -17,12 +17,59 @@ struct AgentPane: View {
 
     private var apiKeySection: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.xl) {
-            Text(L10n.string("Use your own API key for AI chat. Stored in the macOS Keychain."))
+            claudeCodeRow
+            Text(L10n.string("Or use your own API key for AI chat. Stored in the macOS Keychain."))
                 .font(.system(size: AppTheme.FontSize.sm))
                 .foregroundStyle(AppTheme.Text.tertiaryColor)
                 .fixedSize(horizontal: false, vertical: true)
             APIKeySettingRow(provider: .anthropic)
             APIKeySettingRow(provider: .openAI)
+        }
+    }
+
+    /// Subscriptions need no key: their tools are already signed in on this Mac.
+    private var claudeCodeRow: some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.lg) {
+            subscriptionRow(
+                title: L10n.string("Claude Subscription"),
+                installed: ClaudeCodeCLI.isInstalled,
+                ready: L10n.string("Claude Code is installed. Pick a Claude Code model in the chat to use your subscription, with no API key."),
+                missing: L10n.string("Install Claude Code and sign in to chat on your Claude subscription, with no API key."),
+                getTitle: L10n.string("Get Claude Code"),
+                getURL: URL(string: "https://claude.com/claude-code")!
+            )
+            subscriptionRow(
+                title: L10n.string("ChatGPT Subscription"),
+                installed: CodexCLI.isInstalled,
+                ready: L10n.string("Codex is installed. Pick a Codex model in the chat to use your ChatGPT subscription, with no API key."),
+                missing: L10n.string("Install the ChatGPT app and sign in to chat on your ChatGPT subscription, with no API key."),
+                getTitle: L10n.string("Get ChatGPT"),
+                getURL: URL(string: "https://chatgpt.com/download")!
+            )
+        }
+    }
+
+    private func subscriptionRow(
+        title: String, installed: Bool, ready: String, missing: String, getTitle: String, getURL: URL
+    ) -> some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
+            Text(verbatim: title)
+                .font(.system(size: AppTheme.FontSize.md, weight: AppTheme.FontWeight.medium))
+                .foregroundStyle(AppTheme.Text.primaryColor)
+            HStack(spacing: AppTheme.Spacing.sm) {
+                Circle()
+                    .fill(installed ? AppTheme.Status.successColor : AppTheme.Text.mutedColor)
+                    .frame(width: AppTheme.Spacing.smMd, height: AppTheme.Spacing.smMd)
+                Text(verbatim: installed ? ready : missing)
+                    .font(.system(size: AppTheme.FontSize.sm))
+                    .foregroundStyle(AppTheme.Text.tertiaryColor)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !installed {
+                    Button(getTitle) { NSWorkspace.shared.open(getURL) }
+                        .buttonStyle(.capsule(.secondary))
+                        .fixedSize()
+                }
+            }
         }
     }
 
@@ -258,6 +305,11 @@ private extension AgentProvider {
                 "sk-…",
                 URL(string: "https://platform.openai.com/api-keys")!
             )
+        case .claudeCode:
+            // No key to enter; `claudeCodeRow` shows its status instead.
+            ("Claude Code", "Claude Code", String(), URL(string: "https://claude.com/claude-code")!)
+        case .codex:
+            ("Codex", "Codex", String(), URL(string: "https://chatgpt.com/codex")!)
         }
     }
 }

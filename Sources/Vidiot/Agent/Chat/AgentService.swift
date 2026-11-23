@@ -14,11 +14,12 @@ final class AgentService {
         self.userDefaults = userDefaults
         self.model = userDefaults.string(forKey: "agentModel")
             .flatMap(AgentModel.persisted)
-            ?? .defaultModel
+            // With no choice saved, Claude Code works out of the box; the others need an API key first.
+            ?? (ClaudeCodeCLI.isInstalled ? .claudeCodeSonnet : CodexCLI.isInstalled ? .codexSol : .defaultModel)
         self.reasoningEfforts = Dictionary(uniqueKeysWithValues: AgentModel.allCases.map {
             ($0, AgentReasoningPreferences.effort(for: $0, defaults: userDefaults))
         })
-        reloadAPIKeys()
+        reloadAPIKeys(preferringUsableModel: true)
         apiKeyObserver = NotificationCenter.default.addObserver(
             forName: .agentAPIKeyChanged,
             object: nil,
@@ -30,10 +31,19 @@ final class AgentService {
         }
     }
 
-    private func reloadAPIKeys() {
+    private func reloadAPIKeys(preferringUsableModel: Bool = false) {
         Task { [weak self] in
             let credentials = await AgentCredentialSnapshot.loadFromKeychain()
-            self?.credentials = credentials
+            guard let self else { return }
+            self.credentials = credentials
+            // A saved model with no key can't chat; Claude Code can, on the subscription it is signed in with.
+            if preferringUsableModel, self.route == .unavailable {
+                if ClaudeCodeCLI.isInstalled {
+                    self.model = .claudeCodeSonnet
+                } else if CodexCLI.isInstalled {
+                    self.model = .codexSol
+                }
+            }
         }
     }
 
@@ -56,7 +66,19 @@ final class AgentService {
         route != .unavailable
     }
 
-    var availableModels: [AgentModel] { AgentModel.allCases }
+    /// Models the user can chat with right now: Claude Code if it's installed, and each provider they hold a key for.
+    /// With nothing connected, every model is listed so picking one explains how to connect it.
+    var availableModels: [AgentModel] {
+        let connected = AgentModel.allCases.filter {
+            AgentRouting.route(
+                model: $0,
+                credentials: credentials,
+                hasHostedCredits: AccountService.shared.isSignedIn && AccountService.shared.hasCredits,
+                hasPaidPlan: AccountService.shared.isPaid
+            ) != .unavailable
+        }
+        return connected.isEmpty ? AgentModel.allCases : connected
+    }
 
     func canSelectModel(_ candidate: AgentModel) -> Bool {
         !candidate.requiresPaidHostedPlan
@@ -99,6 +121,10 @@ final class AgentService {
             )
         case .hosted:
             return VidiotClient(settings: settings)
+        case .claudeCode:
+            return ClaudeCodeClient(settings: settings)
+        case .codex:
+            return CodexClient(settings: settings)
         case .unavailable:
             return nil
         }

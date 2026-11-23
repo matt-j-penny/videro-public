@@ -150,9 +150,9 @@ struct AgentPanelView: View {
         } label: {
             footerPickerLabel(service.model.displayName) {
                 switch service.model.provider {
-                case .anthropic:
+                case .anthropic, .claudeCode:
                     ExternalAgentLogo(agent: .claude, size: AppTheme.IconSize.xs)
-                case .openAI:
+                case .openAI, .codex:
                     ProviderLogo(iconKey: "openai", size: AppTheme.IconSize.xs)
                 }
             }
@@ -395,11 +395,31 @@ struct AgentPanelView: View {
     }
 
     private var missingKeyState: some View {
-        Button(action: { SettingsWindowController.shared.show(tab: .agent) }) {
-            Label(service.model.provider.chatPresentation.missingKeyLinkTitle, systemImage: "gearshape")
-                .font(.system(size: AppTheme.FontSize.mdLg, weight: .semibold))
+        // Subscriptions need no setup: their tools are already signed in on this Mac.
+        let subscriptions: [(title: String, model: AgentModel)] = [
+            ClaudeCodeCLI.isInstalled ? (L10n.string("Use my Claude subscription"), AgentModel.claudeCodeSonnet) : nil,
+            CodexCLI.isInstalled ? (L10n.string("Use my ChatGPT subscription"), AgentModel.codexSol) : nil,
+        ].compactMap { $0 }.filter { $0.model.provider != service.model.provider }
+        return VStack(spacing: AppTheme.Spacing.mdLg) {
+            ForEach(subscriptions, id: \.model) { subscription in
+                Button(action: { service.model = subscription.model }) {
+                    Label(subscription.title, systemImage: "sparkles")
+                        .font(.system(size: AppTheme.FontSize.mdLg, weight: .semibold))
+                }
+                .buttonStyle(.capsule(.prominent, size: .regular))
+            }
+            if !subscriptions.isEmpty {
+                Text(L10n.string("Runs through the app already signed in on this Mac. No API key needed."))
+                    .font(.system(size: AppTheme.FontSize.sm))
+                    .foregroundStyle(AppTheme.Text.mutedColor)
+                    .multilineTextAlignment(.center)
+            }
+            Button(action: { SettingsWindowController.shared.show(tab: .agent) }) {
+                Label(service.model.provider.chatPresentation.missingKeyLinkTitle, systemImage: "gearshape")
+                    .font(.system(size: AppTheme.FontSize.mdLg, weight: .semibold))
+            }
+            .buttonStyle(.capsule(subscriptions.isEmpty ? .prominent : .secondary, size: .regular))
         }
-        .buttonStyle(.capsule(.prominent, size: .regular))
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {
@@ -556,15 +576,29 @@ private extension AgentProvider {
             (
                 L10n.string("using Anthropic API key"),
                 L10n.string("Streaming through your Anthropic API key (BYOK)"),
-                L10n.string("Add an Anthropic API key or credits to use this model."),
-                L10n.string("or add your own Anthropic key")
+                L10n.string("Add an Anthropic API key in Settings to use this model."),
+                L10n.string("Add your Anthropic key")
             )
         case .openAI:
             (
                 L10n.string("using OpenAI API key"),
                 L10n.string("Streaming through your OpenAI API key (BYOK)"),
-                L10n.string("Add an OpenAI API key or credits to use this model."),
-                L10n.string("or add your own OpenAI key")
+                L10n.string("Add an OpenAI API key in Settings to use this model."),
+                L10n.string("Add your OpenAI key")
+            )
+        case .claudeCode:
+            (
+                L10n.string("using Claude Code"),
+                L10n.string("Running through Claude Code on your Claude subscription"),
+                L10n.string("Install Claude Code and sign in with your Claude account to use this model."),
+                L10n.string("Set up Claude Code")
+            )
+        case .codex:
+            (
+                L10n.string("using Codex"),
+                L10n.string("Running through Codex on your ChatGPT subscription"),
+                L10n.string("Install the ChatGPT app and sign in to use this model."),
+                L10n.string("Set up Codex")
             )
         }
     }

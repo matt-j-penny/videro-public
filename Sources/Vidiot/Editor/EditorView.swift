@@ -108,6 +108,16 @@ final class EditorSplitViewController: PaddedDividerSplitViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Entering or leaving full screen changes whether a title bar sits over the panels.
+        for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let windowID = (note.object as AnyObject?).map(ObjectIdentifier.init)
+                MainActor.assumeIsolated {
+                    guard let self, let window = self.view.window, ObjectIdentifier(window) == windowID else { return }
+                    self.updateEditorTitlebarFill()
+                }
+            }
+        }
         splitView.dividerStyle = .thin
         splitView.autosaveName = SplitAutosave.root
         buildLayout(WorkspaceLayoutStore.shared.selection)
@@ -439,6 +449,9 @@ final class EditorSplitViewController: PaddedDividerSplitViewController {
     }
 
     private func titlebarOverlapHeight(in editorColumn: NSView) -> CGFloat {
+        // Full screen has no title bar over the content: the panels start at the top edge, so a fill
+        // there would cover their tab bars (Timeline tabs, and Video / Adjust / Audio in the inspector).
+        if editorColumn.window?.styleMask.contains(.fullScreen) == true { return 0 }
         if editorColumn.safeAreaInsets.top > 0 { return editorColumn.safeAreaInsets.top }
         guard let content = editorColumn.window?.contentView else { return 0 }
         let column = editorColumn.convert(editorColumn.bounds, to: content)

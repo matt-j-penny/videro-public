@@ -7,22 +7,33 @@ extension Notification.Name {
 enum AgentProvider: String, CaseIterable, Sendable {
     case anthropic
     case openAI
+    /// The user's installed Claude Code, signed in with their Claude subscription. No API key.
+    case claudeCode
+    /// OpenAI's Codex, signed in with the user's ChatGPT subscription. No API key.
+    case codex
 
     var displayName: String {
         switch self {
         case .anthropic: "Anthropic"
         case .openAI: "OpenAI"
+        case .claudeCode: "Claude Code"
+        case .codex: "Codex"
         }
     }
 
-    private var credentialStorage: (account: String, environment: String) {
+    /// Providers reached with an API key the user pastes into Settings.
+    static let apiKeyProviders: [AgentProvider] = [.anthropic, .openAI]
+
+    private var credentialStorage: (account: String, environment: String)? {
         switch self {
         case .anthropic: ("anthropic-api-key", "ANTHROPIC_API_KEY")
         case .openAI: ("openai-api-key", "OPENAI_API_KEY")
+        case .claudeCode, .codex: nil
         }
     }
 
     fileprivate var storedAPIKey: String {
+        guard let credentialStorage else { return "" }
         #if DEBUG
         let environmentValue = ProcessInfo.processInfo.environment[credentialStorage.environment]?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -38,6 +49,7 @@ enum AgentProvider: String, CaseIterable, Sendable {
 
     @concurrent
     func setAPIKey(_ key: String?) async {
+        guard let credentialStorage else { return }
         if let key {
             KeychainStore.save(key, account: credentialStorage.account)
         } else {
@@ -76,6 +88,12 @@ enum AgentModel: String, CaseIterable, Codable, Sendable {
     case luna = "gpt-5.6-luna"
     case terra = "gpt-5.6-terra"
     case sol = "gpt-5.6-sol"
+    case claudeCodeSonnet = "claude-code-sonnet"
+    case claudeCodeOpus = "claude-code-opus"
+    case claudeCodeFable = "claude-code-fable"
+    case codexSol = "codex-gpt-6.2-sol"
+    case codexAstra = "codex-gpt-6.2-astra"
+    case codexTerra = "codex-gpt-6.1-terra"
 
     static let defaultModel: AgentModel = .terra
 
@@ -87,6 +105,12 @@ enum AgentModel: String, CaseIterable, Codable, Sendable {
         case .luna: "GPT-5.6 Luna"
         case .terra: "GPT-5.6 Terra"
         case .sol: "GPT-5.6 Sol"
+        case .claudeCodeSonnet, .claudeCodeOpus, .claudeCodeFable:
+            // The real model behind the alias, so the menu says "Opus 5.5" and not just "Opus".
+            ClaudeCodeCLI.modelName(forID: ClaudeCodeCLI.modelID(forAlias: claudeCodeModelAlias)) + " · Claude Code"
+        case .codexSol: "GPT-6.2 Sol · Codex"
+        case .codexAstra: "GPT-6.2 Astra · Codex"
+        case .codexTerra: "GPT-6.1 Terra · Codex"
         }
     }
 
@@ -94,6 +118,27 @@ enum AgentModel: String, CaseIterable, Codable, Sendable {
         switch self {
         case .sonnet5, .opus5, .fable5: .anthropic
         case .luna, .terra, .sol: .openAI
+        case .claudeCodeSonnet, .claudeCodeOpus, .claudeCodeFable: .claudeCode
+        case .codexSol, .codexAstra, .codexTerra: .codex
+        }
+    }
+
+    /// The model name Codex's `-m` flag takes.
+    // ponytail: a fixed list; Codex keeps its current one in ~/.codex/models_cache.json if this goes stale.
+    var codexModelID: String {
+        switch self {
+        case .codexAstra: "gpt-6.2-astra"
+        case .codexTerra: "gpt-6.1-terra"
+        default: "gpt-6.2-sol"
+        }
+    }
+
+    /// The model name Claude Code's `--model` flag takes.
+    var claudeCodeModelAlias: String {
+        switch self {
+        case .claudeCodeOpus: "opus"
+        case .claudeCodeFable: "fable"
+        default: "sonnet"
         }
     }
 
@@ -109,7 +154,7 @@ enum AgentModel: String, CaseIterable, Codable, Sendable {
 
     var supportedReasoningEfforts: [AgentReasoningEffort] {
         switch provider {
-        case .anthropic:
+        case .anthropic, .claudeCode, .codex:
             [.low, .medium, .high, .xHigh, .max]
         case .openAI:
             AgentReasoningEffort.allCases
@@ -144,6 +189,8 @@ enum AgentReasoningPreferences {
 enum AgentRoute: Equatable, Sendable {
     case direct
     case hosted
+    case claudeCode
+    case codex
     case unavailable
 }
 
@@ -154,6 +201,12 @@ enum AgentRouting {
         hasHostedCredits: Bool,
         hasPaidPlan: Bool
     ) -> AgentRoute {
+        if model.provider == .claudeCode {
+            return ClaudeCodeCLI.isInstalled ? .claudeCode : .unavailable
+        }
+        if model.provider == .codex {
+            return CodexCLI.isInstalled ? .codex : .unavailable
+        }
         if !credentials[model.provider].isEmpty { return .direct }
         if model.requiresPaidHostedPlan && !hasPaidPlan { return .unavailable }
         return hasHostedCredits ? .hosted : .unavailable
@@ -308,7 +361,7 @@ extension AgentRunSettings {
         messages: [AgentRequestMessage]
     ) -> [String: Any] {
         switch model.provider {
-        case .anthropic:
+        case .anthropic, .claudeCode:
             AnthropicRequestBody.build(
                 model: model,
                 reasoningEffort: reasoningEffort,
@@ -316,7 +369,7 @@ extension AgentRunSettings {
                 tools: tools,
                 messages: messages
             )
-        case .openAI:
+        case .openAI, .codex:
             OpenAIRequestBody.build(
                 model: model,
                 reasoningEffort: reasoningEffort,
@@ -334,9 +387,9 @@ extension AgentProvider {
         continuation: AsyncThrowingStream<AgentStreamEvent, Error>.Continuation
     ) async throws {
         switch self {
-        case .anthropic:
+        case .anthropic, .claudeCode:
             try await AnthropicSSE.parse(bytes: bytes, continuation: continuation)
-        case .openAI:
+        case .openAI, .codex:
             try await OpenAISSE.parse(bytes: bytes, continuation: continuation)
         }
     }

@@ -5,7 +5,7 @@ import Testing
 @Suite("Agent providers")
 struct AgentProviderTests {
     @Test func modelCatalogContainsExactlySupportedModels() {
-        #expect(AgentModel.allCases.map { [$0.rawValue, $0.displayName] } == [
+        #expect(AgentModel.allCases.filter { AgentProvider.apiKeyProviders.contains($0.provider) }.map { [$0.rawValue, $0.displayName] } == [
             ["claude-sonnet-5", "Sonnet 5"],
             ["claude-opus-5", "Opus 5"],
             ["claude-fable-5", "Fable 5"],
@@ -13,11 +13,15 @@ struct AgentProviderTests {
             ["gpt-5.6-terra", "GPT-5.6 Terra"],
             ["gpt-5.6-sol", "GPT-5.6 Sol"],
         ])
+        #expect(AgentModel.allCases.filter { $0.provider == .claudeCode }.map(\.rawValue) == [
+            "claude-code-sonnet", "claude-code-opus", "claude-code-fable",
+        ])
         #expect(AgentModel.allCases.allSatisfy { $0.maxOutputTokens == 64_000 })
         #expect(AgentModel.defaultModel == .terra)
         #expect(AgentModel.persisted("claude-opus-4-8") == .opus5)
         #expect(AgentModel.allCases.map(\.provider) == [
             .anthropic, .anthropic, .anthropic, .openAI, .openAI, .openAI,
+            .claudeCode, .claudeCode, .claudeCode, .codex, .codex, .codex,
         ])
         #expect(AgentModel.allCases.filter(\.requiresPaidHostedPlan) == [.fable5, .sol])
         let anthropicEfforts: [AgentReasoningEffort] = [.low, .medium, .high, .xHigh, .max]

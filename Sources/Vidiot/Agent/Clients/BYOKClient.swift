@@ -39,6 +39,9 @@ struct BYOKClient: AgentClient {
             request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         case .openAI:
             request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        case .claudeCode, .codex:
+            // These run through their own tools on a subscription, with no API key.
+            throw AgentClientTransportError.missingAPIKey(provider)
         }
         request.httpBody = try JSONSerialization.data(
             withJSONObject: settings.requestBody(system: system, tools: tools, messages: messages),
@@ -53,9 +56,9 @@ struct BYOKClient: AgentClient {
 
     private var endpoint: URL {
         switch settings.model.provider {
-        case .anthropic:
+        case .anthropic, .claudeCode:
             URL(string: "https://api.anthropic.com/v1/messages")!
-        case .openAI:
+        case .openAI, .codex:
             URL(string: "https://api.openai.com/v1/responses")!
         }
     }
