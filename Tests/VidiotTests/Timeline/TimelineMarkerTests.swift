@@ -112,6 +112,17 @@ struct TimelineMarkerTests {
         #expect((first?.startFrame, first?.name) == (10, L10n.string("Marker 1")))
         #expect(second?.name == L10n.string("Marker 2"))
     }
+    @Test func clearingMarkerNameUsesNextDefaultName() throws {
+        let editor = EditorViewModel()
+        editor.timeline.markers = [
+            TimelineMarker(id: "first", name: L10n.string("Marker 1"), startFrame: 4),
+            TimelineMarker(id: "second", name: "Interview", startFrame: 12),
+        ]
+        var marker = editor.timeline.markers[1]
+        marker.name = "  "
+        let updated = try editor.changeTimelineMarkers(updates: [marker], actionName: "Edit Marker").updated
+        #expect(updated.map(\.name) == [L10n.string("Marker 2")])
+    }
     @Test func marqueeCrossingRulerSelectsMarkers() {
         let geometry = TimelineGeometry(pixelsPerFrame: 1, trackHeights: [50])
         let markers = [

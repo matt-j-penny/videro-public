@@ -32,11 +32,11 @@ extension ToolExecutor {
         do {
             switch input.action {
             case "create":
-                guard let name = input.name, let start = input.startFrame else {
-                    throw ToolError("create requires name and startFrame.")
+                guard let start = input.startFrame else {
+                    throw ToolError("create requires startFrame.")
                 }
                 let marker = TimelineMarker(
-                    name: name, startFrame: start,
+                    name: input.name ?? "", startFrame: start,
                     durationFrames: input.durationFrames ?? 0,
                     color: try parseColorHex(input.color, path: "color") ?? TimelineMarker.defaultColor,
                     comment: input.comment ?? "",
@@ -70,7 +70,7 @@ extension ToolExecutor {
                 throw ToolError("action must be create, update, or delete.")
             }
         } catch TimelineMarkerValidationError.invalidName {
-            throw ToolError("Marker names must be non-empty single lines of at most \(TimelineMarker.maximumNameLength) characters.")
+            throw ToolError("Marker names must be single lines of at most \(TimelineMarker.maximumNameLength) characters.")
         } catch TimelineMarkerValidationError.invalidComment {
             throw ToolError("Marker comments must be at most \(TimelineMarker.maximumCommentLength) characters.")
         } catch let error as ToolError {

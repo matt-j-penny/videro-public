@@ -29,7 +29,7 @@ extension EditorViewModel {
         }
         let range = validSelectedTimelineRange
         let marker = TimelineMarker(
-            name: nextMarkerName(),
+            name: "",
             startFrame: range?.startFrame ?? activeFrame,
             durationFrames: range.map { $0.endFrame - $0.startFrame } ?? 0
         )
@@ -50,8 +50,8 @@ extension EditorViewModel {
         }
     }
 
-    private func nextMarkerName() -> String {
-        let names = Set(timeline.markers.map(\.name))
+    private func nextMarkerName(excludingMarkerId id: String) -> String {
+        let names = Set(timeline.markers.filter { $0.id != id }.map(\.name))
         var number = 1
         while names.contains(L10n.string("Marker \(number)")) { number += 1 }
         return L10n.string("Marker \(number)")
@@ -113,9 +113,9 @@ extension EditorViewModel {
     }
 
     private func validatedTimelineMarker(_ marker: TimelineMarker) throws -> TimelineMarker {
-        let name = marker.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty,
-              name.count <= TimelineMarker.maximumNameLength,
+        let trimmed = marker.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmed.isEmpty ? nextMarkerName(excludingMarkerId: marker.id) : trimmed
+        guard name.count <= TimelineMarker.maximumNameLength,
               name.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil else {
             throw TimelineMarkerValidationError.invalidName
         }

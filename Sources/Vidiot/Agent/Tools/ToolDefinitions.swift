@@ -133,7 +133,7 @@ enum ToolDefinitions {
                 properties: [
                     "action": ["type": "string", "enum": ["create", "update", "delete"]],
                     "markerId": ["type": "string", "description": "Required for update/delete. From get_timeline."],
-                    "name": ["type": "string"],
+                    "name": ["type": "string", "description": "Omit or leave empty to use the next default name, such as Marker 3."],
                     "startFrame": ["type": "integer", "description": "Timeline frame."],
                     "durationFrames": ["type": "integer", "description": "0 for a point; positive for a range."],
                     "color": ["type": "string", "description": "#RGB, #RRGGBB, or #RRGGBBAA."],

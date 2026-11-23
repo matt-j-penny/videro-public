@@ -64,6 +64,12 @@ struct MCPMarkerTests {
             #expect((try await client.callTool(name: "undo")).isError != true)
             #expect(harness.editor.timeline.markers.first?.startFrame == 20)
             #expect(harness.editor.timeline.markers.first?.status == .open)
+            let unnamed = try json(try await client.callTool(name: "manage_markers", arguments: [
+                "action": .string("create"),
+                "startFrame": .int(50),
+            ]))
+            #expect((unnamed["created"] as? [String: Any])?["name"] as? String == L10n.string("Marker 1"))
+            #expect(harness.editor.timeline.markers.map(\.name) == ["Timeline note", L10n.string("Marker 1")])
         } catch {
             await server.stop()
             await client.disconnect()
