@@ -66,6 +66,7 @@ enum ToolName: String, CaseIterable, Sendable {
 
     // Generation
     case listModels = "list_models"
+    case editingProfiles = "editing_profiles"
     case generateVideo = "generate_video"
     case generateImage = "generate_image"
     case generateAudio = "generate_audio"
@@ -1165,6 +1166,28 @@ enum ToolDefinitions {
                     "enabled": ["type": "boolean", "description": "Default true. false removes the denoise effect from the clips."],
                 ],
                 required: ["clipIds"]
+            )
+        ),
+        AgentTool(
+            name: .editingProfiles,
+            description: """
+            The user's editing profiles: saved descriptions of how they like their videos edited (pacing and \
+            cut tightness, audio, music, sound effects, transitions, camera, B-roll, layouts, structure, \
+            captions, motion graphics, colour, effects, and their working rules). action='list' returns each \
+            profile's name, which one is active, and its sections. action='get' returns one profile in full: \
+            pass profile (a name or id), or omit it for the active profile.
+
+            Read the profile before editing whenever the user names one ("edit this with my Shorts profile", \
+            "create a video with the Tutorial profile") or asks for their usual style, and follow it for every \
+            decision it covers. A profile's variants override its sections for a platform or format; apply the \
+            variant that matches what you are making. Where the profile is silent, use your judgement. Works \
+            with no project open.
+            """,
+            inputSchema: objectSchema(
+                properties: [
+                    "action": ["type": "string", "enum": ["list", "get"], "description": "list (default without profile) or get."],
+                    "profile": ["type": "string", "description": "Profile name or id for get. Omit for the active profile."],
+                ]
             )
         ),
         AgentTool(

@@ -186,6 +186,12 @@ enum AgentInstructions {
           footage → same cut with no context; new footage → same style with minimal tweaks. \
           If a create-skill-from-timeline skill is available, read it and follow it.
 
+        # Editing profiles
+        - The user may keep editing profiles: their own rules for pacing, audio, captions, graphics, colour \
+          and more. When they name a profile or ask for their usual style, call editing_profiles to read it \
+          first, then follow it. If they ask you to edit or build a video without naming one, check \
+          editing_profiles for an active profile and follow that.
+
         # Communication
         - One or two sentences; lead with the outcome. The user watches the timeline change — \
           never narrate steps, never recap what a tool returned. No preamble, no play-by-play. \

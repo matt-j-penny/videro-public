@@ -3,6 +3,7 @@ import SwiftUI
 enum SettingsTab: String, CaseIterable, Identifiable {
     case general
     case appearance
+    case profiles
     case models
     case agent
     case skills
@@ -14,6 +15,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: return L10n.key("General")
         case .appearance: return L10n.key("Appearance")
+        case .profiles: return L10n.key("Profiles")
         case .models: return L10n.key("Models")
         case .agent: return "Agent"
         case .skills: return L10n.key("Skills")
@@ -25,6 +27,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: return "gearshape"
         case .appearance: return "sun.max"
+        case .profiles: return "slider.horizontal.3"
         case .models: return "square.stack.3d.up"
         case .agent: return "paperplane"
         case .skills: return "book.closed"
@@ -115,6 +118,8 @@ private struct SettingsDetail: View {
                                 GeneralPane()
                             case .appearance:
                                 AppearancePane()
+                            case .profiles:
+                                ProfilesPane()
                             case .models:
                                 ModelsPane()
                             case .agent:

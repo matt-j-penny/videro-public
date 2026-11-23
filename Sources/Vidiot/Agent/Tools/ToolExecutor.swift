@@ -113,6 +113,16 @@ final class ToolExecutor {
 
         // project tools act on AppState before editor is available
         switch tool {
+        case .editingProfiles:
+            let result = editingProfiles(args)
+            captureToolAnalytics(
+                toolName: tool.rawValue,
+                origin: origin,
+                projectId: editor?.projectId,
+                result: result,
+                started: started
+            )
+            return result
         case .manageProject:
             let result = await manageProject(args)
             captureToolAnalytics(
@@ -362,6 +372,7 @@ final class ToolExecutor {
         case .upscaleMedia:  return try upscaleMedia(editor, args)
         case .importMedia:   return try await importMedia(editor, args)
         case .listModels:    return listModels(args)
+        case .editingProfiles: return editingProfiles(args)
         case .organizeMedia: return try organizeMedia(editor, args)
         case .setProjectSettings: return try setProjectSettings(editor, args)
         case .createTimeline:     return try createTimeline(editor, args)
