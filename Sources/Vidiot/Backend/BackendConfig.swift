@@ -1,8 +1,6 @@
 import Foundation
 
 enum BackendConfig {
-    static let clerkPublishableKey: String? = string("VidiotClerkPublishableKey")
-    static let clerkKeychainAccessGroup: String? = string("VidiotClerkKeychainAccessGroup")
     static let convexDeploymentURL: URL? = string("VidiotConvexDeploymentURL").flatMap { URL(string: $0) }
     static let convexHttpURL: URL? = string("VidiotConvexHttpURL").flatMap { URL(string: $0) }
 

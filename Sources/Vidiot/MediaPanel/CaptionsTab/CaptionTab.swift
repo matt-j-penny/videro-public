@@ -82,7 +82,7 @@ struct CaptionTab: View {
     }
     private var cloudModeUnavailableMessage: String? {
         guard provider == .cloud else { return nil }
-        guard account.isSignedIn else { return L10n.string("Sign in to use Cloud.") }
+        guard account.isSignedIn else { return L10n.string("Cloud is unavailable.") }
         return nil
     }
     private var canGenerateCaptions: Bool {
@@ -639,7 +639,7 @@ struct CaptionTab: View {
 
     private func cloudUnavailableMessage(cost: Int?, provider mode: TranscriptionProvider? = nil) -> String? {
         guard (mode ?? provider) == .cloud else { return nil }
-        guard account.isSignedIn else { return L10n.string("Sign in to use Cloud.") }
+        guard account.isSignedIn else { return L10n.string("Cloud is unavailable.") }
         guard let cost else { return nil }
         guard cost > 0 else { return nil }
         guard let remaining = remainingCloudCredits else { return nil }

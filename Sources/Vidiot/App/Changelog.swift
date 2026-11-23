@@ -49,13 +49,7 @@ final class ChangelogStore {
     }
 
     private func loadFeed() -> ChangelogFeed? {
-        guard let root = Bundle.main.resourceURL else { return nil }
-        let candidates = [
-            root.appendingPathComponent("Changelog/changelog.json"),
-            root.appendingPathComponent("Vidiot_Vidiot.bundle/Changelog/changelog.json"),
-        ]
-        for url in candidates where FileManager.default.fileExists(atPath: url.path) {
-            guard let data = try? Data(contentsOf: url) else { continue }
+        if let url = BundledResource.url("Changelog/changelog.json"), let data = try? Data(contentsOf: url) {
             return try? JSONDecoder().decode(ChangelogFeed.self, from: data)
         }
         return nil

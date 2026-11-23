@@ -2,8 +2,6 @@ import AVFoundation
 import CoreML
 import Foundation
 
-private final class BeatDetectorBundleToken {}
-
 struct BeatAnalysis: Codable, Sendable, Equatable {
     let bpm: Double            // 0 when indeterminate
     let beats: [Double]        // seconds in source media
@@ -115,15 +113,7 @@ final class BeatDetector: @unchecked Sendable {
     }
 
     private static func modelURL() -> URL? {
-        var candidates = [
-            Bundle.main.resourceURL?.appendingPathComponent("Models/BeatThis.mlmodelc"),
-            Bundle.main.resourceURL?.appendingPathComponent("Vidiot_Vidiot.bundle/Models/BeatThis.mlmodelc"),
-        ].compactMap { $0 }
-        if Bundle.main.bundleURL.pathExtension != "app" {
-            let buildDir = Bundle(for: BeatDetectorBundleToken.self).bundleURL.deletingLastPathComponent()
-            candidates.append(buildDir.appendingPathComponent("Vidiot_Vidiot.bundle/Models/BeatThis.mlmodelc"))
-        }
-        return candidates.first { FileManager.default.fileExists(atPath: $0.path) }
+        BundledResource.url("Models/BeatThis.mlmodelc")
     }
 
     /// MLModel.prediction isn't safe to call concurrently; the actor serializes model use.

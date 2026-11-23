@@ -1,5 +1,4 @@
 import Foundation
-import ClerkKit
 
 struct VidiotClient: AgentClient {
     let settings: AgentRunSettings
@@ -28,33 +27,7 @@ struct VidiotClient: AgentClient {
         context: AgentRequestContext,
         continuation: AsyncThrowingStream<AgentStreamEvent, Error>.Continuation
     ) async throws {
-        guard let baseURL = BackendConfig.convexHttpURL else {
-            throw AgentServiceError.upstream("Backend not configured")
-        }
-        let endpoint = baseURL.appendingPathComponent("v1/agent/stream")
-
-        guard let session = await Clerk.shared.session, session.status == .active else {
-            throw AgentServiceError.unauthenticated
-        }
-        guard let jwt = try await session.getToken(), !jwt.isEmpty else {
-            throw AgentServiceError.unauthenticated
-        }
-
-        var request = URLRequest(url: endpoint)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.setValue("text/event-stream", forHTTPHeaderField: "accept")
-        context.apply(to: &request, telemetryEnabled: Analytics.isEnabled)
-        request.httpBody = try JSONSerialization.data(
-            withJSONObject: settings.requestBody(system: system, tools: tools, messages: messages),
-            options: [.sortedKeys]
-        )
-
-        let bytes = try await AgentHTTP.bytes(for: request) { status, body in
-            AgentServiceError.from(status: status, body: body)
-        }
-        try await settings.model.provider.parseSSE(bytes: bytes, continuation: continuation)
+        throw AgentServiceError.unauthenticated
     }
 }
 

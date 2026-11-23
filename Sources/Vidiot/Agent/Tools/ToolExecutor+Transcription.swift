@@ -319,7 +319,7 @@ extension ToolExecutor {
         guard request.provider == .cloud else { return }
         let cost = await editor.captionCloudCreditCost(for: request)
         let account = AccountService.shared
-        guard account.isSignedIn else { throw ToolError("Sign in to use Cloud transcription.") }
+        guard account.isSignedIn else { throw ToolError("Cloud transcription is unavailable in Vidiot. Use local transcription.") }
         guard cost > 0 else { return }
         let remaining = account.remainingCredits
         guard remaining > 0 else { throw ToolError("Add credits to use Cloud transcription.") }

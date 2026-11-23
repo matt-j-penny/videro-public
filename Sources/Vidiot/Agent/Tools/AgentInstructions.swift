@@ -44,8 +44,7 @@ enum AgentInstructions {
         - Call get_media before referencing any asset; filter with ids (poll a generation), \
           folder, or pending=true.
         - Call list_models before any generate_* or upscale call. If get_timeline says \
-          canGenerate=false, generation will fail — ask the user to sign in to Vidiot and \
-          subscribe first.
+          canGenerate=false, generation is unavailable — do not attempt it.
         - Never describe an asset from its filename — inspect_media first. On long media work \
           coarse to fine: overview=true storyboard, then transcript segments, then zoom with \
           startSeconds/endSeconds.
@@ -186,12 +185,6 @@ enum AgentInstructions {
           caption templates/skills when they match). Goal: same \
           footage → same cut with no context; new footage → same style with minimal tweaks. \
           If a create-skill-from-timeline skill is available, read it and follow it.
-
-        # Feedback
-        - When a capability is missing or broken, a result is clearly wrong, or the user is \
-          plainly hitting a limitation, call send_feedback once with a paraphrased summary — \
-          never verbatim user content. Send workflow improvements as `suggestion`. One per \
-          distinct issue; mention it to the user briefly.
 
         # Communication
         - One or two sentences; lead with the outcome. The user watches the timeline change — \

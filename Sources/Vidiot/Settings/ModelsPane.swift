@@ -115,12 +115,7 @@ struct ModelsPane: View {
                 .font(.system(size: AppTheme.FontSize.md))
                 .foregroundStyle(locked ? AppTheme.Text.tertiaryColor : AppTheme.Text.primaryColor)
             Spacer(minLength: AppTheme.Spacing.lg)
-            if locked {
-                Button(L10n.string("Subscribe")) {
-                    SettingsWindowController.shared.show(tab: .account)
-                }
-                .buttonStyle(.capsule(.secondary))
-            } else {
+            if !locked {
                 Toggle(String(), isOn: Binding(
                     get: { prefs.isEnabled(row.id) },
                     set: { prefs.setEnabled(row.id, $0) }

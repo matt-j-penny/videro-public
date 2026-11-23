@@ -348,19 +348,7 @@ struct AgentPanelView: View {
     private func errorCTA(for error: AgentServiceError?) -> ErrorCTA? {
         guard let error else { return nil }
         switch error {
-        case .unauthenticated:
-            return ErrorCTA(title: L10n.string("Sign in")) {
-                SettingsWindowController.shared.show(tab: .account)
-            }
-        case .insufficientCredits:
-            return ErrorCTA(title: L10n.string("View plans")) {
-                SettingsWindowController.shared.show(tab: .account)
-            }
-        case .unavailable(let model) where model.requiresPaidHostedPlan && !AccountService.shared.isPaid:
-            return ErrorCTA(title: L10n.string("View plans")) {
-                SettingsWindowController.shared.show(tab: .account)
-            }
-        case .unavailable:
+        case .unauthenticated, .insufficientCredits, .unavailable:
             return ErrorCTA(title: L10n.string("Open Settings")) {
                 SettingsWindowController.shared.show(tab: .agent)
             }
@@ -372,15 +360,11 @@ struct AgentPanelView: View {
     private func errorMessage(_ error: AgentServiceError) -> String {
         switch error {
         case .unauthenticated:
-            L10n.string("Sign in to use AI chat.")
+            L10n.string("Add your own API key in Settings to use AI chat.")
         case .insufficientCredits(let message), .upstream(let message):
             message
         case .unavailable(let model):
-            if model.requiresPaidHostedPlan && !AccountService.shared.isPaid {
-                L10n.string("Subscribe or add your own API key to use this model.")
-            } else {
-                model.provider.chatPresentation.unavailableMessage
-            }
+            model.provider.chatPresentation.unavailableMessage
         case .refusal:
             L10n.string("The selected model refused this request. Revise the prompt and try again.")
         }
@@ -410,64 +394,12 @@ struct AgentPanelView: View {
         }
     }
 
-    @ViewBuilder
     private var missingKeyState: some View {
-        let account = AccountService.shared
-        VStack(spacing: AppTheme.Spacing.mdLg) {
-            Button {
-                missingKeyPrimaryAction(account: account)
-            } label: {
-                HStack(spacing: AppTheme.Spacing.sm) {
-                    if let icon = missingKeyPrimaryIcon(account: account) {
-                        Image(systemName: icon)
-                    }
-                    Text(missingKeyPrimaryLabel(account: account))
-                }
-                    .font(.system(size: AppTheme.FontSize.mdLg, weight: .semibold))
-            }
-            .buttonStyle(.capsule(.prominent, size: .regular))
-
-            if !account.isSignedIn {
-                Text(L10n.string("First-time sign-ups only"))
-                    .font(.system(size: AppTheme.FontSize.sm))
-                    .foregroundStyle(AppTheme.Text.mutedColor)
-            }
-
-            Button(action: { SettingsWindowController.shared.show(tab: .agent) }) {
-                Text(missingKeyLinkLabel)
-                    .underline()
-                    .foregroundStyle(AppTheme.Text.secondaryColor)
-                    .padding(.horizontal, AppTheme.Spacing.sm)
-                    .padding(.vertical, AppTheme.Spacing.xxs)
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: AppTheme.FontSize.smMd, weight: .medium))
-            .hoverHighlight(cornerRadius: AppTheme.Radius.sm)
+        Button(action: { SettingsWindowController.shared.show(tab: .agent) }) {
+            Label(service.model.provider.chatPresentation.missingKeyLinkTitle, systemImage: "gearshape")
+                .font(.system(size: AppTheme.FontSize.mdLg, weight: .semibold))
         }
-    }
-
-    private var missingKeyLinkLabel: String {
-        service.model.provider.chatPresentation.missingKeyLinkTitle
-    }
-
-    private func missingKeyPrimaryLabel(account: AccountService) -> String {
-        if !account.isSignedIn { return L10n.string("Log in for 250 free credits") }
-        if !account.isPaid { return L10n.string("Subscribe") }
-        return L10n.string("Open Settings")
-    }
-
-    private func missingKeyPrimaryIcon(account: AccountService) -> String? {
-        if !account.isSignedIn { return "gift.fill" }
-        if !account.isPaid { return nil }
-        return "gearshape"
-    }
-
-    private func missingKeyPrimaryAction(account: AccountService) {
-        if !account.isSignedIn {
-            Task { await account.signInWithGoogle() }
-        } else {
-            SettingsWindowController.shared.show(tab: .account)
-        }
+        .buttonStyle(.capsule(.prominent, size: .regular))
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {

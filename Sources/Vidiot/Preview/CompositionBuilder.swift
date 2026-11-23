@@ -465,8 +465,10 @@ enum CompositionBuilder {
             compTrack.insertEmptyTimeRange(CMTimeRange(start: cursor, duration: gap))
         }
 
-        // Exact source span for the clip's speed: whole-frame truncation here changes the playback rate.
-        let durationSeconds = Double(clip.durationFrames) * clip.speed / Double(timescale)
+        let sourceFrames = clip.speed == 1.0
+            ? clip.durationFrames
+            : max(1, Int(Double(clip.durationFrames) * clip.speed))
+        let durationSeconds = Double(sourceFrames) / Double(timescale)
         let requestedDuration = CMTime(seconds: durationSeconds, preferredTimescale: sourceTimescale)
         var sourceDuration = requestedDuration
         // Baked sources can be a hair shorter than the original; clamp instead of throwing.
@@ -493,7 +495,7 @@ enum CompositionBuilder {
             // A clamped source keeps the clip's speed and ends early instead of stretching to fill the clip.
             let scaledDuration = sourceDuration == requestedDuration
                 ? clipDuration
-                : CMTimeMultiplyByFloat64(sourceDuration, multiplier: 1 / clip.speed)
+                : CMTimeMultiplyByFloat64(clipDuration, multiplier: sourceDuration.seconds / requestedDuration.seconds)
             compTrack.scaleTimeRange(CMTimeRange(start: clipStart, duration: sourceDuration), toDuration: scaledDuration)
         }
 
