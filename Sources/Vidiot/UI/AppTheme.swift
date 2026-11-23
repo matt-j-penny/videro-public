@@ -94,6 +94,13 @@ enum AppTheme {
         )
         static let primary = Color(primaryNSColor)
 
+        /// Vidiot's purple, for the few things that should stand out as the app's own.
+        static let brandNSColor = AppTheme.adaptive(
+            light: NSColor(srgbRed: 0.44, green: 0.22, blue: 0.86, alpha: 1),
+            dark: NSColor(srgbRed: 0.66, green: 0.45, blue: 1.0, alpha: 1)
+        )
+        static let brand = Color(brandNSColor)
+
         static let playheadNSColor = AppTheme.adaptive(
             light: NSColor(srgbRed: 1.0, green: 0.18, blue: 0.16, alpha: 1),
             dark: NSColor(srgbRed: 1.0, green: 0.32, blue: 0.30, alpha: 1)
@@ -115,7 +122,7 @@ enum AppTheme {
     }
 
     enum Update {
-        static let accent = Accent.timecodeColor
+        static let accent = Accent.brand
     }
 
     // MARK: - Adjust sliders

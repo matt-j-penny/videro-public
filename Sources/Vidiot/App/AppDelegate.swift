@@ -16,7 +16,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
 
-        // Start Sparkle updater
         _ = Updater.shared
 
         HomeWindowController.shared.showWindow(nil)

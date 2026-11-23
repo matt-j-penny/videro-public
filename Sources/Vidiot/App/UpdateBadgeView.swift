@@ -7,11 +7,11 @@ struct UpdateSidebarCard: View {
     var body: some View {
         if updater.updateAvailable {
             Button {
-                updater.checkForUpdates(nil)
+                updater.openDownloadPage()
             } label: {
                 HStack(spacing: AppTheme.Spacing.sm) {
                     VStack(alignment: .leading, spacing: AppTheme.Spacing.xxs) {
-                        Text(L10n.string("Click to install update"))
+                        Text(L10n.string("Download update"))
                             .font(.system(size: AppTheme.FontSize.smMd, weight: .medium))
                             .foregroundStyle(AppTheme.Text.primaryColor)
                         Text(updater.updateVersion.map { L10n.string("Version \($0)") }
@@ -49,7 +49,7 @@ struct UpdateProjectBadge: View {
     var body: some View {
         if updater.updateAvailable {
             Button {
-                updater.checkForUpdates(nil)
+                updater.openDownloadPage()
             } label: {
                 Label(L10n.string("Update"), systemImage: "arrow.down.circle.fill")
                     .titlebarCapsule(
@@ -66,8 +66,8 @@ struct UpdateProjectBadge: View {
 
     private var helpText: String {
         if let version = updater.updateVersion {
-            return L10n.string("Install update v\(version)")
+            return L10n.string("Download Vidiot \(version)")
         }
-        return L10n.string("Install update")
+        return L10n.string("Download the new version")
     }
 }
