@@ -22,6 +22,8 @@ final class TimelineView: NSView, NSPopoverDelegate {
     private(set) var hoveredClipId: String?
     private let canvas = TimelineCanvasView()
     private var markerPopover: NSPopover?
+    /// Edits typed into the open marker editor that haven't been committed with Done.
+    private var pendingMarkerDraft: TimelineMarker?
 
     // MARK: - Init
 
@@ -398,6 +400,7 @@ final class TimelineView: NSView, NSPopoverDelegate {
         let anchor = TimelineMarkerRenderer.anchorRect(
             for: displayed, geometry: geometry, rulerMinY: rulerY
         )
+        commitPendingMarkerDraft()
         dismissMarkerEditor()
         let popover = NSPopover()
         popover.behavior = .transient
@@ -410,6 +413,7 @@ final class TimelineView: NSView, NSPopoverDelegate {
                     self?.editor.timelineMarkerPreview = marker
                     self?.needsDisplay = true
                 },
+                onDraftChange: { [weak self] draft in self?.pendingMarkerDraft = draft },
                 onDismiss: { [weak self] in self?.dismissMarkerEditor() }
             )
             .environment(editor)
@@ -424,9 +428,21 @@ final class TimelineView: NSView, NSPopoverDelegate {
         needsDisplay = true
     }
 
+    /// Clicking away from the editor keeps what was typed, the same as pressing Done.
+    private func commitPendingMarkerDraft() {
+        guard let draft = pendingMarkerDraft else { return }
+        pendingMarkerDraft = nil
+        do {
+            _ = try editor.changeTimelineMarkers(updates: [draft], actionName: "Edit Marker")
+        } catch {
+            editor.refuseWithToast(L10n.string("Check the marker name, position, and duration."))
+        }
+    }
+
     func popoverDidClose(_ notification: Notification) {
         guard let closed = notification.object as? NSPopover,
               closed === markerPopover else { return }
+        commitPendingMarkerDraft()
         editor.timelineMarkerPreview = nil
         markerPopover = nil
         needsDisplay = true

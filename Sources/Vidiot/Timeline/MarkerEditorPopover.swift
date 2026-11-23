@@ -4,6 +4,8 @@ struct MarkerEditorPopover: View {
     let marker: TimelineMarker
     let fps: Int
     let onPreview: (TimelineMarker) -> Void
+    /// Reports uncommitted edits, or nil once they are committed or deliberately dropped.
+    let onDraftChange: (TimelineMarker?) -> Void
     let onDismiss: () -> Void
     @State private var draft: TimelineMarker
     @FocusState private var commentsFocused: Bool
@@ -11,11 +13,13 @@ struct MarkerEditorPopover: View {
         marker: TimelineMarker,
         fps: Int,
         onPreview: @escaping (TimelineMarker) -> Void,
+        onDraftChange: @escaping (TimelineMarker?) -> Void,
         onDismiss: @escaping () -> Void
     ) {
         self.marker = marker
         self.fps = fps
         self.onPreview = onPreview
+        self.onDraftChange = onDraftChange
         self.onDismiss = onDismiss
         _draft = State(initialValue: marker)
     }
@@ -59,6 +63,7 @@ struct MarkerEditorPopover: View {
             }
             HStack(spacing: AppTheme.Spacing.sm) {
                 Button(L10n.string("Remove Marker"), role: .destructive) {
+                    onDraftChange(nil)
                     editor.deleteSelectedTimelineMarker()
                     onDismiss()
                 }
@@ -72,6 +77,12 @@ struct MarkerEditorPopover: View {
         .padding(AppTheme.Spacing.md)
         .frame(width: AppTheme.TimelineMarker.editorWidth)
         .task { commentsFocused = true }
+        .onChange(of: draft) { _, new in onDraftChange(new) }
+        // Escape cancels: the marker keeps what it had before the editor opened.
+        .onExitCommand {
+            onDraftChange(nil)
+            onDismiss()
+        }
     }
     private func fieldLabel(_ label: String) -> some View {
         Text(label)
@@ -106,6 +117,7 @@ struct MarkerEditorPopover: View {
                 actionName: "Edit Marker"
             )
             editor.selectedTimelineMarkerIds = []
+            onDraftChange(nil)
             onDismiss()
         } catch {
             editor.refuseWithToast(L10n.string("Check the marker name, position, and duration."))
