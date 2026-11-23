@@ -1,13 +1,13 @@
 {
   "manifest_version": "0.4",
-  "name": "vidiot",
-  "display_name": "Vidiot",
+  "name": "videro",
+  "display_name": "Videro",
   "version": "0.2.0",
-  "description": "Edit your videos with Vidiot from Claude Desktop.",
-  "long_description": "Connects Claude Desktop to the local MCP server inside Vidiot — an AI-native Mac video editor. Once installed, Claude can read your timeline, edit clips, generate media, and manage tracks.",
+  "description": "Edit your videos with Videro from Claude Desktop.",
+  "long_description": "Connects Claude Desktop to the local MCP server inside Videro — an AI-native Mac video editor. Once installed, Claude can read your timeline, edit clips, generate media, and manage tracks.",
   "icon": "icon.png",
   "author": {
-    "name": "Vidiot",
+    "name": "Videro",
     "url": "https://github.com/matt-j-penny/vidiot"
   },
   "homepage": "https://github.com/matt-j-penny/vidiot",

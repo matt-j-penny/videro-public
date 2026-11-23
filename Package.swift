@@ -3,11 +3,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "Vidiot",
+    name: "Videro",
     defaultLocalization: "en",
     platforms: [.macOS(.v26)],
     products: [
-        .executable(name: "Vidiot", targets: ["Vidiot"]),
+        .executable(name: "Videro", targets: ["Videro"]),
     ],
     traits: [
         .trait(name: "BundledSpeech", description: "Include on-device speech models and MLX."),
@@ -25,7 +25,7 @@ let package = Package(
     ],
     targets: [
         .executableTarget(
-            name: "Vidiot",
+            name: "Videro",
             dependencies: [
                 .product(name: "MCP", package: "swift-sdk"),
                 .product(
@@ -57,7 +57,7 @@ let package = Package(
                     condition: .when(traits: ["BundledSpeech"])
                 ),
             ],
-            path: "Sources/Vidiot",
+            path: "Sources/Videro",
             exclude: [
                 "Resources/Info.plist",
                 "Resources/AppIcon.icon",
@@ -66,7 +66,7 @@ let package = Package(
             ],
             resources: [
                 .copy("Resources/Fonts"),
-                .copy("Resources/MCPB/vidiot.mcpb"),
+                .copy("Resources/MCPB/videro.mcpb"),
                 .copy("Resources/Images"),
                 .copy("Resources/Changelog"),
                 .process("Resources/Localization"),
@@ -80,12 +80,12 @@ let package = Package(
         ),
         .plugin(name: "MetalCIKernelPlugin", capability: .buildTool()),
         .testTarget(
-            name: "VidiotTests",
+            name: "VideroTests",
             dependencies: [
-                "Vidiot",
+                "Videro",
                 .product(name: "MCP", package: "swift-sdk"),
             ],
-            path: "Tests/VidiotTests"
+            path: "Tests/VideroTests"
         ),
     ]
 )

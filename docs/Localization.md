@@ -1,6 +1,6 @@
 # Localization
 
-Vidiot uses UTF-8 `.strings` files and a small runtime wrapper so the app language can follow macOS or use an explicit in-app choice. Language changes take effect after the app restarts. English is the source language.
+Videro uses UTF-8 `.strings` files and a small runtime wrapper so the app language can follow macOS or use an explicit in-app choice. Language changes take effect after the app restarts. English is the source language.
 
 ## Source code
 
@@ -23,7 +23,7 @@ This extracts compiler-known Swift strings, adds registered model keys, regenera
 A language PR adds one or more locale directories:
 
 ```text
-Sources/Vidiot/Resources/Localization/
+Sources/Videro/Resources/Localization/
 ├── en.lproj/
 │   ├── Localizable.strings
 │   └── InfoPlist.strings

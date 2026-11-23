@@ -1,0 +1,4 @@
+/* Text displayed by macOS for Videro project packages. */
+
+"CFBundleTypeName" = "Videro-project";
+"UTTypeDescription" = "Videro-project";

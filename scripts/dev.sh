@@ -17,23 +17,23 @@ done
 "$ROOT/scripts/bundle.sh" "${bundle_args[@]}"
 
 if ! $stream; then
-    open "$ROOT/.build/Vidiot.app"
+    open "$ROOT/.build/Videro.app"
     exit 0
 fi
 
-echo "Streaming OSLog (subsystem=com.vidiot.app). Ctrl-C to quit app and stop." >&2
+echo "Streaming OSLog (subsystem=com.videro.app). Ctrl-C to quit app and stop." >&2
 echo >&2
 
 cleanup() {
-    pid=$(pgrep -f "Vidiot.app/Contents/MacOS/Vidiot" | head -1 || true)
+    pid=$(pgrep -f "Videro.app/Contents/MacOS/Videro" | head -1 || true)
     if [ -n "$pid" ]; then
-        osascript -e 'quit app "Vidiot"' 2>/dev/null || kill "$pid" 2>/dev/null || true
+        osascript -e 'quit app "Videro"' 2>/dev/null || kill "$pid" 2>/dev/null || true
     fi
 }
 trap cleanup INT TERM EXIT
 
-( sleep 0.5 && open "$ROOT/.build/Vidiot.app" ) &
+( sleep 0.5 && open "$ROOT/.build/Videro.app" ) &
 log stream \
-    --predicate 'subsystem == "com.vidiot.app"' \
+    --predicate 'subsystem == "com.videro.app"' \
     --level info \
     --style compact
