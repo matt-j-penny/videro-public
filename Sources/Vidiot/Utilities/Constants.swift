@@ -86,6 +86,9 @@ enum Trim {
 
 enum Project {
     static let fileExtension = "vidiot"
+    /// Palmier Pro's project package, which Vidiot's format descends from.
+    static let palmierFileExtension = "palmier"
+    static let palmierTypeIdentifier = "io.palmier.project"
     static let registryFilename = "project-registry.json"
     static let typeIdentifier = "com.vidiot.project"
     static let defaultProjectName = "Untitled Project"

@@ -101,6 +101,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         try process.run()
     }
 
+    /// Projects opened from Finder, including Palmier Pro projects, go through the same path as the Open panel.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.isFileURL {
+            AppState.shared.openProject(at: url)
+        }
+    }
+
     @MainActor
     @objc func newProject(_ sender: Any?) {
         AppState.shared.createProjectInteractively()

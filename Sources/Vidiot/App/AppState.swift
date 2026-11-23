@@ -257,10 +257,26 @@ final class AppState {
         }
     }
 
+    /// A Palmier Pro project opens as a `.vidiot` copy beside it; the original is never written to,
+    /// because Vidiot autosaves in place and would drop anything a newer Palmier Pro stored.
+    static func importingPalmierProject(at url: URL) throws -> URL {
+        guard url.pathExtension.lowercased() == Project.palmierFileExtension else { return url }
+        let folder = url.deletingLastPathComponent()
+        let name = url.deletingPathExtension().lastPathComponent
+        var copy = folder.appendingPathComponent(name).appendingPathExtension(Project.fileExtension)
+        var suffix = 2
+        while FileManager.default.fileExists(atPath: copy.path) {
+            copy = folder.appendingPathComponent("\(name) \(suffix)").appendingPathExtension(Project.fileExtension)
+            suffix += 1
+        }
+        try FileManager.default.copyItem(at: url, to: copy)
+        return copy
+    }
+
     @discardableResult
     func openProjectAsync(at url: URL, register: Bool = true, options: ProjectOpenOptions = .init()) async throws -> VideoProject {
         try Task.checkCancellation()
-        let resolved = url.standardizedFileURL
+        let resolved = try Self.importingPalmierProject(at: url.standardizedFileURL)
         guard !projectPathsBeingDeleted.contains(resolved.path) else {
             throw ProjectError.deletionInProgress(resolved)
         }
@@ -362,7 +378,7 @@ final class AppState {
     func openProjectFromPanel() {
         Telemetry.beginOperation("open_panel", data: ["flow": "project_open"])
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [Self.projectContentType]
+        panel.allowedContentTypes = [Self.projectContentType, Self.palmierProjectContentType]
         panel.canChooseDirectories = false
         panel.treatsFilePackagesAsDirectories = false
         panel.allowsMultipleSelection = false
@@ -373,6 +389,12 @@ final class AppState {
             AppState.shared.openProject(at: url)
         }
     }
+
+    private static let palmierProjectContentType: UTType = {
+        UTType(Project.palmierTypeIdentifier)
+            ?? UTType(filenameExtension: Project.palmierFileExtension, conformingTo: .package)
+            ?? .package
+    }()
 
     private static let projectContentType: UTType = {
         UTType(Project.typeIdentifier)
