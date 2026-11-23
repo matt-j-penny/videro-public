@@ -52,7 +52,9 @@ if [ -f "$ROOT/$ENV_FILE" ]; then
   set +a
 fi
 
-SIGNING_IDENTITY="${SIGNING_IDENTITY:-Developer ID Application: YOUR NAME (TEAMID)}"
+# "-" signs ad hoc, which is all a local build needs. --sign and --dist need a real identity:
+# SIGNING_IDENTITY="Developer ID Application: YOUR NAME (TEAMID)"
+SIGNING_IDENTITY="${SIGNING_IDENTITY:--}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-vidiot-notary}"
 SENTRY_DSN="${SENTRY_DSN:-}"
 POSTHOG_PROJECT_TOKEN="${POSTHOG_PROJECT_TOKEN:-}"
