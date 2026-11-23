@@ -6,7 +6,7 @@ Requires macOS 26 (Tahoe) on Apple Silicon.
 
 ## Download
 
-Get the latest build from the [releases page](https://github.com/matt-j-penny/vidiot/releases). Unzip it and move `Videro.app` to Applications.
+Get the latest build from the [releases page](https://github.com/matt-j-penny/videro/releases). Unzip it and move `Videro.app` to Applications.
 
 The build is not signed with an Apple Developer ID, so macOS refuses to open it the first time. Go to System Settings, Privacy & Security, and click **Open Anyway**.
 
@@ -21,7 +21,7 @@ See the [roadmap](ROADMAP.md) for what is planned.
 You need Xcode 26 and the Swift 6.2 toolchain.
 
 ```bash
-git clone https://github.com/matt-j-penny/vidiot
+git clone https://github.com/matt-j-penny/videro
 cd videro
 swift build
 swift run

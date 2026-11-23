@@ -50,8 +50,8 @@ struct AppRelease: Equatable, Sendable {
 final class Updater: NSObject {
     static let shared = Updater()
 
-    static let releasesPage = URL(string: "https://github.com/matt-j-penny/vidiot/releases")!
-    private nonisolated static let releasesFeed = URL(string: "https://api.github.com/repos/matt-j-penny/vidiot/releases?per_page=30")!
+    static let releasesPage = URL(string: "https://github.com/matt-j-penny/videro/releases")!
+    private nonisolated static let releasesFeed = URL(string: "https://api.github.com/repos/matt-j-penny/videro/releases?per_page=30")!
     private static let recheckInterval: TimeInterval = 3600
 
     private(set) var updateAvailable = false

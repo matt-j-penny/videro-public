@@ -618,7 +618,7 @@ struct PreviewContainerView: View {
                 }
                 if isUnprocessable {
                     Button(L10n.string("Report a Problem")) {
-                        NSWorkspace.shared.open(URL(string: "https://github.com/matt-j-penny/vidiot/issues/new")!)
+                        NSWorkspace.shared.open(URL(string: "https://github.com/matt-j-penny/videro/issues/new")!)
                     }
                     .buttonStyle(.capsule(.prominent, size: .regular))
                     .padding(.top, AppTheme.Spacing.xs)

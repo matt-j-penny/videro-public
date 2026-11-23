@@ -134,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     @objc func showFeedback(_ sender: Any?) {
-        NSWorkspace.shared.open(URL(string: "https://github.com/matt-j-penny/vidiot/issues/new")!)
+        NSWorkspace.shared.open(URL(string: "https://github.com/matt-j-penny/videro/issues/new")!)
     }
 
     @MainActor

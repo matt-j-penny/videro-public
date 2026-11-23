@@ -8,9 +8,9 @@
   "icon": "icon.png",
   "author": {
     "name": "Videro",
-    "url": "https://github.com/matt-j-penny/vidiot"
+    "url": "https://github.com/matt-j-penny/videro"
   },
-  "homepage": "https://github.com/matt-j-penny/vidiot",
+  "homepage": "https://github.com/matt-j-penny/videro",
   "keywords": ["video", "editor", "timeline", "creative", "media"],
   "compatibility": {
     "platforms": ["darwin"],
