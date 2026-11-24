@@ -26,7 +26,7 @@ enum TimelineClipColor: String, CaseIterable, Identifiable, Sendable {
 
     var defaultColor: NSColor {
         switch self {
-        case .video: NSColor(red: 0x1D/255.0, green: 0x58/255.0, blue: 0x78/255.0, alpha: 1)
+        case .video: NSColor(red: 0x70/255.0, green: 0x38/255.0, blue: 0xDB/255.0, alpha: 1)
         case .audio: NSColor(red: 0x2E/255.0, green: 0x77/255.0, blue: 0x65/255.0, alpha: 1)
         case .image: NSColor(red: 0x71/255.0, green: 0x54/255.0, blue: 0x86/255.0, alpha: 1)
         case .text: NSColor(red: 0x71/255.0, green: 0x54/255.0, blue: 0x86/255.0, alpha: 1)
