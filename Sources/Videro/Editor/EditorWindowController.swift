@@ -308,6 +308,10 @@ extension EditorWindowController: EditorActions {
         // Handled by MediaTab directly
     }
 
+    @objc func toggleScreenRecording(_ sender: Any?) {
+        editorViewModel.screenRecording.toggle()
+    }
+
     @objc func newMediaFolder(_ sender: Any?) {
         guard handlesMediaPanelCommands else { return }
         editorViewModel.mediaPanelNewFolderRequestTick &+= 1
@@ -365,6 +369,10 @@ extension EditorWindowController: EditorActions {
         case #selector(toggleRippleTimelineMarkers(_:)):
             menuItem.state = editorViewModel.rippleTimelineMarkers ? .on : .off
             return true
+        case #selector(toggleScreenRecording(_:)):
+            let recording = editorViewModel.screenRecording
+            menuItem.title = recording.isRecording ? L10n.string("Stop Recording") : L10n.string("Record…")
+            return recording.state == .idle || recording.isRecording
         case #selector(toggleMediaPanel(_:)):
             menuItem.state = editorViewModel.mediaPanelVisible ? .on : .off
             return true

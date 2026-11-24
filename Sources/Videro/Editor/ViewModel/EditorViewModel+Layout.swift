@@ -2,6 +2,24 @@ import Foundation
 
 extension EditorViewModel {
 
+    /// Places a clip in a layout slot and clears the transform keyframes that would override it. Callers own the undo step.
+    func applyLayoutPlacement(
+        clipId: String,
+        in rect: LayoutRect,
+        fit: LayoutFit,
+        anchorX: Double = 0.5,
+        anchorY: Double = 0.5
+    ) {
+        guard let clip = clipFor(id: clipId), let loc = findClip(id: clipId) else { return }
+        let placement = layoutPlacement(for: clip, in: rect, fit: fit, anchorX: anchorX, anchorY: anchorY)
+        timeline.tracks[loc.trackIndex].clips[loc.clipIndex].transform = placement.transform
+        timeline.tracks[loc.trackIndex].clips[loc.clipIndex].crop = placement.crop
+        timeline.tracks[loc.trackIndex].clips[loc.clipIndex].positionTrack = nil
+        timeline.tracks[loc.trackIndex].clips[loc.clipIndex].scaleTrack = nil
+        timeline.tracks[loc.trackIndex].clips[loc.clipIndex].rotationTrack = nil
+        timeline.tracks[loc.trackIndex].clips[loc.clipIndex].cropTrack = nil
+    }
+
     func layoutPlacement(
         for clip: Clip,
         in rect: LayoutRect,

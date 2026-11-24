@@ -190,6 +190,7 @@ class VideoProject: NSDocument {
     func saveBeforeClosing() async throws {
         isSavingBeforeClose = true
         defer { isSavingBeforeClose = false }
+        await editorViewModel.screenRecording.finishBeforeClosing()
         let coordinator = editorViewModel.projectPackageCoordinator
         await coordinator.beginClosing()
         do {

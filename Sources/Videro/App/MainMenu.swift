@@ -54,6 +54,10 @@ enum MainMenuBuilder {
         importItem.keyEquivalentModifierMask = [.command]
         menu.addItem(importItem)
 
+        let recordItem = NSMenuItem(title: L10n.string("Record…"), action: #selector(EditorActions.toggleScreenRecording(_:)), keyEquivalent: "r")
+        recordItem.keyEquivalentModifierMask = [.command, .shift]
+        menu.addItem(recordItem)
+
         menu.addItem(.separator())
 
         let exportItem = NSMenuItem(title: L10n.string("Export…"), action: #selector(EditorActions.showExport(_:)), keyEquivalent: "e")
@@ -199,6 +203,7 @@ enum MainMenuBuilder {
     func rippleDeleteSelected(_ sender: Any?)
     func toggleRippleTimelineMarkers(_ sender: Any?)
     func importMedia(_ sender: Any?)
+    func toggleScreenRecording(_ sender: Any?)
     func newMediaFolder(_ sender: Any?)
     func showExport(_ sender: Any?)
     func toggleMediaPanel(_ sender: Any?)

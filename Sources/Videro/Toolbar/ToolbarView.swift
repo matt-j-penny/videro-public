@@ -39,6 +39,10 @@ struct ToolbarView: View {
                 markerRequestsButton
             }
 
+            toolbarDivider
+
+            ScreenRecordingToolbarButton(recording: editor.screenRecording)
+
             Spacer()
 
             // Zoom

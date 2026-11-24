@@ -51,6 +51,10 @@
 			<true/>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Videro records your camera when you include it in a recording.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Videro records your microphone when you include it in a recording.</string>
 	<key>CFBundleExecutable</key>
 	<string>Videro</string>
 	<key>CFBundleIconFile</key>

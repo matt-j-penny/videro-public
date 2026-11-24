@@ -19,6 +19,7 @@ enum Log {
     static let project    = CategoryLog("project")
     static let transcription = CategoryLog("transcription")
     static let search     = CategoryLog("search")
+    static let recording  = CategoryLog("recording")
 
     static let crashLogURL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Logs/Videro/crash.log")

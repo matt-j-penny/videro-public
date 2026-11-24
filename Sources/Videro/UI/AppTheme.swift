@@ -421,6 +421,15 @@ enum AppTheme {
         static let timelineClipBorderMinWidth: CGFloat = 8
         static let timelineClipDetailMinWidth: CGFloat = 32
         static let timelineClipControlsMinWidth: CGFloat = 48
+        static let recordingSetupWidth: CGFloat = 360
+        static let recordingDevicePickerWidth: CGFloat = 190
+        static let recordingSetupPreviewHeight: CGFloat = 162
+        static let recordingCameraPreviewWidth: CGFloat = 240
+        static let recordingCameraPreviewHeight: CGFloat = 135
+        static let recordingOverlayInset: CGFloat = 24
+        static let recordingTimerMinWidth: CGFloat = 44
+        static let recordingMeterHeight: CGFloat = 18
+        static let recordingMeterBarWidth: CGFloat = 3
         static let timelineTabRenameWidth: CGFloat = 120
         static let timelineTrackHeaderDefaultWidth: CGFloat = 160
         static let timelineTrackHeaderMinimumWidth: CGFloat = 112

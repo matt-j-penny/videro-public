@@ -168,14 +168,7 @@ extension ToolExecutor {
 
             for e in entries {
                 for cid in clipsBySlot[e.slot.id] ?? [] {
-                    guard let clip = editor.clipFor(id: cid), let loc = editor.findClip(id: cid) else { continue }
-                    let p = editor.layoutPlacement(for: clip, in: e.slot.rect, fit: fit, anchorX: e.anchor.x, anchorY: e.anchor.y)
-                    editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].transform = p.transform
-                    editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].crop = p.crop
-                    editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].positionTrack = nil
-                    editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].scaleTrack = nil
-                    editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].rotationTrack = nil
-                    editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].cropTrack = nil
+                    editor.applyLayoutPlacement(clipId: cid, in: e.slot.rect, fit: fit, anchorX: e.anchor.x, anchorY: e.anchor.y)
                 }
             }
             slots = clipsBySlot
