@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct HomeView: View {
-    @Bindable private var onboarding = OnboardingStore.shared
     @Bindable private var changelog = ChangelogStore.shared
 
     var body: some View {
@@ -25,21 +24,15 @@ struct HomeView: View {
         .onAppear { changelog.checkForWhatsNew() }
         .overlay {
             ZStack {
-                if !onboarding.isComplete {
-                    OnboardingOverlay(onboarding: onboarding)
-                } else if let entry = changelog.pending {
+                if let entry = changelog.pending {
                     UpdateOverlay(entry: entry, changelogURL: changelog.changelogURL) {
                         changelog.dismiss()
                     }
                 }
             }
-            .allowsHitTesting(isModalOverlayPresented)
+            .allowsHitTesting(changelog.pending != nil)
         }
-        .animation(.easeInOut(duration: AppTheme.Anim.transition), value: isModalOverlayPresented)
-    }
-
-    private var isModalOverlayPresented: Bool {
-        !onboarding.isComplete || changelog.pending != nil
+        .animation(.easeInOut(duration: AppTheme.Anim.transition), value: changelog.pending != nil)
     }
 
     private var content: some View {

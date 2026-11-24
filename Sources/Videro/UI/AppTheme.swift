@@ -444,15 +444,6 @@ enum AppTheme {
         static let updateOverlayWidth: CGFloat = 640
     }
 
-    enum Onboarding {
-        static let cardWidth: CGFloat = 520
-        static let cardHeight: CGFloat = 420
-        static let welcomeHeroHeight: CGFloat = 240
-        static var secondaryButtonFill: Color {
-            AppTheme.Accent.primary.opacity(AppTheme.Opacity.muted)
-        }
-    }
-
     enum Settings {
         static let sidebarWidth: CGFloat = 220
         static let contentMaxWidth: CGFloat = 640

@@ -71,7 +71,6 @@ enum Analytics {
         case editorEditCommitted = "editor edit committed"
         case generationSubmitted = "generation submitted"
         case mcpSessionActivated = "mcp session activated"
-        case onboardingCompleted = "onboarding completed"
     }
 
     #if PRODUCTION_TELEMETRY
