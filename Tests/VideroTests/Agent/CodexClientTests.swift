@@ -69,13 +69,18 @@ struct CodexClientTests {
         #expect(withHistory.hasSuffix("second"))
     }
 
-    @Test func codexModelsNeedNoAPIKey() {
+    @Test func codexModelsNeedASignInNotAnAPIKey() {
         #expect(AgentModel.codexSol.provider == .codex)
         #expect(AgentModel.codexSol.codexModelID == "gpt-6.2-sol")
         #expect(!AgentProvider.apiKeyProviders.contains(.codex))
         let route = AgentRouting.route(
             model: .codexSol, credentials: AgentCredentialSnapshot(), hasHostedCredits: false, hasPaidPlan: false
         )
-        #expect(route == (CodexCLI.isInstalled ? .codex : .unavailable))
+        #expect(route == .unavailable)
+        let signedIn = AgentRouting.route(
+            model: .codexSol, credentials: AgentCredentialSnapshot(signedInSubscriptions: [.codex]),
+            hasHostedCredits: false, hasPaidPlan: false
+        )
+        #expect(signedIn == .codex)
     }
 }

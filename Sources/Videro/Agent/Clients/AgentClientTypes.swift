@@ -202,10 +202,10 @@ enum AgentRouting {
         hasPaidPlan: Bool
     ) -> AgentRoute {
         if model.provider == .claudeCode {
-            return ClaudeCodeCLI.isInstalled ? .claudeCode : .unavailable
+            return credentials.isSignedIn(.claudeCode) ? .claudeCode : .unavailable
         }
         if model.provider == .codex {
-            return CodexCLI.isInstalled ? .codex : .unavailable
+            return credentials.isSignedIn(.codex) ? .codex : .unavailable
         }
         if !credentials[model.provider].isEmpty { return .direct }
         if model.requiresPaidHostedPlan && !hasPaidPlan { return .unavailable }
@@ -215,20 +215,60 @@ enum AgentRouting {
 
 struct AgentCredentialSnapshot: Equatable, Sendable {
     private let apiKeys: [AgentProvider: String]
+    private let signedInSubscriptions: Set<AgentProvider>
 
-    init(_ apiKeys: [AgentProvider: String] = [:]) {
+    init(_ apiKeys: [AgentProvider: String] = [:], signedInSubscriptions: Set<AgentProvider> = []) {
         self.apiKeys = apiKeys
+        self.signedInSubscriptions = signedInSubscriptions
     }
 
     subscript(provider: AgentProvider) -> String {
         apiKeys[provider, default: ""]
     }
 
+    func isSignedIn(_ provider: AgentProvider) -> Bool {
+        signedInSubscriptions.contains(provider)
+    }
+
     @concurrent
-    static func loadFromKeychain() async -> AgentCredentialSnapshot {
-        AgentCredentialSnapshot(Dictionary(uniqueKeysWithValues: AgentProvider.allCases.map {
-            ($0, $0.storedAPIKey)
-        }))
+    static func load() async -> AgentCredentialSnapshot {
+        let signedIn = await loadSignedInSubscriptions()
+        return AgentCredentialSnapshot(
+            Dictionary(uniqueKeysWithValues: AgentProvider.allCases.map { ($0, $0.storedAPIKey) }),
+            signedInSubscriptions: signedIn
+        )
+    }
+
+    /// Subscription tools that are installed and signed in; an installed tool with an expired sign-in can't chat.
+    @concurrent
+    static func loadSignedInSubscriptions() async -> Set<AgentProvider> {
+        async let claudeCode = AgentCLISignIn.isSignedIn(ClaudeCodeCLI.executableURL, arguments: ["auth", "status"])
+        async let codex = AgentCLISignIn.isSignedIn(CodexCLI.executableURL, arguments: ["login", "status"])
+        var signedIn = Set<AgentProvider>()
+        if await claudeCode { signedIn.insert(.claudeCode) }
+        if await codex { signedIn.insert(.codex) }
+        return signedIn
+    }
+}
+
+enum AgentCLISignIn {
+    /// Both `claude auth status` and `codex login status` exit non-zero when signed out.
+    static func isSignedIn(_ executable: URL?, arguments: [String]) async -> Bool {
+        guard let executable else { return false }
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        return await withCheckedContinuation { continuation in
+            process.terminationHandler = { continuation.resume(returning: $0.terminationStatus == 0) }
+            do {
+                try process.run()
+            } catch {
+                process.terminationHandler = nil
+                continuation.resume(returning: false)
+            }
+        }
     }
 }
 

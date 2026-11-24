@@ -3,12 +3,14 @@ import SwiftUI
 
 struct AgentPane: View {
     @Bindable private var appState = AppState.shared
+    @State private var signedInSubscriptions: Set<AgentProvider> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.xxl) {
             SettingsSection(title: L10n.string("AI Chat")) {
                 apiKeySection
             }
+            .task { signedInSubscriptions = await AgentCredentialSnapshot.loadSignedInSubscriptions() }
             SettingsSection(title: L10n.string("Integrations")) {
                 mcpSection
             }
@@ -32,7 +34,7 @@ struct AgentPane: View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.lg) {
             subscriptionRow(
                 title: L10n.string("Claude Subscription"),
-                installed: ClaudeCodeCLI.isInstalled,
+                connected: signedInSubscriptions.contains(.claudeCode),
                 ready: L10n.string("Claude Code is installed. Pick a Claude Code model in the chat to use your subscription, with no API key."),
                 missing: L10n.string("Install Claude Code and sign in to chat on your Claude subscription, with no API key."),
                 getTitle: L10n.string("Get Claude Code"),
@@ -40,7 +42,7 @@ struct AgentPane: View {
             )
             subscriptionRow(
                 title: L10n.string("ChatGPT Subscription"),
-                installed: CodexCLI.isInstalled,
+                connected: signedInSubscriptions.contains(.codex),
                 ready: L10n.string("Codex is installed. Pick a Codex model in the chat to use your ChatGPT subscription, with no API key."),
                 missing: L10n.string("Install the ChatGPT app and sign in to chat on your ChatGPT subscription, with no API key."),
                 getTitle: L10n.string("Get ChatGPT"),
@@ -50,7 +52,7 @@ struct AgentPane: View {
     }
 
     private func subscriptionRow(
-        title: String, installed: Bool, ready: String, missing: String, getTitle: String, getURL: URL
+        title: String, connected: Bool, ready: String, missing: String, getTitle: String, getURL: URL
     ) -> some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
             Text(verbatim: title)
@@ -58,13 +60,13 @@ struct AgentPane: View {
                 .foregroundStyle(AppTheme.Text.primaryColor)
             HStack(spacing: AppTheme.Spacing.sm) {
                 Circle()
-                    .fill(installed ? AppTheme.Status.successColor : AppTheme.Text.mutedColor)
+                    .fill(connected ? AppTheme.Status.successColor : AppTheme.Text.mutedColor)
                     .frame(width: AppTheme.Spacing.smMd, height: AppTheme.Spacing.smMd)
-                Text(verbatim: installed ? ready : missing)
+                Text(verbatim: connected ? ready : missing)
                     .font(.system(size: AppTheme.FontSize.sm))
                     .foregroundStyle(AppTheme.Text.tertiaryColor)
                     .fixedSize(horizontal: false, vertical: true)
-                if !installed {
+                if !connected {
                     Button(getTitle) { NSWorkspace.shared.open(getURL) }
                         .buttonStyle(.capsule(.secondary))
                         .fixedSize()

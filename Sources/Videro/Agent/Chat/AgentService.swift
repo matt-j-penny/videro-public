@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 
 @Observable
@@ -6,7 +6,7 @@ import Observation
 final class AgentService {
 
     private var credentials = AgentCredentialSnapshot()
-    private var apiKeyObserver: NSObjectProtocol?
+    private var credentialObservers: [NSObjectProtocol] = []
     private let userDefaults: UserDefaults
     private var reasoningEfforts: [AgentModel: AgentReasoningEffort]
 
@@ -20,27 +20,26 @@ final class AgentService {
             ($0, AgentReasoningPreferences.effort(for: $0, defaults: userDefaults))
         })
         reloadAPIKeys(preferringUsableModel: true)
-        apiKeyObserver = NotificationCenter.default.addObserver(
-            forName: .agentAPIKeyChanged,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.reloadAPIKeys()
+        // Coming back to the app catches a Claude Code or Codex sign-in made in Terminal meanwhile.
+        credentialObservers = [Notification.Name.agentAPIKeyChanged, NSApplication.didBecomeActiveNotification].map {
+            NotificationCenter.default.addObserver(forName: $0, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.reloadAPIKeys()
+                }
             }
         }
     }
 
     private func reloadAPIKeys(preferringUsableModel: Bool = false) {
         Task { [weak self] in
-            let credentials = await AgentCredentialSnapshot.loadFromKeychain()
+            let credentials = await AgentCredentialSnapshot.load()
             guard let self else { return }
             self.credentials = credentials
             // A saved model with no key can't chat; Claude Code can, on the subscription it is signed in with.
             if preferringUsableModel, self.route == .unavailable {
-                if ClaudeCodeCLI.isInstalled {
+                if credentials.isSignedIn(.claudeCode) {
                     self.model = .claudeCodeSonnet
-                } else if CodexCLI.isInstalled {
+                } else if credentials.isSignedIn(.codex) {
                     self.model = .codexSol
                 }
             }
@@ -48,9 +47,7 @@ final class AgentService {
     }
 
     isolated deinit {
-        if let token = apiKeyObserver {
-            NotificationCenter.default.removeObserver(token)
-        }
+        credentialObservers.forEach(NotificationCenter.default.removeObserver)
     }
 
     var route: AgentRoute {
@@ -86,6 +83,10 @@ final class AgentService {
             || !credentials[candidate.provider].isEmpty
     }
 
+    func isSignedIn(_ provider: AgentProvider) -> Bool {
+        credentials.isSignedIn(provider)
+    }
+
     var activeBYOKProvider: AgentProvider? {
         route == .direct ? model.provider : nil
     }
@@ -105,7 +106,7 @@ final class AgentService {
 
     private func selectClient(for settings: AgentRunSettings) async -> (any AgentClient)? {
         // Re-read keys so changes made mid-session affect the next send.
-        let credentials = await AgentCredentialSnapshot.loadFromKeychain()
+        let credentials = await AgentCredentialSnapshot.load()
         self.credentials = credentials
 
         switch AgentRouting.route(

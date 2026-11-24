@@ -134,16 +134,30 @@ struct ClaudeCodeClientTests {
         #expect(ClaudeCodeCLI.modelName(forID: ClaudeCodeCLI.modelID(forAlias: "opus", defaults: defaults)) == "Opus 6")
     }
 
-    @Test func claudeCodeModelsNeedNoAPIKey() {
+    @Test func claudeCodeModelsNeedASignInNotAnAPIKey() {
         #expect(AgentModel.claudeCodeSonnet.provider == .claudeCode)
         #expect(!AgentProvider.apiKeyProviders.contains(.claudeCode))
         let route = AgentRouting.route(
             model: .claudeCodeSonnet, credentials: AgentCredentialSnapshot(), hasHostedCredits: false, hasPaidPlan: false
         )
-        #expect(route == (ClaudeCodeCLI.isInstalled ? .claudeCode : .unavailable))
+        #expect(route == .unavailable)
+        let signedIn = AgentRouting.route(
+            model: .claudeCodeSonnet, credentials: AgentCredentialSnapshot(signedInSubscriptions: [.claudeCode]),
+            hasHostedCredits: false, hasPaidPlan: false
+        )
+        #expect(signedIn == .claudeCode)
         let keyed = AgentRouting.route(
             model: .sonnet5, credentials: AgentCredentialSnapshot(), hasHostedCredits: false, hasPaidPlan: false
         )
         #expect(keyed == .unavailable)
+    }
+
+    @Test(arguments: [("/usr/bin/true", true), ("/usr/bin/false", false), ("/nonexistent/claude", false)])
+    func signInFollowsTheStatusCommandsExitCode(path: String, signedIn: Bool) async {
+        #expect(await AgentCLISignIn.isSignedIn(URL(fileURLWithPath: path), arguments: []) == signedIn)
+    }
+
+    @Test func missingCLIIsSignedOut() async {
+        #expect(await AgentCLISignIn.isSignedIn(nil, arguments: []) == false)
     }
 }

@@ -397,8 +397,8 @@ struct AgentPanelView: View {
     private var missingKeyState: some View {
         // Subscriptions need no setup: their tools are already signed in on this Mac.
         let subscriptions: [(title: String, model: AgentModel)] = [
-            ClaudeCodeCLI.isInstalled ? (L10n.string("Use my Claude subscription"), AgentModel.claudeCodeSonnet) : nil,
-            CodexCLI.isInstalled ? (L10n.string("Use my ChatGPT subscription"), AgentModel.codexSol) : nil,
+            service.isSignedIn(.claudeCode) ? (L10n.string("Use my Claude subscription"), AgentModel.claudeCodeSonnet) : nil,
+            service.isSignedIn(.codex) ? (L10n.string("Use my ChatGPT subscription"), AgentModel.codexSol) : nil,
         ].compactMap { $0 }.filter { $0.model.provider != service.model.provider }
         return VStack(spacing: AppTheme.Spacing.mdLg) {
             ForEach(subscriptions, id: \.model) { subscription in
