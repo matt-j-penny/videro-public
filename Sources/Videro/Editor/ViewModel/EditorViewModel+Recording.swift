@@ -51,7 +51,8 @@ extension EditorViewModel {
                 let committedURL = try await commitStagedProjectMedia(
                     item.url,
                     filename: "recording-\(recordingID)-\(item.kind.rawValue).\(item.url.pathExtension)",
-                    workAlreadyAdmitted: true
+                    workAlreadyAdmitted: true,
+                    keepsStagedFileOnFailure: true
                 )
                 recorded.append(RecordedAsset(kind: item.kind, asset: MediaAsset(
                     url: committedURL,

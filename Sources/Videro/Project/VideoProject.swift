@@ -439,6 +439,7 @@ class VideoProject: NSDocument {
         }
         editorViewModel.undo.attach(undoManager)
         editorViewModel.projectURL = fileURL
+        editorViewModel.screenRecording.recoverUnfinishedTakes()
         editorViewModel.agentService.loadSessions(from: fileURL)
         editorViewModel.agentService.onSessionsChanged = { [weak self] in
             self?.updateChangeCount(.changeDone)

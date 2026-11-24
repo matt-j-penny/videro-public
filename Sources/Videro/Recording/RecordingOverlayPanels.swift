@@ -38,8 +38,12 @@ final class RecordingOverlayPanels {
 
     func close() {
         controls?.close()
-        camera?.close()
         controls = nil
+        closeCamera()
+    }
+
+    func closeCamera() {
+        camera?.close()
         camera = nil
     }
 

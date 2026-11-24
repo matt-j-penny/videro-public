@@ -79,6 +79,10 @@ actor CameraRecorder {
     // ponytail: fixed bits-per-pixel target, same knob as the screen recorder.
     static let bitsPerPixel = 0.1
 
+    static func bitsPerSecond(for resolution: CameraResolution) -> Int {
+        Int(Double(resolution.width) * Double(resolution.height) * framesPerSecond * bitsPerPixel)
+    }
+
     private let queue = DispatchSerialQueue(label: "com.videro.recording.camera", qos: .userInitiated)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
@@ -90,6 +94,10 @@ actor CameraRecorder {
     private let outputURL: URL
     private let microphone: Microphone?
     private let isStandalone: Bool
+    private let onInterruption: @Sendable () -> Void
+    private var observers: [any NSObjectProtocol] = []
+    /// Set when the camera stops by itself; the movie then ends there instead of at the take's end.
+    private var captureCutShortAt: CMTime?
     private var cameraOutput: CameraOutput?
     private var writer: AVAssetWriter?
     private var videoInput: AVAssetWriterInput?
@@ -108,8 +116,10 @@ actor CameraRecorder {
         preferredResolutions: [CameraResolution],
         outputURL: URL,
         isStandalone: Bool,
-        standaloneMicrophone: Microphone?
+        standaloneMicrophone: Microphone?,
+        onInterruption: @escaping @Sendable () -> Void
     ) {
+        self.onInterruption = onInterruption
         self.deviceID = deviceID
         self.preferredResolutions = preferredResolutions
         self.outputURL = outputURL
@@ -120,7 +130,6 @@ actor CameraRecorder {
     /// Starts the camera so frames are already flowing when recording begins.
     func prepare() throws {
         guard let device = AVCaptureDevice(uniqueID: deviceID) else { throw CameraRecorderError.deviceUnavailable }
-        try FileManager.default.createDirectory(at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         let session = capture.session
         let cameraOutput = CameraOutput(recorder: self)
         let input = try AVCaptureDeviceInput(device: device)
@@ -165,6 +174,22 @@ actor CameraRecorder {
         if format != nil { device.unlockForConfiguration() }
         guard session.isRunning else { throw CameraRecorderError.cannotConfigureSession }
         self.cameraOutput = cameraOutput
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: AVCaptureDevice.wasDisconnectedNotification, object: device, queue: nil) { [weak self] _ in
+                Task { await self?.captureInterrupted() }
+            },
+            center.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] _ in
+                Task { await self?.captureInterrupted() }
+            },
+        ]
+    }
+
+    private func captureInterrupted() {
+        guard !isFinished, captureCutShortAt == nil else { return }
+        captureCutShortAt = latestCaptureTime
+        Log.recording.error("camera capture stopped unexpectedly")
+        onInterruption()
     }
 
     func begin(atHostTime time: CMTime) {
@@ -186,21 +211,25 @@ actor CameraRecorder {
     func finish(atHostTime time: CMTime?) async -> CameraRecordingResult {
         guard !isFinished else { return CameraRecordingResult(wroteCamera: false, wroteMicrophone: false) }
         isFinished = true
-        let captureEnd = time.map(sessionTime(fromHostTime:)) ?? latestCaptureTime
+        let captureEnd = captureCutShortAt ?? time.map(sessionTime(fromHostTime:)) ?? latestCaptureTime
         stopSession()
-        guard let writer, let videoInput, hasFrames, writer.status == .writing, captureEnd.isValid else {
+        guard let writer, let videoInput, hasFrames, captureEnd.isValid else {
             cancelWriters()
             return CameraRecordingResult(wroteCamera: false, wroteMicrophone: false)
         }
         let endTime = pauses.adjustedClamped(captureEnd, origin: startTime)
-        writer.endSession(atSourceTime: endTime)
-        videoInput.markAsFinished()
-        await writer.finishWriting()
+        if writer.status == .writing {
+            writer.endSession(atSourceTime: endTime)
+            videoInput.markAsFinished()
+            await writer.finishWriting()
+        }
         let wroteMicrophone = await audioWriter?.finish(at: endTime) ?? false
-        guard writer.status == .completed else {
+        if writer.status != .completed {
             Log.recording.error("camera writer failed: \(writer.error?.localizedDescription ?? "unknown")")
-            try? FileManager.default.removeItem(at: outputURL)
-            return CameraRecordingResult(wroteCamera: false, wroteMicrophone: wroteMicrophone)
+            guard await RecordingTakeStore.isReadableMedia(at: outputURL) else {
+                try? FileManager.default.removeItem(at: outputURL)
+                return CameraRecordingResult(wroteCamera: false, wroteMicrophone: wroteMicrophone)
+            }
         }
         return CameraRecordingResult(wroteCamera: true, wroteMicrophone: wroteMicrophone)
     }
@@ -213,6 +242,8 @@ actor CameraRecorder {
     }
 
     private func stopSession() {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
         capture.session.stopRunning()
         cameraOutput = nil
     }
@@ -292,10 +323,11 @@ actor CameraRecorder {
             AVVideoWidthKey: width,
             AVVideoHeightKey: height,
             AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: Int(Double(width) * Double(height) * Self.framesPerSecond * Self.bitsPerPixel),
+                AVVideoAverageBitRateKey: Self.bitsPerSecond(for: CameraResolution(width: width, height: height)),
             ],
         ]
         let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mov)
+        writer.movieFragmentInterval = RecordingAudioWriter.fragmentInterval
         guard writer.canApply(outputSettings: settings, forMediaType: .video) else {
             throw CameraRecorderError.cannotConfigureSession
         }

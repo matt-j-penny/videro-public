@@ -81,10 +81,17 @@ struct ScreenRecordingAudioOptions: Equatable, Sendable {
     var microphoneID: String?
 }
 
+enum ScreenRecorderInterruption: Sendable {
+    case sourceUnavailable
+    case writerFailed
+}
+
 /// Host-clock capture bounds of a finished screen movie, pauses included, and which audio files hold samples.
 struct ScreenRecordingResult: Sendable {
     let startTime: CMTime
     let endTime: CMTime
+    /// The movie's writer failed, so the file holds only what was written before that.
+    let wasCutShort: Bool
     let wroteSystemAudio: Bool
     let wroteMicrophone: Bool
 }
@@ -95,6 +102,10 @@ actor ScreenRecorder {
     // ponytail: fixed bits-per-pixel target; expose as a quality setting if files prove too large or too soft.
     static let bitsPerPixel = 0.05
 
+    static func bitsPerSecond(for size: ScreenRecordingVideoSize) -> Int {
+        Int(Double(size.width) * Double(size.height) * Double(framesPerSecond) * bitsPerPixel)
+    }
+
     private let queue = DispatchSerialQueue(label: "com.videro.recording.screen", qos: .userInitiated)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
@@ -102,7 +113,7 @@ actor ScreenRecorder {
     private let size: ScreenRecordingVideoSize
     private let audio: ScreenRecordingAudioOptions
     private let onFirstFrame: @Sendable (CMTime) -> Void
-    private let onInterruption: @Sendable () -> Void
+    private let onInterruption: @Sendable (ScreenRecorderInterruption) -> Void
     private var stream: SCStream?
     private var streamOutput: StreamOutput?
     private var writer: AVAssetWriter?
@@ -116,13 +127,14 @@ actor ScreenRecorder {
     private var latestAcceptedCaptureTime = CMTime.invalid
     private var latestWrittenFrameTime = CMTime.invalid
     private var isFinished = false
+    private var reportedWriterFailure = false
 
     init(
         files: ScreenRecordingFiles,
         size: ScreenRecordingVideoSize,
         audio: ScreenRecordingAudioOptions,
         onFirstFrame: @escaping @Sendable (CMTime) -> Void,
-        onInterruption: @escaping @Sendable () -> Void
+        onInterruption: @escaping @Sendable (ScreenRecorderInterruption) -> Void
     ) {
         self.files = files
         self.size = size
@@ -132,7 +144,6 @@ actor ScreenRecorder {
     }
 
     func start(source: ScreenRecordingSource) async throws {
-        try FileManager.default.createDirectory(at: files.directory, withIntermediateDirectories: true)
         let videoSettings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.hevc,
             AVVideoWidthKey: size.width,
@@ -143,12 +154,11 @@ actor ScreenRecorder {
                 AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
             ],
             AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: Int(
-                    Double(size.width) * Double(size.height) * Double(Self.framesPerSecond) * Self.bitsPerPixel
-                ),
+                AVVideoAverageBitRateKey: Self.bitsPerSecond(for: size),
             ],
         ]
         let writer = try AVAssetWriter(outputURL: files.screen, fileType: .mov)
+        writer.movieFragmentInterval = RecordingAudioWriter.fragmentInterval
         guard writer.canApply(outputSettings: videoSettings, forMediaType: .video) else {
             throw ScreenRecorderError.unsupportedVideoSettings
         }
@@ -229,19 +239,26 @@ actor ScreenRecorder {
             throw ScreenRecorderError.noFramesCaptured
         }
         let endTime = pauses.adjustedClamped(latestFrameTime, origin: startTime)
-        writer.endSession(atSourceTime: endTime)
-        videoInput.markAsFinished()
-        await writer.finishWriting()
-        guard writer.status == .completed else {
+        if writer.status == .writing {
+            writer.endSession(atSourceTime: endTime)
+            videoInput.markAsFinished()
+            await writer.finishWriting()
+        }
+        let wasCutShort = writer.status != .completed
+        if wasCutShort {
             let error = writer.error ?? ScreenRecorderError.noFramesCaptured
-            cancelWriters()
-            throw error
+            Log.recording.error("screen writer failed: \(Log.detail(error))")
+            guard await RecordingTakeStore.isReadableMedia(at: files.screen) else {
+                cancelWriters()
+                throw error
+            }
         }
         let wroteSystemAudio = await systemAudioWriter?.finish(at: endTime) ?? false
         let wroteMicrophone = await microphoneWriter?.finish(at: endTime) ?? false
         return ScreenRecordingResult(
             startTime: startTime,
             endTime: latestFrameTime,
+            wasCutShort: wasCutShort,
             wroteSystemAudio: wroteSystemAudio,
             wroteMicrophone: wroteMicrophone
         )
@@ -314,8 +331,12 @@ actor ScreenRecorder {
     }
 
     private func appendFrame(_ sampleBuffer: CMSampleBuffer) {
-        guard let writer, writer.status == .writing,
-              let status = Self.frameStatus(of: sampleBuffer) else { return }
+        guard let writer else { return }
+        if writer.status == .failed, !reportedWriterFailure {
+            reportedWriterFailure = true
+            onInterruption(.writerFailed)
+        }
+        guard writer.status == .writing, let status = Self.frameStatus(of: sampleBuffer) else { return }
         let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         guard time.isValid else { return }
         if status == .complete {
@@ -336,7 +357,7 @@ actor ScreenRecorder {
 
     fileprivate func streamStopped() {
         guard !isFinished else { return }
-        onInterruption()
+        onInterruption(.sourceUnavailable)
     }
 
     private static func frameStatus(of sampleBuffer: CMSampleBuffer) -> SCFrameStatus? {

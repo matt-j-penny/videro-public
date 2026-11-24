@@ -4,6 +4,7 @@ import AVFoundation
 final class RecordingAudioWriter {
     static let sampleRate = 48_000
     static let channelCount = 2
+    static let fragmentInterval = CMTime(value: 1, timescale: 1)
 
     private let url: URL
     private let writer: AVAssetWriter
@@ -15,6 +16,7 @@ final class RecordingAudioWriter {
     init(url: URL) throws {
         self.url = url
         writer = try AVAssetWriter(outputURL: url, fileType: .m4a)
+        writer.movieFragmentInterval = Self.fragmentInterval
         input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC,
             AVSampleRateKey: Self.sampleRate,
@@ -54,21 +56,22 @@ final class RecordingAudioWriter {
         return true
     }
 
-    /// Returns whether the file holds audio. An empty file is removed.
+    /// Returns whether the file holds audio. An empty or unreadable file is removed.
     func finish(at time: CMTime, isolation: isolated (any Actor)? = #isolation) async -> Bool {
-        guard sessionStarted, hasSamples, writer.status == .writing else {
+        guard sessionStarted, hasSamples else {
             cancel()
             return false
         }
-        writer.endSession(atSourceTime: time)
-        input.markAsFinished()
-        await writer.finishWriting()
-        guard writer.status == .completed else {
-            Log.recording.error("audio writer failed: \(writer.error?.localizedDescription ?? "unknown")")
-            try? FileManager.default.removeItem(at: url)
-            return false
+        if writer.status == .writing {
+            writer.endSession(atSourceTime: time)
+            input.markAsFinished()
+            await writer.finishWriting()
         }
-        return true
+        if writer.status == .completed { return true }
+        Log.recording.error("audio writer failed: \(writer.error?.localizedDescription ?? "unknown")")
+        if await RecordingTakeStore.isReadableMedia(at: url) { return true }
+        try? FileManager.default.removeItem(at: url)
+        return false
     }
 
     func cancel() {

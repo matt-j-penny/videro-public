@@ -1,6 +1,7 @@
 /* Generated from app-owned UI copy. Translate values only in other locales. */
 
 "%@ (Paid)" = "%@ (Paid)";
+"%@ Its files were kept in “%@”." = "%@ Its files were kept in “%@”.";
 "%@ could not be exported." = "%@ could not be exported.";
 "%@ does not accept this media" = "%@ does not accept this media";
 "%@ does not support this media type." = "%@ does not support this media type.";
@@ -765,11 +766,15 @@
 "Recorded %@." = "Recorded %@.";
 "Recording %@" = "Recording %@";
 "Recording failed: %@" = "Recording failed: %@";
+"Recording stopped because its file could not be written. Saved what was captured as %@." = "Recording stopped because its file could not be written. Saved what was captured as %@.";
+"Recording stopped because the camera is no longer available. Saved %@." = "Recording stopped because the camera is no longer available. Saved %@.";
 "Recording stopped because the disk is almost full. Saved %@." = "Recording stopped because the disk is almost full. Saved %@.";
 "Recording stopped because the display or window is no longer available. Saved %@." = "Recording stopped because the display or window is no longer available. Saved %@.";
 "Recordings" = "Recordings";
 "Records at %lld × %lld" = "Records at %lld × %lld";
 "Record…" = "Record…";
+"Recover" = "Recover";
+"Recover an unfinished recording?" = "Recover an unfinished recording?";
 "Rectangle" = "Rectangle";
 "Redetect Beats" = "Redetect Beats";
 "Redo" = "Redo";
@@ -990,11 +995,13 @@
 "Text to speak" = "Text to speak";
 "Text to speak (minimum %lld characters)" = "Text to speak (minimum %lld characters)";
 "The AI agent follows this profile unless you name another one." = "The AI agent follows this profile unless you name another one.";
+"The camera stopped. The screen is still recording." = "The camera stopped. The screen is still recording.";
 "The clip you're adding has different settings than the current project." = "The clip you're adding has different settings than the current project.";
 "The clips are placed at the playhead on new tracks, with the camera over the screen and the audio linked." = "The clips are placed at the playhead on new tracks, with the camera over the screen and the audio linked.";
 "The export" = "The export";
 "The marker comment changed while you were editing. Review it and try again." = "The marker comment changed while you were editing. Review it and try again.";
 "The project will be moved to the Trash." = "The project will be moved to the Trash.";
+"The recording couldn't be added to the project." = "The recording couldn't be added to the project.";
 "The recording will be deleted. This can't be undone." = "The recording will be deleted. This can't be undone.";
 "The selected camera is not connected." = "The selected camera is not connected.";
 "The selected microphone is not connected." = "The selected microphone is not connected.";
@@ -1150,8 +1157,10 @@
 "lowercase" = "lowercase";
 "microphone" = "microphone";
 "result" = "result";
+"screen" = "screen";
 "system audio" = "system audio";
 "using Anthropic API key" = "using Anthropic API key";
 "using Claude Code" = "using Claude Code";
 "using Codex" = "using Codex";
 "using OpenAI API key" = "using OpenAI API key";
+"“%@” was still recording when Videro last closed. What was captured can be added to this project." = "“%@” was still recording when Videro last closed. What was captured can be added to this project.";

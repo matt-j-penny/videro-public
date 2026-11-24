@@ -224,6 +224,106 @@ struct ScreenRecordingTests {
         #expect(!fixture.undoManager.canUndo)
     }
 
+    @Test func unfinishedTakesAreFoundForTheirProjectOnly() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("recording-takes-\(UUID().uuidString)", isDirectory: true)
+        defer { Task.detached { try? FileManager.default.removeItem(at: root) } }
+        let project = URL(fileURLWithPath: "/tmp/\(UUID().uuidString)/Mine.videro")
+        let deadProcess: Int32 = 999_999
+
+        let recoverable = try await makeTake(in: root, project: project, processID: deadProcess, withScreen: true)
+        let active = try await makeTake(in: root, project: project, processID: deadProcess, withScreen: true)
+        let empty = try await makeTake(in: root, project: project, processID: deadProcess, withScreen: false)
+        let otherProject = try await makeTake(
+            in: root, project: URL(fileURLWithPath: "/tmp/Other.videro"), processID: deadProcess, withScreen: true
+        )
+        let stillRecording = try await makeTake(in: root, project: project, processID: getppid(), withScreen: true)
+
+        let found = await RecordingTakeStore.unfinishedTakes(forProjectAt: project, excluding: [active], in: root)
+
+        #expect(found.map(\.directory.lastPathComponent) == [recoverable.lastPathComponent])
+        #expect(found.first?.media.map(\.kind) == [.screen])
+        #expect(found.first?.info.name == "Take")
+        let remaining = await Task.detached {
+            [active, empty, otherProject, stillRecording].map { FileManager.default.fileExists(atPath: $0.path) }
+        }.value
+        #expect(remaining == [true, false, true, true])
+    }
+
+    @Test func rescuedTakeMovesToItsOwnFolderWithoutOverwriting() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("recording-rescue-\(UUID().uuidString)", isDirectory: true)
+        defer { Task.detached { try? FileManager.default.removeItem(at: root) } }
+        let project = URL(fileURLWithPath: "/tmp/Mine.videro")
+        let rescueRoot = root.appendingPathComponent("Rescued", isDirectory: true)
+        let first = try await makeTake(in: root, project: project, processID: 999_999, withScreen: true)
+        let second = try await makeTake(in: root, project: project, processID: 999_999, withScreen: true)
+
+        let firstLocation = try await RecordingTakeStore.rescue(first, named: "Take 1/2 at 10:30", to: rescueRoot)
+        let secondLocation = try await RecordingTakeStore.rescue(second, named: "Take 1/2 at 10:30", to: rescueRoot)
+
+        #expect(firstLocation.lastPathComponent == "Take 1-2 at 10.30")
+        #expect(secondLocation != firstLocation)
+        #expect(secondLocation.deletingLastPathComponent() == rescueRoot)
+        let state = await Task.detached {
+            (
+                FileManager.default.fileExists(atPath: firstLocation.appendingPathComponent("screen.mov").path),
+                FileManager.default.fileExists(atPath: secondLocation.appendingPathComponent("screen.mov").path),
+                FileManager.default.fileExists(atPath: firstLocation.appendingPathComponent(RecordingTakeStore.infoFilename).path),
+                FileManager.default.fileExists(atPath: first.path)
+            )
+        }.value
+        #expect(state == (true, true, false, false))
+    }
+
+    @Test func failedInstallKeepsTheRecordedFile() async throws {
+        let blocker = FileManager.default.temporaryDirectory.appendingPathComponent("recording-blocker-\(UUID().uuidString)")
+        let stagedURL = try await stagedRecording()
+        try await Task.detached { try Data("file".utf8).write(to: blocker) }.value
+        defer {
+            Task.detached {
+                try? FileManager.default.removeItem(at: blocker)
+                try? FileManager.default.removeItem(at: stagedURL)
+            }
+        }
+        let editor = EditorViewModel()
+        // A project inside a regular file can't receive media, so the install fails after it is admitted.
+        editor.projectURL = blocker.appendingPathComponent("Blocked.videro", isDirectory: true)
+
+        await #expect(throws: (any Error).self) {
+            try await editor.addRecordingToMedia([RecordedMedia(url: stagedURL, kind: .screen)], name: "Take")
+        }
+        #expect(editor.mediaAssets.isEmpty)
+        #expect(await Task.detached { FileManager.default.fileExists(atPath: stagedURL.path) }.value)
+    }
+
+    @Test func freeSpaceFloorGrowsWithTheDataRate() throws {
+        let display = try #require(ScreenRecordingVideoSize(pointSize: CGSize(width: 1728, height: 1117), pixelScale: 2))
+        let camera = CameraQuality.p1080.resolution
+        let nothing = ScreenRecordingController.minimumFreeSpace(screen: nil, camera: nil)
+        let cameraOnly = ScreenRecordingController.minimumFreeSpace(screen: nil, camera: camera)
+        let both = ScreenRecordingController.minimumFreeSpace(screen: display, camera: camera)
+
+        #expect(nothing >= 500_000_000)
+        #expect(nothing < cameraOnly && cameraOnly < both)
+        #expect(both < 1_000_000_000)
+    }
+
+    private func makeTake(in root: URL, project: URL, processID: Int32, withScreen: Bool) async throws -> URL {
+        let directory = RecordingTakeStore.newTakeDirectory(in: root)
+        try await RecordingTakeStore.create(
+            at: directory,
+            info: .init(name: "Take", projectPath: project.standardizedFileURL.path, processID: processID)
+        )
+        if withScreen {
+            let video = try await stagedRecording()
+            try await Task.detached {
+                try FileManager.default.moveItem(at: video, to: ScreenRecordingFiles(directory: directory).screen)
+            }.value
+        }
+        return directory
+    }
+
     @Test func pausesAreCutOutOfLaterTimes() {
         var timeline = RecordingPauseTimeline()
         let origin = seconds(10)

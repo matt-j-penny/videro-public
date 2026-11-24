@@ -51,18 +51,30 @@ final class ScreenRecordingController: NSObject {
     private enum StopReason {
         case requested
         case sourceUnavailable
+        case cameraUnavailable
+        case writerFailed
         case lowDiskSpace
     }
 
-    /// Recording stops itself below this much free space, leaving room to finish the files and move them into the project.
-    static let minimumFreeSpaceBytes: Int64 = 2_000_000_000
-    static let freeSpaceCheckInterval = Duration.seconds(5)
+    static let freeSpaceCheckInterval = Duration.seconds(1)
+    /// Two AAC tracks at 192 kbps.
+    private static let audioBytesPerSecond: Int64 = 48_000
+
+    /// Recording stops itself below this much free space: room for another minute at the take's data rate, plus room
+    /// to finish the files and move them into the project.
+    static func minimumFreeSpace(screen: ScreenRecordingVideoSize?, camera: CameraResolution?) -> Int64 {
+        let videoBitsPerSecond = (screen.map(ScreenRecorder.bitsPerSecond(for:)) ?? 0)
+            + (camera.map(CameraRecorder.bitsPerSecond(for:)) ?? 0)
+        return 500_000_000 + (Int64(videoBitsPerSecond / 8) + audioBytesPerSecond) * 60
+    }
 
     private struct Take {
+        let name: String
         let plan: RecordingPlan
         let files: ScreenRecordingFiles
         let screen: ScreenRecorder?
         let camera: CameraRecorder?
+        let minimumFreeSpace: Int64
     }
 
     private(set) var state: State = .idle
@@ -224,9 +236,13 @@ final class ScreenRecordingController: NSObject {
         Self.active = self
         state = .preparing
         let volumes = recordingVolumes
+        let minimumFreeSpace = Self.minimumFreeSpace(
+            screen: source?.size,
+            camera: plan.activeCameraID == nil ? nil : plan.cameraQuality.resolution
+        )
         task = Task { [weak self] in
             if let freeSpace = await RecordingDevice.freeSpace(onVolumesOf: volumes),
-               freeSpace < Self.minimumFreeSpaceBytes {
+               freeSpace < minimumFreeSpace {
                 guard let self, state == .preparing else { return }
                 freeSpaceBytes = freeSpace
                 self.editor?.refuseWithToast(L10n.string("There isn't enough free disk space to record."))
@@ -239,7 +255,7 @@ final class ScreenRecordingController: NSObject {
                 self.editor?.refuseWithToast(refusal)
                 reset()
             } else {
-                begin(plan, source: source)
+                begin(plan, source: source, minimumFreeSpace: minimumFreeSpace)
             }
         }
     }
@@ -285,10 +301,15 @@ final class ScreenRecordingController: NSObject {
     }
 
     /// `source` is the chosen display or window, or `nil` for a camera-only take.
-    private func begin(_ plan: RecordingPlan, source: ScreenRecordingSource?) {
-        guard state == .preparing, plan.recordsScreen == (source != nil) else { return }
-        let files = ScreenRecordingFiles(directory: FileManager.default.temporaryDirectory
-            .appendingPathComponent("videro-recording-\(UUID().uuidString)", isDirectory: true))
+    private func begin(_ plan: RecordingPlan, source: ScreenRecordingSource?, minimumFreeSpace: Int64) {
+        guard state == .preparing, plan.recordsScreen == (source != nil), let projectURL = editor?.projectURL else { return }
+        let files = ScreenRecordingFiles(directory: RecordingTakeStore.newTakeDirectory())
+        let name = L10n.string("Recording \(Date.now.formatted(date: .abbreviated, time: .standard))")
+        let info = RecordingTakeStore.Info(
+            name: name,
+            projectPath: projectURL.standardizedFileURL.path,
+            processID: ProcessInfo.processInfo.processIdentifier
+        )
         let camera = plan.activeCameraID.map { cameraID in
             CameraRecorder(
                 deviceID: cameraID,
@@ -297,6 +318,9 @@ final class ScreenRecordingController: NSObject {
                 isStandalone: source == nil,
                 standaloneMicrophone: plan.microphoneID.map {
                     CameraRecorder.Microphone(deviceID: $0, outputURL: files.microphone)
+                },
+                onInterruption: { [weak self] in
+                    Task { @MainActor in self?.cameraInterrupted() }
                 }
             )
         }
@@ -318,19 +342,32 @@ final class ScreenRecordingController: NSObject {
                 onFirstFrame: { time in
                     Task { await camera?.begin(atHostTime: time) }
                 },
-                onInterruption: { [weak self] in
+                onInterruption: { [weak self] interruption in
                     Task { @MainActor in
-                        self?.screenSource = nil
-                        self?.stop(reason: .sourceUnavailable)
+                        switch interruption {
+                        case .sourceUnavailable:
+                            self?.screenSource = nil
+                            self?.stop(reason: .sourceUnavailable)
+                        case .writerFailed:
+                            self?.stop(reason: .writerFailed)
+                        }
                     }
                 }
             )
         }
-        let take = Take(plan: plan, files: files, screen: screen, camera: camera)
+        let take = Take(
+            name: name,
+            plan: plan,
+            files: files,
+            screen: screen,
+            camera: camera,
+            minimumFreeSpace: minimumFreeSpace
+        )
         self.take = take
         state = .starting
         task = Task { [weak self] in
             do {
+                try await RecordingTakeStore.create(at: files.directory, info: info)
                 try await camera?.prepare()
                 if let source { try await screen?.start(source: source) }
             } catch {
@@ -358,6 +395,7 @@ final class ScreenRecordingController: NSObject {
 
     /// A full disk makes the writers fail and lose the take, so the take is stopped and saved while there is still room.
     private func watchFreeSpace() {
+        guard let minimumFreeSpace = take?.minimumFreeSpace else { return }
         let volumes = recordingVolumes
         freeSpaceTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -366,7 +404,7 @@ final class ScreenRecordingController: NSObject {
                 let freeSpace = await RecordingDevice.freeSpace(onVolumesOf: volumes)
                 guard let self, !Task.isCancelled, isRecording else { return }
                 freeSpaceBytes = freeSpace
-                if let freeSpace, freeSpace < Self.minimumFreeSpaceBytes {
+                if let freeSpace, freeSpace < minimumFreeSpace {
                     Log.recording.warning("recording stopping: free space \(freeSpace) bytes")
                     stop(reason: .lowDiskSpace)
                     return
@@ -375,8 +413,82 @@ final class ScreenRecordingController: NSObject {
         }
     }
 
+    /// Takes are written under Application Support and then moved into the project.
     private var recordingVolumes: [URL] {
-        [FileManager.default.temporaryDirectory] + [editor?.projectURL].compactMap { $0?.deletingLastPathComponent() }
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+            + [editor?.projectURL].compactMap { $0?.deletingLastPathComponent() }
+    }
+
+    /// With a screen still recording the take carries on without the camera; a camera-only take ends here.
+    private func cameraInterrupted() {
+        guard isRecording, let take else { return }
+        if take.screen == nil {
+            stop(reason: .cameraUnavailable)
+        } else {
+            overlayPanels.closeCamera()
+            editor?.mediaPanelToast = MediaPanelToast(
+                message: L10n.string("The camera stopped. The screen is still recording."),
+                kind: .warning
+            )
+        }
+    }
+
+    // MARK: - Unfinished takes
+
+    /// Offers to bring back takes that a crash or forced quit left behind for this project.
+    func recoverUnfinishedTakes() {
+        guard let editor, let projectURL = editor.projectURL else { return }
+        let active = Set([take?.files.directory].compactMap { $0 })
+        Task { [weak self] in
+            let takes = await RecordingTakeStore.unfinishedTakes(forProjectAt: projectURL, excluding: active)
+            for unfinished in takes {
+                guard let self, let editor = self.editor, editor.projectURL == projectURL else { return }
+                let alert = NSAlert()
+                alert.messageText = L10n.string("Recover an unfinished recording?")
+                alert.informativeText = L10n.string(
+                    "“\(unfinished.info.name)” was still recording when Videro last closed. What was captured can be added to this project."
+                )
+                alert.addButton(withTitle: L10n.string("Recover"))
+                alert.addButton(withTitle: L10n.string("Not Now"))
+                alert.addButton(withTitle: L10n.string("Discard")).hasDestructiveAction = true
+                switch alert.runModal() {
+                case .alertFirstButtonReturn:
+                    do {
+                        let saved = try await editor.addRecordingToMedia(unfinished.media, name: unfinished.info.name)
+                        await RecordingTakeStore.remove(unfinished.directory)
+                        reportSaved(saved.map(\.asset), editor: editor, reason: .requested, missing: [])
+                    } catch {
+                        await rescue(directory: unfinished.directory, name: unfinished.info.name, after: error)
+                    }
+                case .alertThirdButtonReturn:
+                    await RecordingTakeStore.remove(unfinished.directory)
+                default:
+                    break
+                }
+            }
+        }
+    }
+
+    /// Moves a take that couldn't be added to the project into the Movies folder so it isn't lost.
+    private func rescue(directory: URL, name: String, after error: any Error) async {
+        Log.recording.error("recording could not be added to the project: \(Log.detail(error))")
+        let location: URL
+        do {
+            location = try await RecordingTakeStore.rescue(directory, named: name)
+        } catch {
+            Log.recording.error("recording rescue failed: \(Log.detail(error))")
+            location = directory
+        }
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = L10n.string("The recording couldn't be added to the project.")
+        alert.informativeText = L10n.string("\(error.localizedDescription) Its files were kept in “\(location.path)”.")
+        alert.addButton(withTitle: L10n.string("Reveal in Finder"))
+        alert.addButton(withTitle: L10n.string("OK"))
+        if alert.runModal() == .alertFirstButtonReturn {
+            NSWorkspace.shared.activateFileViewerSelecting([location])
+        }
     }
 
     // MARK: - Pause and cancel
@@ -438,22 +550,25 @@ final class ScreenRecordingController: NSObject {
         state = .finishing
         removeStatusItem()
         overlayPanels.close()
-        let name = L10n.string("Recording \(Date.now.formatted(date: .abbreviated, time: .standard))")
+        let name = take.name
         task = Task { [weak self] in
             var saved: [RecordedAsset] = []
+            var keepsFiles = false
             do {
-                let screenResult: ScreenRecordingResult?
+                // A screen movie that can't be finished must not take the camera and audio down with it.
+                var screenResult: ScreenRecordingResult?
+                var screenError: (any Error)?
                 do {
                     screenResult = try await take.screen?.finish()
                 } catch {
-                    await take.camera?.discard()
-                    throw error
+                    screenError = error
                 }
                 let cameraResult = await take.camera?.finish(atHostTime: screenResult?.endTime)
                 guard let self, let editor = self.editor else {
                     Log.recording.error("recording finished without a project; kept at \(take.files.directory.path)")
                     return
                 }
+                let outcome = screenError != nil || screenResult?.wasCutShort == true ? StopReason.writerFailed : reason
                 let wroteCamera = cameraResult?.wroteCamera ?? false
                 let wroteMicrophone = screenResult?.wroteMicrophone ?? cameraResult?.wroteMicrophone ?? false
                 let wroteSystemAudio = screenResult?.wroteSystemAudio ?? false
@@ -462,16 +577,24 @@ final class ScreenRecordingController: NSObject {
                 if wroteCamera { media.append(RecordedMedia(url: take.files.camera, kind: .camera)) }
                 if wroteMicrophone { media.append(RecordedMedia(url: take.files.microphone, kind: .microphone)) }
                 if wroteSystemAudio { media.append(RecordedMedia(url: take.files.systemAudio, kind: .systemAudio)) }
+                if media.isEmpty, let screenError { throw screenError }
                 saved = try await editor.addRecordingToMedia(media, name: name)
                 var missing: [String] = []
+                if take.screen != nil, screenResult == nil { missing.append(L10n.string("screen")) }
                 if take.camera != nil, !wroteCamera { missing.append(L10n.string("camera")) }
                 if take.plan.microphoneID != nil, !wroteMicrophone { missing.append(L10n.string("microphone")) }
                 if take.plan.recordsSystemAudio, !wroteSystemAudio { missing.append(L10n.string("system audio")) }
-                reportSaved(saved.map(\.asset), editor: editor, reason: reason, missing: missing)
+                reportSaved(saved.map(\.asset), editor: editor, reason: outcome, missing: missing)
             } catch {
-                self?.report(error)
+                // Whatever is still readable is kept, even when the take couldn't be finished or installed.
+                if await RecordingTakeStore.readableMedia(in: take.files).isEmpty {
+                    self?.report(error)
+                } else {
+                    keepsFiles = true
+                    await self?.rescue(directory: take.files.directory, name: name, after: error)
+                }
             }
-            self?.reset()
+            self?.reset(removingFiles: !keepsFiles)
             if offersTimeline, !saved.isEmpty {
                 self?.offerAddToTimeline(saved)
             }
@@ -503,6 +626,16 @@ final class ScreenRecordingController: NSObject {
                 message: L10n.string("Recording stopped because the display or window is no longer available. Saved \(first.name)."),
                 kind: .warning
             )
+        } else if reason == .cameraUnavailable {
+            editor.mediaPanelToast = MediaPanelToast(
+                message: L10n.string("Recording stopped because the camera is no longer available. Saved \(first.name)."),
+                kind: .warning
+            )
+        } else if reason == .writerFailed {
+            editor.mediaPanelToast = MediaPanelToast(
+                message: L10n.string("Recording stopped because its file could not be written. Saved what was captured as \(first.name)."),
+                kind: .warning
+            )
         } else if reason == .lowDiskSpace {
             editor.mediaPanelToast = MediaPanelToast(
                 message: L10n.string("Recording stopped because the disk is almost full. Saved \(first.name)."),
@@ -531,9 +664,9 @@ final class ScreenRecordingController: NSObject {
         )
     }
 
-    private func reset() {
-        if let directory = take?.files.directory {
-            Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: directory) }
+    private func reset(removingFiles: Bool = true) {
+        if removingFiles, let directory = take?.files.directory {
+            Task { await RecordingTakeStore.remove(directory) }
         }
         freeSpaceTask?.cancel()
         freeSpaceTask = nil

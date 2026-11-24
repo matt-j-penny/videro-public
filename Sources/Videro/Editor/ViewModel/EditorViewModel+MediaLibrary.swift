@@ -132,15 +132,23 @@ extension EditorViewModel {
         _ stagedURL: URL,
         filename: String,
         maxBytes: Int64? = nil,
-        workAlreadyAdmitted: Bool = false
+        workAlreadyAdmitted: Bool = false,
+        keepsStagedFileOnFailure: Bool = false
     ) async throws -> URL {
-        defer { try? FileManager.default.removeItem(at: stagedURL) }
+        var installed = false
+        defer {
+            if installed || !keepsStagedFileOnFailure {
+                try? FileManager.default.removeItem(at: stagedURL)
+            }
+        }
         guard projectURL != nil else {
             let destination = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
-            return try await Task.detached(priority: .userInitiated) {
+            let moved = try await Task.detached(priority: .userInitiated) {
                 try FileIO.moveReplacingDestination(from: stagedURL, to: destination, maxBytes: maxBytes)
                 return destination
             }.value
+            installed = true
+            return moved
         }
         for _ in 0..<3 {
             guard let targetProjectURL = projectURL else { break }
@@ -166,6 +174,7 @@ extension EditorViewModel {
                     try FileIO.installPreparedFile(from: preparedURL, to: destination)
                     return destination
                 }) {
+                    installed = true
                     return destination
                 }
             }
