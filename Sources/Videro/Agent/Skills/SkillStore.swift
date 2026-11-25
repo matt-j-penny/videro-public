@@ -63,7 +63,14 @@ final class SkillStore {
     static let shared = SkillStore()
 
     private(set) var skills: [Skill] = []
+    /// False until the first scan lands, so nothing is decided from an empty list.
+    private(set) var hasScanned = false
     private let storageDirectory: URL
+    private var activationObserver: NSObjectProtocol?
+
+    var hasMastermindSkills: Bool {
+        skills.contains { $0.community == Mastermind.communityID }
+    }
 
     private var ledger: SkillLedger?
 
@@ -88,6 +95,19 @@ final class SkillStore {
     init(directory: URL) {
         storageDirectory = directory
         Task { await reloadSkills() }
+        // Skills copied into the folder while Videro was in the background show up on return.
+        activationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                Task { await self.reloadSkills() }
+            }
+        }
+    }
+
+    isolated deinit {
+        if let activationObserver { NotificationCenter.default.removeObserver(activationObserver) }
     }
 
     private func reloadInBackground() async {
@@ -114,6 +134,7 @@ final class SkillStore {
 
     private func apply(_ scan: SkillScan) {
         skills = scan.skills
+        hasScanned = true
         bodyCache = scan.bodies
         shaCache = scan.shas
     }
@@ -128,7 +149,10 @@ final class SkillStore {
     nonisolated private static func parseSkill(id: String, path: URL, text: String) -> ParsedSkill? {
         guard let parsed = SkillFrontmatter.requiredFields(text) else { return nil }
         return ParsedSkill(
-            skill: Skill(id: id, name: parsed.name, description: parsed.description, path: path),
+            skill: Skill(
+                id: id, name: parsed.name, description: parsed.description, path: path,
+                community: SkillFrontmatter.parse(text).fields["community"]
+            ),
             body: parsed.body,
             sha: sha12(Data(text.utf8))
         )

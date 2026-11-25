@@ -12,6 +12,8 @@ struct Skill: Identifiable, Sendable {
     let name: String
     let description: String
     let path: URL  // the SKILL.md file
+    /// The `community` frontmatter field, naming who publishes the skill.
+    var community: String? = nil
 }
 
 enum SkillFrontmatter {
