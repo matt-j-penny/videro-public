@@ -46,6 +46,16 @@ final class AgentService {
         }
     }
 
+    /// Switches to a subscription that was just connected, once routing can see its sign-in.
+    func selectConnectedSubscription(_ model: AgentModel) {
+        Task { [weak self] in
+            let credentials = await AgentCredentialSnapshot.load()
+            guard let self else { return }
+            self.credentials = credentials
+            self.model = model
+        }
+    }
+
     isolated deinit {
         credentialObservers.forEach(NotificationCenter.default.removeObserver)
     }
@@ -63,18 +73,27 @@ final class AgentService {
         route != .unavailable
     }
 
-    /// Models the user can chat with right now: Claude Code if it's installed, and each provider they hold a key for.
+    /// Models the user can chat with right now, plus the Claude subscription models, which connect when picked.
     /// With nothing connected, every model is listed so picking one explains how to connect it.
     var availableModels: [AgentModel] {
-        let connected = AgentModel.allCases.filter {
+        let connected = Set(AgentModel.allCases.filter {
             AgentRouting.route(
                 model: $0,
                 credentials: credentials,
                 hasHostedCredits: AccountService.shared.isSignedIn && AccountService.shared.hasCredits,
                 hasPaidPlan: AccountService.shared.isPaid
             ) != .unavailable
+        })
+        guard !connected.isEmpty else { return AgentModel.allCases }
+        return AgentModel.allCases.filter { connected.contains($0) || $0.provider == .claudeCode }
+    }
+
+    /// A subscription model whose sign-in has to be set up before it can be selected.
+    func needsSubscriptionConnection(_ candidate: AgentModel) -> Bool {
+        switch candidate.provider {
+        case .claudeCode, .codex: !credentials.isSignedIn(candidate.provider)
+        case .anthropic, .openAI: false
         }
-        return connected.isEmpty ? AgentModel.allCases : connected
     }
 
     func canSelectModel(_ candidate: AgentModel) -> Bool {

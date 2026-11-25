@@ -32,7 +32,33 @@ struct ClaudeCodeClientTests {
             #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"input_json_delta","partial_json":"{}"}}}"#,
             #"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"{}"}]}}"#,
         ])
-        #expect(events == [.textDelta("Checking."), .textDelta("\n\n_Using get_timeline…_\n\n")])
+        #expect(events == [.textDelta("Checking."), .textDelta("\n\n_Using get_timeline…_")])
+    }
+
+    @Test func onlyToolLinesAreRecognised() {
+        #expect(AgentToolLine.tool(in: AgentToolLine.markdown(tool: "get_timeline")) == "get_timeline")
+        #expect(AgentToolLine.tool(in: "_Using my own words here._") == nil)
+        #expect(AgentToolLine.tool(in: "Using get_timeline…") == nil)
+        #expect(AgentToolLine.tool(in: "_Using …_") == nil)
+    }
+
+    @Test func foldsARunOfToolCallsIntoOneLineInFirstUseOrder() {
+        #expect(AgentToolLine.markdown(tools: ["Bash"]) == "_Using Bash…_")
+        #expect(AgentToolLine.markdown(tools: ["Bash", "Read", "Bash", "get_timeline", "Bash"]) == "_Using Bash ×3, Read, get_timeline…_")
+    }
+
+    @Test func separatesToolLinesAndFollowingTextByOneBlankLine() {
+        let tool = { (name: String) in
+            #"{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"tool_use","id":"t","name":"mcp__videro__\#(name)","input":{}}}}"#
+        }
+        let text = { (text: String) in
+            #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"\#(text)"}}}"#
+        }
+        let (events, _) = events([tool("get_timeline"), tool("get_media"), text(#"\n\n"#), text(#"\nDone."#), text(" Next.")])
+        #expect(events == [
+            .textDelta("_Using get_timeline…_"), .textDelta("\n\n_Using get_media…_"),
+            .textDelta("\n\nDone."), .textDelta(" Next."),
+        ])
     }
 
     @Test func neverAsksVideroToRunAToolItself() {
@@ -59,15 +85,15 @@ struct ClaudeCodeClientTests {
         #expect(!parser.sawResult)
     }
 
-    @Test func startsClaudeCodeWithOnlyViderosTools() throws {
+    @Test func startsClaudeCodeWithViderosAndBuiltInToolsApproved() throws {
         let settings = AgentRunSettings(model: .claudeCodeOpus, reasoningEffort: .high)
         let args = ClaudeCodeClient.arguments(system: "SYSTEM", settings: settings, resumeID: nil)
         func value(after flag: String) -> String? { args.firstIndex(of: flag).map { args[$0 + 1] } }
         #expect(args.contains("--print"))
-        #expect(value(after: "--tools") == "")
+        #expect(value(after: "--tools") == "default")
         #expect(args.contains("--strict-mcp-config"))
         #expect(value(after: "--setting-sources") == "")
-        #expect(value(after: "--allowedTools") == "mcp__videro")
+        #expect(value(after: "--allowedTools") == "mcp__videro,WebFetch,WebSearch,Read,Glob,Grep,Edit,Write,Bash")
         #expect(value(after: "--model") == "opus")
         #expect(value(after: "--effort") == "high")
         #expect(value(after: "--system-prompt")?.hasPrefix("SYSTEM") == true)
@@ -152,12 +178,25 @@ struct ClaudeCodeClientTests {
         #expect(keyed == .unavailable)
     }
 
-    @Test(arguments: [("/usr/bin/true", true), ("/usr/bin/false", false), ("/nonexistent/claude", false)])
-    func signInFollowsTheStatusCommandsExitCode(path: String, signedIn: Bool) async {
-        #expect(await AgentCLISignIn.isSignedIn(URL(fileURLWithPath: path), arguments: []) == signedIn)
+    @Test(arguments: [("/usr/bin/true", Int32(0)), ("/usr/bin/false", Int32(1))])
+    func exitStatusReportsTheToolsExitCode(path: String, status: Int32) async {
+        #expect(await AgentCLISignIn.exitStatus(URL(fileURLWithPath: path), arguments: []) == status)
     }
 
-    @Test func missingCLIIsSignedOut() async {
-        #expect(await AgentCLISignIn.isSignedIn(nil, arguments: []) == false)
+    @Test(arguments: [URL(fileURLWithPath: "/nonexistent/claude"), nil])
+    func toolThatCannotStartHasNoExitStatus(executable: URL?) async {
+        #expect(await AgentCLISignIn.exitStatus(executable, arguments: []) == nil)
+    }
+
+    @Test func cancellingTerminatesTheTool() async {
+        let run = Task { await AgentCLISignIn.exitStatus(URL(fileURLWithPath: "/bin/sleep"), arguments: ["600"]) }
+        run.cancel()
+        #expect(await run.value != 0)
+    }
+
+    @Test func onlySubscriptionProvidersHaveASignInTool() {
+        #expect(AgentProvider.claudeCode.subscriptionCLI?.loginArguments == ["auth", "login", "--claudeai"])
+        #expect(AgentProvider.codex.subscriptionCLI?.installCommand == nil)
+        #expect(AgentProvider.anthropic.subscriptionCLI == nil)
     }
 }

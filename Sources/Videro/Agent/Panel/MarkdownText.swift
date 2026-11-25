@@ -115,9 +115,10 @@ struct MarkdownText: View {
         let lines = text.components(separatedBy: "\n")
         var idx = 0
 
-        func appendInline(_ raw: String, headingLevel: Int? = nil) {
+        func appendInline(_ raw: String, headingLevel: Int? = nil, dimmed: Bool = false) {
             if !prose.characters.isEmpty { prose.append(AttributedString("\n\n")) }
             var part = parseInline(raw)
+            if dimmed { part.foregroundColor = AppTheme.Text.primaryColor.opacity(AppTheme.Opacity.dimmed) }
             if let lvl = headingLevel {
                 part.font = .system(
                     size: headingSize(lvl),
@@ -158,6 +159,23 @@ struct MarkdownText: View {
                     language: language.isEmpty ? nil : language,
                     code: codeLines.joined(separator: "\n")
                 ))
+
+            } else if let tool = AgentToolLine.tool(in: trimmed) {
+                // The paragraph break is added on append, so the blank lines around tool lines are dropped.
+                while buffer.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { buffer.removeLast() }
+                flushBuffer()
+                var tools = [tool]
+                idx += 1
+                while idx < lines.count {
+                    let next = lines[idx].trimmingCharacters(in: .whitespaces)
+                    if let tool = AgentToolLine.tool(in: next) {
+                        tools.append(tool)
+                    } else if !next.isEmpty {
+                        break
+                    }
+                    idx += 1
+                }
+                appendInline(AgentToolLine.markdown(tools: tools), dimmed: true)
 
             } else if let (level, body) = parseHeading(trimmed) {
                 flushBuffer()

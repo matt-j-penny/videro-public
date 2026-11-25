@@ -163,6 +163,10 @@ enum AgentModel: String, CaseIterable, Codable, Sendable {
 
 }
 
+extension AgentModel: Identifiable {
+    var id: String { rawValue }
+}
+
 struct AgentRunSettings: Equatable, Sendable {
     let model: AgentModel
     let reasoningEffort: AgentReasoningEffort
@@ -242,8 +246,8 @@ struct AgentCredentialSnapshot: Equatable, Sendable {
     /// Subscription tools that are installed and signed in; an installed tool with an expired sign-in can't chat.
     @concurrent
     static func loadSignedInSubscriptions() async -> Set<AgentProvider> {
-        async let claudeCode = AgentCLISignIn.isSignedIn(ClaudeCodeCLI.executableURL, arguments: ["auth", "status"])
-        async let codex = AgentCLISignIn.isSignedIn(CodexCLI.executableURL, arguments: ["login", "status"])
+        async let claudeCode = AgentCLISignIn.isSignedIn(.claudeCode)
+        async let codex = AgentCLISignIn.isSignedIn(.codex)
         var signedIn = Set<AgentProvider>()
         if await claudeCode { signedIn.insert(.claudeCode) }
         if await codex { signedIn.insert(.codex) }
@@ -251,24 +255,96 @@ struct AgentCredentialSnapshot: Equatable, Sendable {
     }
 }
 
+struct AgentSubscriptionCLI: Sendable {
+    let executable: URL?
+    let statusArguments: [String]
+    let loginArguments: [String]
+    /// A shell command that installs the tool for this user, when its vendor ships one.
+    let installCommand: String?
+}
+
+extension AgentProvider {
+    var subscriptionCLI: AgentSubscriptionCLI? {
+        switch self {
+        case .claudeCode:
+            AgentSubscriptionCLI(
+                executable: ClaudeCodeCLI.executableURL,
+                statusArguments: ["auth", "status"],
+                loginArguments: ["auth", "login", "--claudeai"],
+                installCommand: "set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash"
+            )
+        case .codex:
+            AgentSubscriptionCLI(
+                executable: CodexCLI.executableURL,
+                statusArguments: ["login", "status"],
+                loginArguments: ["login"],
+                installCommand: nil
+            )
+        case .anthropic, .openAI:
+            nil
+        }
+    }
+}
+
 enum AgentCLISignIn {
     /// Both `claude auth status` and `codex login status` exit non-zero when signed out.
-    static func isSignedIn(_ executable: URL?, arguments: [String]) async -> Bool {
-        guard let executable else { return false }
+    @concurrent
+    static func isSignedIn(_ provider: AgentProvider) async -> Bool {
+        guard let cli = provider.subscriptionCLI else { return false }
+        return await exitStatus(cli.executable, arguments: cli.statusArguments) == 0
+    }
+
+    /// Runs a tool to completion; nil when it can't start. Cancelling the task terminates it.
+    @concurrent
+    static func exitStatus(_ executable: URL?, arguments: [String]) async -> Int32? {
+        guard let executable else { return nil }
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
+        // `claude auth login` quits at once on a closed stdin; an open pipe keeps it waiting for the browser.
+        process.standardInput = Pipe()
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
-        return await withCheckedContinuation { continuation in
-            process.terminationHandler = { continuation.resume(returning: $0.terminationStatus == 0) }
-            do {
-                try process.run()
-            } catch {
-                process.terminationHandler = nil
-                continuation.resume(returning: false)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard !Task.isCancelled else { return continuation.resume(returning: nil) }
+                process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
+                do {
+                    try process.run()
+                    // A cancel that landed before launch found nothing running to terminate.
+                    if Task.isCancelled { process.terminate() }
+                } catch {
+                    process.terminationHandler = nil
+                    continuation.resume(returning: nil)
+                }
             }
+        } onCancel: {
+            if process.isRunning { process.terminate() }
         }
+    }
+}
+
+/// The line a subscription chat writes for each tool call; the chat dims it and folds a run of them into one.
+enum AgentToolLine {
+    private static let prefix = "_Using ", suffix = "…_"
+
+    static func markdown(tool: String) -> String { prefix + tool + suffix }
+
+    static func tool(in line: String) -> String? {
+        guard line.hasPrefix(prefix), line.hasSuffix(suffix), line.count > prefix.count + suffix.count else { return nil }
+        return String(line.dropFirst(prefix.count).dropLast(suffix.count))
+    }
+
+    /// One line for a run of calls, in first-use order: "_Using Bash ×3, Read…_".
+    static func markdown(tools: [String]) -> String {
+        var order: [String] = []
+        var counts: [String: Int] = [:]
+        for tool in tools {
+            if counts[tool] == nil { order.append(tool) }
+            counts[tool, default: 0] += 1
+        }
+        let names = order.map { counts[$0] == 1 ? $0 : "\($0) ×\(counts[$0]!)" }
+        return markdown(tool: names.joined(separator: ", "))
     }
 }
 

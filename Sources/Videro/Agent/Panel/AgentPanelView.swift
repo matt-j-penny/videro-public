@@ -112,7 +112,9 @@ struct AgentPanelView: View {
     }
 
     @State private var showHistory = false
+    @State private var connectingModel: AgentModel?
     @State private var isScrolledFromBottom = false
+    @State private var sentMessageCount = 0
 
     private var historyButton: some View {
         Button { showHistory.toggle() } label: {
@@ -141,7 +143,11 @@ struct AgentPanelView: View {
         Menu {
             ForEach(service.availableModels, id: \.self) { model in
                 Button {
-                    service.model = model
+                    if service.needsSubscriptionConnection(model) {
+                        connectingModel = model
+                    } else {
+                        service.model = model
+                    }
                 } label: {
                     Text(verbatim: model.displayName)
                 }
@@ -160,6 +166,11 @@ struct AgentPanelView: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .layoutPriority(1)
+        .sheet(item: $connectingModel) { model in
+            SubscriptionConnectSheet(provider: model.provider) {
+                service.selectConnectedSubscription(model)
+            }
+        }
         .accessibilityLabel(L10n.string("Model"))
         .accessibilityValue(Text(verbatim: service.model.displayName))
         .help(L10n.string("Model"))
@@ -286,14 +297,20 @@ struct AgentPanelView: View {
             }
             .scrollIndicators(.automatic)
             .scrollEdgeEffectStyle(.soft, for: .bottom)
-            .onScrollGeometryChange(for: Bool.self) { geo in
-                let distance = geo.contentSize.height - geo.contentOffset.y - geo.containerSize.height
-                return distance > 80
-            } action: { _, newValue in
-                withAnimation(.easeOut(duration: 0.15)) { isScrolledFromBottom = newValue }
+            .onScrollGeometryChange(for: ChatScrollMetrics.self) { geo in
+                ChatScrollMetrics(
+                    contentHeight: geo.contentSize.height,
+                    distanceFromBottom: geo.contentSize.height - geo.contentOffset.y - geo.containerSize.height
+                )
+            } action: { old, new in
+                // Follow new content only for a reader who was already at the bottom before it arrived.
+                if new.contentHeight > old.contentHeight, !old.isAwayFromBottom {
+                    scrollToBottom(proxy, animated: false)
+                } else if new.isAwayFromBottom != isScrolledFromBottom {
+                    withAnimation(.easeOut(duration: AppTheme.Anim.hover)) { isScrolledFromBottom = new.isAwayFromBottom }
+                }
             }
-            .onChange(of: service.messages.count) { _, _ in scrollToBottom(proxy) }
-            .onChange(of: service.isStreaming) { _, _ in scrollToBottom(proxy) }
+            .onChange(of: sentMessageCount) { _, _ in scrollToBottom(proxy) }
             .overlay(alignment: .bottomTrailing) {
                 if isScrolledFromBottom {
                     scrollToBottomButton(proxy: proxy)
@@ -400,7 +417,16 @@ struct AgentPanelView: View {
             service.isSignedIn(.claudeCode) ? (L10n.string("Use my Claude subscription"), AgentModel.claudeCodeSonnet) : nil,
             service.isSignedIn(.codex) ? (L10n.string("Use my ChatGPT subscription"), AgentModel.codexSol) : nil,
         ].compactMap { $0 }.filter { $0.model.provider != service.model.provider }
+        let connectable: [(provider: AgentProvider, model: AgentModel)] = [
+            (.claudeCode, .claudeCodeSonnet),
+            (.codex, .codexSol),
+        ].filter { !service.isSignedIn($0.provider) && ($0.provider == .claudeCode || service.model.provider == .codex) }
         return VStack(spacing: AppTheme.Spacing.mdLg) {
+            ForEach(connectable, id: \.provider) { subscription in
+                SubscriptionConnectView(provider: subscription.provider) {
+                    service.selectConnectedSubscription(subscription.model)
+                }
+            }
             ForEach(subscriptions, id: \.model) { subscription in
                 Button(action: { service.model = subscription.model }) {
                     Label(subscription.title, systemImage: "sparkles")
@@ -418,17 +444,15 @@ struct AgentPanelView: View {
                 Label(service.model.provider.chatPresentation.missingKeyLinkTitle, systemImage: "gearshape")
                     .font(.system(size: AppTheme.FontSize.mdLg, weight: .semibold))
             }
-            .buttonStyle(.capsule(subscriptions.isEmpty ? .prominent : .secondary, size: .regular))
+            .buttonStyle(.capsule(subscriptions.isEmpty && connectable.isEmpty ? .prominent : .secondary, size: .regular))
         }
     }
 
-    private func scrollToBottom(_ proxy: ScrollViewProxy) {
-        if service.isStreaming {
-            withAnimation(.easeOut(duration: 0.15)) {
+    private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool = true) {
+        withAnimation(animated ? .easeOut(duration: AppTheme.Anim.hover) : nil) {
+            if service.isStreaming {
                 proxy.scrollTo("streaming-indicator", anchor: .bottom)
-            }
-        } else if let last = service.messages.last {
-            withAnimation(.easeOut(duration: 0.15)) {
+            } else if let last = service.messages.last {
                 proxy.scrollTo(last.id, anchor: .bottom)
             }
         }
@@ -463,6 +487,7 @@ struct AgentPanelView: View {
     private func submit() {
         guard canSend else { return }
         service.send(text: service.draft, mentions: service.mentions)
+        sentMessageCount += 1
         service.draft = ""
         service.mentions.removeAll()
     }
@@ -565,6 +590,13 @@ private struct ChatTabView: View {
     }
 }
 
+private struct ChatScrollMetrics: Equatable {
+    let contentHeight: CGFloat
+    let distanceFromBottom: CGFloat
+
+    var isAwayFromBottom: Bool { distanceFromBottom > AppTheme.Agent.followLatestDistance }
+}
+
 @MainActor
 private extension AgentProvider {
     var chatPresentation: (
@@ -590,15 +622,15 @@ private extension AgentProvider {
             (
                 L10n.string("using Claude Code"),
                 L10n.string("Running through Claude Code on your Claude subscription"),
-                L10n.string("Install Claude Code and sign in with your Claude account to use this model."),
-                L10n.string("Set up Claude Code")
+                L10n.string("Connect your Claude subscription to use this model."),
+                L10n.string("Use an API key instead")
             )
         case .codex:
             (
                 L10n.string("using Codex"),
                 L10n.string("Running through Codex on your ChatGPT subscription"),
-                L10n.string("Install the ChatGPT app and sign in to use this model."),
-                L10n.string("Set up Codex")
+                L10n.string("Connect your ChatGPT subscription to use this model."),
+                L10n.string("Use an API key instead")
             )
         }
     }

@@ -292,6 +292,7 @@ enum AppTheme {
         static let muted: Double = 0.15
         static let moderate: Double = 0.25
         static let medium: Double = 0.35
+        static let dimmed: Double = 0.40
         static let strong: Double = 0.55
         static let high: Double = 0.70
         static let prominent: Double = 0.80
@@ -545,6 +546,11 @@ enum AppTheme {
         static let queueProgressBarWidth: CGFloat = 96
         static let queueProgressWidth: CGFloat = 32
         static let sheetWidthWithLog: CGFloat = sheetWidth + logPaneWidth + BorderWidth.hairline
+    }
+
+    enum Agent {
+        static let connectSheetWidth: CGFloat = 360
+        static let followLatestDistance: CGFloat = 80
     }
 
     enum Matte {

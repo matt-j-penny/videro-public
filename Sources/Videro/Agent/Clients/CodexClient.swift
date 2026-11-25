@@ -211,7 +211,7 @@ struct CodexStreamParser {
             guard let item = object["item"] as? [String: Any],
                   item["type"] as? String == "mcp_tool_call",
                   let tool = item["tool"] as? String else { return [] }
-            return [text("_Using \(tool)…_")]
+            return [text(AgentToolLine.markdown(tool: tool))]
         case "item.completed":
             guard let item = object["item"] as? [String: Any],
                   item["type"] as? String == "agent_message",

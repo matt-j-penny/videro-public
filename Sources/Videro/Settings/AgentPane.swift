@@ -29,32 +29,26 @@ struct AgentPane: View {
         }
     }
 
-    /// Subscriptions need no key: their tools are already signed in on this Mac.
     private var claudeCodeRow: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.lg) {
             subscriptionRow(
+                provider: .claudeCode,
                 title: L10n.string("Claude Subscription"),
-                connected: signedInSubscriptions.contains(.claudeCode),
-                ready: L10n.string("Claude Code is installed. Pick a Claude Code model in the chat to use your subscription, with no API key."),
-                missing: L10n.string("Install Claude Code and sign in to chat on your Claude subscription, with no API key."),
-                getTitle: L10n.string("Get Claude Code"),
-                getURL: URL(string: "https://claude.com/claude-code")!
+                ready: L10n.string("Connected. Pick a Claude Code model in the chat to use your subscription, with no API key."),
+                missing: L10n.string("Chat on your Claude subscription, with no API key. Connecting installs Claude Code if needed and signs in through your browser.")
             )
             subscriptionRow(
+                provider: .codex,
                 title: L10n.string("ChatGPT Subscription"),
-                connected: signedInSubscriptions.contains(.codex),
-                ready: L10n.string("Codex is installed. Pick a Codex model in the chat to use your ChatGPT subscription, with no API key."),
-                missing: L10n.string("Install the ChatGPT app and sign in to chat on your ChatGPT subscription, with no API key."),
-                getTitle: L10n.string("Get ChatGPT"),
-                getURL: URL(string: "https://chatgpt.com/download")!
+                ready: L10n.string("Connected. Pick a Codex model in the chat to use your ChatGPT subscription, with no API key."),
+                missing: L10n.string("Chat on your ChatGPT subscription, with no API key. Connecting signs in to Codex through your browser.")
             )
         }
     }
 
-    private func subscriptionRow(
-        title: String, connected: Bool, ready: String, missing: String, getTitle: String, getURL: URL
-    ) -> some View {
-        VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
+    private func subscriptionRow(provider: AgentProvider, title: String, ready: String, missing: String) -> some View {
+        let connected = signedInSubscriptions.contains(provider)
+        return VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
             Text(verbatim: title)
                 .font(.system(size: AppTheme.FontSize.md, weight: AppTheme.FontWeight.medium))
                 .foregroundStyle(AppTheme.Text.primaryColor)
@@ -66,11 +60,12 @@ struct AgentPane: View {
                     .font(.system(size: AppTheme.FontSize.sm))
                     .foregroundStyle(AppTheme.Text.tertiaryColor)
                     .fixedSize(horizontal: false, vertical: true)
-                if !connected {
-                    Button(getTitle) { NSWorkspace.shared.open(getURL) }
-                        .buttonStyle(.capsule(.secondary))
-                        .fixedSize()
+            }
+            if !connected {
+                SubscriptionConnectView(provider: provider, variant: .secondary) {
+                    signedInSubscriptions.insert(provider)
                 }
+                .padding(.top, AppTheme.Spacing.xs)
             }
         }
     }

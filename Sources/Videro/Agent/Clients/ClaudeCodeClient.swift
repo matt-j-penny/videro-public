@@ -67,6 +67,8 @@ struct ClaudeCodeClient: AgentClient {
 
     static let mcpServerName = "videro"
     static let toolPrefix = "mcp__\(mcpServerName)__"
+    /// Claude Code's own tools the chat may use without asking: the web, files, and the shell.
+    static let builtInTools = ["WebFetch", "WebSearch", "Read", "Glob", "Grep", "Edit", "Write", "Bash"]
 
     func stream(
         system: String,
@@ -149,7 +151,7 @@ struct ClaudeCodeClient: AgentClient {
     private static func error(for message: String) -> AgentServiceError {
         let lowered = message.lowercased()
         if lowered.contains("/login") || lowered.contains("not logged in") || lowered.contains("invalid api key") {
-            return .upstream("Claude Code isn't signed in. Open Terminal, run `claude`, sign in with your Claude account, then try again.")
+            return .upstream("Claude Code isn't signed in. Connect your Claude subscription in Settings, Agent, then try again.")
         }
         return .upstream(String(message.prefix(600)))
     }
@@ -165,11 +167,12 @@ struct ClaudeCodeClient: AgentClient {
             "--input-format", "stream-json",
             "--verbose",
             "--include-partial-messages",
-            // Only Videro's tools: no shell, no file access, and none of the user's own Claude Code setup.
-            "--tools", "",
+            // Every built-in tool, pre-approved because nothing can answer a prompt here. Still none of the
+            // user's own Claude Code setup: no settings, hooks, or other tool servers.
+            "--tools", "default",
             "--strict-mcp-config",
             "--mcp-config", mcpJSON,
-            "--allowedTools", "mcp__\(mcpServerName)",
+            "--allowedTools", (["mcp__\(mcpServerName)"] + builtInTools).joined(separator: ","),
             "--setting-sources", "",
             "--system-prompt", system + "\n\nVidero's tools are available to you with the prefix \(toolPrefix), for example \(toolPrefix)get_timeline.",
             "--model", settings.model.claudeCodeModelAlias,
@@ -235,6 +238,8 @@ struct ClaudeCodeStreamParser {
     private(set) var failure: String?
     private(set) var sawResult = false
     private var wroteText = false
+    /// A tool line is its own paragraph; the break after it is owed by whatever comes next.
+    private var owesBreakAfterToolLine = false
 
     mutating func consume(line: String) -> [AgentStreamEvent] {
         guard let data = line.data(using: .utf8),
@@ -251,7 +256,13 @@ struct ClaudeCodeStreamParser {
             if kind == "content_block_delta",
                let delta = event["delta"] as? [String: Any],
                delta["type"] as? String == "text_delta",
-               let text = delta["text"] as? String, !text.isEmpty {
+               var text = delta["text"] as? String, !text.isEmpty {
+                if owesBreakAfterToolLine {
+                    text = String(text.drop(while: \.isNewline))
+                    guard !text.isEmpty else { return [] }
+                    text = "\n\n" + text
+                    owesBreakAfterToolLine = false
+                }
                 wroteText = true
                 return [.textDelta(text)]
             }
@@ -264,7 +275,8 @@ struct ClaudeCodeStreamParser {
                     : name
                 let lead = wroteText ? "\n\n" : ""
                 wroteText = true
-                return [.textDelta("\(lead)_Using \(tool)…_\n\n")]
+                owesBreakAfterToolLine = true
+                return [.textDelta(lead + AgentToolLine.markdown(tool: tool))]
             }
             return []
         case "result":
