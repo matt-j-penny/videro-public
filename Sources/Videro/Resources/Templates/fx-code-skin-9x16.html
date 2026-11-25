@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Code skin: the speaker is redrawn as coloured code glyphs on black
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html.
+  <!-- PRERENDER: needs assets/effects/fx-code.mp4: python3 assets/effects/prerender.py --base <footage> --cut <cutout> code --> -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Code skin: baked clip over everything. REPLACE: re-bake from your footage (see PRERENDER above) -->
+  <video id="code" class="clip full" src="assets/effects/fx-code.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="2" style="z-index:7"></video>
+</div>
+
+<script>
+
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#code", { opacity: 0 }, { opacity: 1, duration: 0.08 }, 0);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

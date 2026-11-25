@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- Comment pop: an Instagram comment box types the keyword and posts it, then a reply card bounces in under it
+     9:16 talking-head effect, 3s. Source: Palmier Pro/videos/effects-20-c/index.html.
+  <!-- PRERENDER: avatars use assets/effects/tiles/ (prerender.py tiles), or swap in real profile pictures --> -->
+<html lang="en" data-composition-variables='[{"id":"keyword","type":"string","label":"Comment keyword","default":"EFFECTS"}]'>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+    .cmt { left: 40px; width: 820px; border-radius: 24px; background: #fff; color: #111; padding: 20px 24px; display: flex; gap: 18px; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+    .cmt .u { font: 600 24px Inter; color: #555; } .cmt .t { font: 700 36px Inter; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="3" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="3" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Comment pop: a comment is typed, posted, then a reply lands -->
+  <div id="cmts" class="clip fx" data-start="0" data-duration="3" data-track-index="2" style="z-index:12">
+    <div id="cIn" class="abs cmt" style="top:170px"><div class="av" style="background:#c9b8a6"></div><span id="cInT" class="t" style="color:#999;font-weight:500">Add a comment...</span><span class="abs" style="right:26px;font:700 28px Inter;color:#3478f6">Post</span></div>
+    <!-- REPLACE: commenter handle and initial; the comment text is the keyword variable -->
+    <div id="cA" class="abs cmt" style="top:170px"><div class="av" style="background:#7aa6c2;display:grid;place-items:center;font:700 32px Inter;color:#fff">S</div><div><div class="u">sam.makes.reels · now</div><div class="t"><span id="kw" data-var-text="keyword">EFFECTS</span></div></div><span class="abs" style="right:30px;color:#e0245e;font-size:36px">&#9829;</span></div>
+    <!-- REPLACE: your handle, avatar and reply -->
+    <div id="cB" class="abs cmt" style="top:320px;left:110px;width:770px"><div class="av" style="background-image:url(assets/effects/tiles/t4.jpg)"></div><div><div class="u">matt_penny_applied_ai · now</div><div class="t">Sent, check your DMs</div></div></div>
+  </div>
+</div>
+
+<script>
+
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const KW = $("#kw").textContent;
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#cIn", { y: -300 }, { y: 0, duration: 0.3, ease: "back.out(1.6)" }, 0);
+KW.split("").forEach((c, i) => tl.set("#cInT", { textContent: KW.slice(0, i + 1), color: "#111", fontWeight: 700 }, 0.35 + i * 0.07));
+tl.to("#cIn", { opacity: 0, duration: 0.1 }, 1);
+tl.fromTo("#cA", { y: -80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "bounce.out" }, 1);
+tl.fromTo("#cB", { y: -80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "bounce.out" }, 1.5);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

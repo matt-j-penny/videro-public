@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Name selector: a slot-machine pill spins through names and lands on each in turn, with a counter tab and a Comment-KEYWORD CTA below
+     9:16 talking-head effect, 3s. Source: Palmier Pro/videos/effects-20-c/index.html (#selWrap). -->
+<html lang="en" data-composition-variables='[{"id":"keyword","type":"string","label":"CTA keyword","default":"EFFECTS"}]'>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="3" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- Name selector + CTA. REPLACE: left/top of #selBox to move it -->
+  <div id="selWrap" class="clip fx" data-start="0" data-duration="3" data-track-index="1" style="z-index:30">
+    <div id="selBox" class="abs" style="left:140px;top:1130px;width:800px;height:156px">
+      <div id="sel" class="abs" style="left:0;top:0;width:800px;height:156px;border-radius:78px;background:rgba(26,26,46,.95);border:3px solid #7c3aed;box-shadow:0 0 0 8px rgba(124,58,237,.22),0 22px 44px rgba(26,26,46,.45);overflow:hidden">
+        <div id="reel" class="abs" style="left:0;top:0;width:794px"></div>
+        <div class="abs" style="left:0;right:0;top:0;height:50px;background:linear-gradient(rgba(26,26,46,1),rgba(26,26,46,0))"></div>
+        <div class="abs" style="left:0;right:0;bottom:0;height:50px;background:linear-gradient(rgba(26,26,46,0),rgba(26,26,46,1))"></div>
+        <svg class="abs" style="left:34px;top:56px" width="34" height="40" viewBox="0 0 34 40"><path d="M2 2 L32 20 L2 38 Z" fill="#a78bfa"/></svg>
+        <svg class="abs" style="right:34px;top:56px" width="34" height="40" viewBox="0 0 34 40"><path d="M32 2 L2 20 L32 38 Z" fill="#a78bfa"/></svg>
+      </div>
+      <!-- REPLACE: CTA copy; the keyword is the composition variable -->
+      <div id="cta" class="abs" style="left:-40px;width:880px;top:196px;text-align:center"><span style="display:inline-block;background:#fff;color:#1a1a2e;border-radius:16px;padding:10px 26px;font:800 42px Inter,sans-serif;letter-spacing:-1px;box-shadow:0 10px 26px rgba(26,26,46,.3)">Comment <span style="color:#7c3aed" data-var-text="keyword">EFFECTS</span> for 25+ effects</span></div>
+      <div id="tab" class="abs" style="left:290px;top:-28px;width:220px;height:54px;border-radius:27px;background:#7c3aed;border:3px solid #fafafa;display:grid;place-items:center;font:600 22px 'JetBrains Mono',monospace;letter-spacing:3px"><span id="selN">01 / 03</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// REPLACE: the names it lands on, LAND (seconds of each landing, same length) and TOTAL for the counter tab
+const NAMES = ["Grid wall", "Front page", "Clone line"];
+const LAND = [0, 1, 2];
+const TOTAL = NAMES.length;
+// reel: before each name, five filler names spin past
+const ROW = 150, FILL = 5, reelRows = [];
+NAMES.forEach((n) => {
+  for (let k = 0; k < FILL; k++) { let f; do { f = NAMES[Math.floor(rnd() * NAMES.length)]; } while (f === n && NAMES.length > 1); reelRows.push(f); }
+  reelRows.push(n);
+});
+$("#reel").innerHTML = reelRows.map((n) => `<div style="height:${ROW}px;display:flex;align-items:center;justify-content:center;font:800 66px Inter,sans-serif;letter-spacing:-1.5px;color:#fff">${n}</div>`).join("");
+
+const tl = gsap.timeline({ paused: true });
+gsap.set("#reel", { y: 3 });
+tl.fromTo("#selBox", { y: 120, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "power3.out" }, 0);
+LAND.forEach((t, i) => {
+  tl.to("#reel", { y: 3 - ((i + 1) * (FILL + 1) - 1) * ROW, duration: i ? 0.45 : 0.55, ease: "power3.out" }, t);
+  tl.fromTo("#reel", { filter: "blur(0px)" }, { keyframes: [{ filter: "blur(6px)", duration: 0.12 }, { filter: "blur(0px)", duration: 0.25 }] }, t);
+  tl.fromTo("#sel", { scale: 1 }, { keyframes: [{ scale: 1.05, duration: 0.08 }, { scale: 1, duration: 0.3, ease: "back.out(3)" }] }, t + (i ? 0.38 : 0.48));
+  tl.set("#selN", { textContent: `${String(i + 1).padStart(2, "0")} / ${String(TOTAL).padStart(2, "0")}` }, t);
+});
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Tag tower: labelled chips with avatars drop and bounce into a stack on top of the speaker's head
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html.
+  <!-- PRERENDER: chip avatars use assets/effects/tiles/ (prerender.py tiles) --> -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Tag tower: chips stack on the head -->
+  <div id="stack" class="clip fx" data-start="0" data-duration="1" data-track-index="2" style="z-index:6"></div>
+</div>
+
+<script>
+// REPLACE: the speaker's head centre in the 1080x1920 frame (measure on your footage; the placeholder's is 540, 460)
+const HX = 540, HY = 460;
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// REPLACE: chip labels, bottom to top (up to ~6)
+const STACK = ["Word halo", "Code skin", "Clone line", "Manga hit", "Front page", "Dust out"];
+$("#stack").innerHTML = STACK.map((s, i) =>
+  `<div class="abs chip" style="left:${HX - 150 + (i % 2 ? 30 : -14)}px;top:${HY - 80 - i * 56}px;display:flex;align-items:center;gap:10px;background:#fff;color:#111;border-radius:32px;padding:6px 22px 6px 8px;font:700 32px Inter;box-shadow:0 4px 14px rgba(0,0,0,.35)"><div class="av" style="width:48px;height:48px;background-image:url(assets/effects/tiles/t${i * 6}.jpg)"></div>${s}</div>`).join("");
+const tl = gsap.timeline({ paused: true });
+STACK.forEach((s, i) => tl.fromTo(`#stack .chip:nth-child(${i + 1})`, { y: -900, rotation: (i % 2 ? 1 : -1) * 18 },
+  { y: 0, rotation: (i % 2 ? 1 : -1) * 3, duration: 0.22, ease: "bounce.out" }, 0.02 + i * 0.1));
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

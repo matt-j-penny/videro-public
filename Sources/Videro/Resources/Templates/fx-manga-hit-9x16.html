@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- Manga hit: a black-and-white manga impact frame with radial speed lines, screen shake and a stamped word
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html.
+  <!-- PRERENDER: needs assets/effects/fx-impact.mp4: python3 assets/effects/prerender.py --base <footage> --cut <cutout> impact --> -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Manga hit: baked threshold clip + speed lines + word, full-frame -->
+  <div class="fx" id="impWrap" style="z-index:20"><video id="impV" class="clip full" src="assets/effects/fx-impact.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="2"></video></div>
+  <div id="imp" class="clip fx" data-start="0" data-duration="1" data-track-index="3" style="z-index:20">
+    <svg class="abs" style="left:0;top:0;mix-blend-mode:multiply" width="1080" height="1920"><g id="speed"></g></svg>
+    <!-- REPLACE: the impact word -->
+    <div id="impT" class="abs" style="left:0;right:0;top:1060px;text-align:center;font:900 210px Inter;letter-spacing:-8px;color:#fff;-webkit-text-stroke:12px #000;paint-order:stroke fill">IMPACT</div>
+  </div>
+</div>
+
+<script>
+// REPLACE: the speaker's head centre in the 1080x1920 frame (measure on your footage; the placeholder's is 540, 460)
+const HX = 540, HY = 460;
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+$("#speed").innerHTML = Array.from({ length: 80 }, (_, i) => {
+  const a = (i / 80) * Math.PI * 2 + rnd() * 0.05, w = 0.008 + rnd() * 0.02, r0 = 620 + rnd() * 200;
+  const p = (ang, r) => `${HX + Math.cos(ang) * r},${HY + 200 + Math.sin(ang) * r}`;
+  return `<polygon points="${p(a - w, 1900)} ${p(a + w, 1900)} ${p(a, r0)}" fill="#000"/>`;
+}).join("");
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#impWrap", { x: 0, y: 0 }, { keyframes: [{ x: -22, y: 12 }, { x: 16, y: -10 }, { x: -9, y: 7 }, { x: 0, y: 0 }], duration: 0.25 }, 0);
+tl.fromTo("#impT", { scale: 2.2, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.18, ease: "power4.out" }, 0.05);
+tl.fromTo("#speed", { opacity: 0 }, { opacity: 1, duration: 0.08 }, 0);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

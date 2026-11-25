@@ -1,0 +1,79 @@
+<!doctype html>
+<!-- Front page: a newspaper front page slams in with a big headline and the speaker as a dithered newsprint photo
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html.
+  <!-- PRERENDER: needs assets/effects/fx-press.mp4: python3 assets/effects/prerender.py --base <footage> --cut <cutout> press --> -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    @font-face { font-family: "Corm"; src: url("assets/fonts/corm-500.woff2"); font-weight: 500; }
+    @font-face { font-family: "Corm"; src: url("assets/fonts/corm-400i.woff2"); font-weight: 400; font-style: italic; }
+    @font-face { font-family: "Oswald"; src: url("assets/fonts/Oswald.ttf"); font-weight: 200 700; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .serif { font-family: "Corm", serif; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+    #paper { left: 0; top: 0; width: 1080px; height: 1920px; background: #efe7d6; color: #1d1b19; padding: 150px 44px 0; }
+    .col { position: absolute; width: 150px; }
+    .col i { display: block; height: 8px; margin: 0 0 8px; background: rgba(29,27,25,.35); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Front page: full-frame takeover -->
+  <div id="press" class="clip fx" data-start="0" data-duration="1" data-track-index="2" style="z-index:20">
+    <div id="paper" class="abs">
+      <!-- REPLACE: masthead, dateline, headline and standfirst -->
+      <div style="display:flex;justify-content:space-between;align-items:end;border-bottom:3px double #1d1b19;padding-bottom:10px">
+        <div class="mono" style="font-size:14px;width:150px">FINAL EDITION<br />VOL. XVI</div>
+        <div class="serif" style="font-size:112px;line-height:1">The Daily Reel</div>
+        <div class="mono" style="font-size:14px;width:150px;text-align:right">PRICE: ONE COMMENT</div>
+      </div>
+      <div class="mono" style="font-size:15px;border-bottom:1px solid #1d1b19;padding:8px 0;display:flex;justify-content:space-between"><span>FRIDAY, NOVEMBER 13, 2026</span><span>BUILT BY CLAUDE</span></div>
+      <div style="text-align:center;font:600 132px Oswald,sans-serif;line-height:1.05;margin-top:22px;white-space:nowrap;letter-spacing:-1px">16 VIDEO EFFECTS</div>
+      <div class="serif" style="text-align:center;font-style:italic;font-size:62px;margin-top:-2px">in 16 seconds, built by Claude.</div>
+    </div>
+    <div class="col" style="left:44px;top:620px" id="colA"></div>
+    <div class="col" style="right:44px;top:620px" id="colB"></div>
+  </div>
+  <div class="fx" id="pressPhoto" style="z-index:20">
+    <div class="abs" style="left:220px;top:620px;width:640px;height:620px;overflow:hidden">
+      <!-- REPLACE: re-bake fx-press.mp4 from your footage (see PRERENDER above); it is positioned from HX/HY -->
+      <video id="pressV" class="clip" src="assets/effects/fx-press.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="3" style="position:absolute;left:0;top:0;width:670px;height:1191px"></video>
+      <div class="clip abs" data-start="0" data-duration="1" data-track-index="4" style="inset:0;border:3px solid #1d1b19"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// REPLACE: the speaker's head centre in the 1080x1920 frame (measure on your footage; the placeholder's is 540, 460)
+const HX = 540, HY = 460;
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+gsap.set("#pressV", { left: 270 - HX * 0.62, top: 258 - HY * 0.62 });
+$("#colA").innerHTML = $("#colB").innerHTML = Array.from({ length: 64 }, () => `<i style="width:${70 + rnd() * 30}%"></i>`).join("");
+const tl = gsap.timeline({ paused: true });
+tl.fromTo(["#paper", "#colA", "#colB", "#pressPhoto"], { scale: 1.25, rotation: -4, transformOrigin: "540px 960px" }, { scale: 1, rotation: 0, duration: 0.45, ease: "power3.out" }, 0);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- Audio bubble: a green voice-note bubble pops in with a live waveform and a running timer
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html.
+  <!-- PRERENDER: avatar uses assets/effects/tiles/t10.jpg (prerender.py tiles), or swap in a profile picture --> -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Audio bubble -->
+  <div id="voice" class="clip fx" data-start="0" data-duration="1" data-track-index="2" style="z-index:6">
+    <div id="vn" class="abs" style="left:110px;top:180px;width:860px;height:136px;border-radius:68px;background:#e9fbe0;color:#111;display:flex;align-items:center;padding:0 30px;gap:22px;box-shadow:0 10px 30px rgba(0,0,0,.35)">
+      <svg width="64" height="64" viewBox="0 0 44 44"><circle cx="22" cy="22" r="22" fill="#25a35a"/><path d="M17 13 L32 22 L17 31 Z" fill="#fff"/></svg>
+      <div id="bars" style="display:flex;align-items:center;gap:6px;height:84px;flex:1"></div>
+      <span id="vnT" style="font:600 30px Inter;color:#555">0:00</span>
+      <!-- REPLACE: avatar image -->
+      <div class="av" style="background-image:url(assets/effects/tiles/t10.jpg)"></div>
+    </div>
+    <!-- REPLACE: caption under the bubble -->
+    <div class="abs" style="left:0;right:0;top:332px;text-align:center"><span style="font:600 30px Inter;background:#fff;color:#111;border-radius:10px;padding:4px 16px">Audio bubble</span></div>
+  </div>
+</div>
+
+<script>
+
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+$("#bars").innerHTML = Array.from({ length: 44 }, () => `<i class="bar" style="display:block;width:8px;height:12px;border-radius:4px;background:#25a35a"></i>`).join("");
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#vn", { scale: 0.3, opacity: 0, transformOrigin: "430px 68px" }, { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }, 0);
+const vb = document.querySelectorAll(".bar"), vt = { t: 0 };
+tl.fromTo(vt, { t: 0 }, { t: 1, duration: 1, ease: "none", onUpdate: () => {
+  vb.forEach((b, i) => { b.style.height = 10 + Math.abs(Math.sin(i * 0.9 + vt.t * 14) * Math.sin(i * 0.37 + vt.t * 5)) * 70 + "px"; });
+  $("#vnT").textContent = "0:0" + Math.floor(vt.t * 2);
+} }, 0);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

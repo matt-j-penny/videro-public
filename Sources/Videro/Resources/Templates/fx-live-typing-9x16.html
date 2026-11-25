@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- Live typing: an iOS keyboard slides up and types a phrase key by key with predictive suggestions
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+    #kb { left: 40px; top: 930px; width: 1000px; height: 345px; border-radius: 34px; background: rgba(212,214,220,.97); padding: 22px 14px; color: #111; }
+    #kb .inp { height: 58px; border-radius: 42px; background: #fff; margin: 0 8px 14px; padding: 0 28px; display: flex; align-items: center; font: 500 38px Inter; }
+    #kb .sug { display: flex; justify-content: space-around; font: 500 30px Inter; color: #333; height: 44px; align-items: center; margin-bottom: 12px; }
+    #kb .kr { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
+    #kb .k { width: 86px; height: 58px; border-radius: 10px; background: #fff; display: grid; place-items: center; font: 400 40px Inter; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+    #kb .k.dn { background: #9aa0aa; }
+    .caret { display: inline-block; width: 4px; height: 48px; background: #2a7fff; margin-left: 3px; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Live typing: keyboard over the lower frame. REPLACE: top in #kb css to move it -->
+  <div id="keys" class="clip fx" data-start="0" data-duration="1" data-track-index="2" style="z-index:12">
+    <div id="kb" class="abs">
+      <div class="inp"><span id="kbText"></span><span class="caret"></span></div>
+      <!-- REPLACE: suggestion words shown before typing -->
+      <div class="sug"><span id="sg1">the</span><span id="sg2">your</span><span id="sg3">what</span></div>
+      <div class="kr" id="kr1"></div><div class="kr" id="kr2"></div><div class="kr" id="kr3"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// REPLACE: the typed phrase (letters and spaces; ~11 characters fit the 1s slot) and the suggestions it ends on
+const TYPED = "Live typing", SUGGEST = ["typing", "text", "keyboard"];
+[["qwertyuiop", "kr1"], ["asdfghjkl", "kr2"], ["zxcvbnm", "kr3"]].forEach(([r, id]) => {
+  $("#" + id).innerHTML = [...r].map((c) => `<div class="k" id="k_${c}">${c}</div>`).join("");
+});
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#kb", { y: 700 }, { y: 0, duration: 0.3, ease: "power3.out" }, 0);
+TYPED.split("").forEach((c, i) => {
+  const t = 0.3 + i * 0.045;
+  tl.set("#kbText", { textContent: TYPED.slice(0, i + 1) }, t);
+  const k = document.getElementById("k_" + c.toLowerCase());
+  if (k) { tl.set(k, { className: "k dn" }, t); tl.set(k, { className: "k" }, t + 0.04); }
+});
+SUGGEST.forEach((w, i) => tl.set("#sg" + (i + 1), { textContent: w }, 0.55));
+tl.to("#kb", { y: 700, duration: 0.2, ease: "power2.in" }, 0.8);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

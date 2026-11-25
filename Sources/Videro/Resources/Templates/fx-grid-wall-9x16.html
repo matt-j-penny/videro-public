@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- Grid wall: a wall of post thumbnails pops in behind the speaker while day and post counters race up
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html.
+  <!-- PRERENDER: thumbnails are assets/effects/tiles/t0-t47.jpg: python3 assets/effects/prerender.py --base <footage> --cut <cutout> tiles, or drop in real post covers --> -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+  <!-- Grid wall: thumbnail wall behind the speaker -->
+  <div id="wall" class="clip fx" data-start="0" data-duration="1" data-track-index="1" style="z-index:3">
+    <div id="tiles" class="abs" style="left:0;top:0;width:1080px;height:1440px"></div>
+    <div class="abs mono" style="left:40px;top:60px;font-size:26px;color:#fff;letter-spacing:3px;text-shadow:0 2px 8px #000">DAY <span id="dayN">0</span></div>
+    <div class="abs" style="right:40px;top:46px;font:800 64px Inter;color:#fff;text-shadow:0 3px 12px #000"><span id="postN">0</span> <span style="font:600 22px 'JetBrains Mono';letter-spacing:3px">POSTS</span></div>
+  </div>
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="2" style="z-index:5"></video>
+
+</div>
+
+<script>
+
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// REPLACE: the post count the counter lands on (days = posts / 3)
+const POSTS = 1403;
+$("#tiles").innerHTML = Array.from({ length: 48 }, (_, i) =>
+  `<img class="abs tile" src="assets/effects/tiles/t${(i * 7) % 48}.jpg" style="left:${(i % 6) * 180}px;top:${Math.floor(i / 6) * 180}px;width:178px;height:178px;object-fit:cover" />`).join("");
+const tl = gsap.timeline({ paused: true });
+tl.fromTo(".tile", { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.18, ease: "back.out(2)", stagger: { each: 0.008, from: "random" } }, 0);
+const cnt = { v: 0 };
+tl.fromTo(cnt, { v: 0 }, { v: POSTS, duration: 0.8, ease: "power2.out", onUpdate: () => {
+  $("#postN").textContent = Math.round(cnt.v).toLocaleString("en-US"); $("#dayN").textContent = Math.round(cnt.v / 3);
+} }, 0.05);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

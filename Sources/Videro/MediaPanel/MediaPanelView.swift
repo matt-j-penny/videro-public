@@ -2,6 +2,7 @@ import SwiftUI
 
 enum MediaPanelSection: String, CaseIterable {
     case media = "Media"
+    case templates = "Templates"
     case index = "Index"
     case captions = "Captions"
     case audio = "Audio"
@@ -9,6 +10,7 @@ enum MediaPanelSection: String, CaseIterable {
     var title: String {
         switch self {
         case .media: L10n.key("Media")
+        case .templates: L10n.key("Templates")
         case .index: L10n.key("Index")
         case .captions: L10n.key("Captions")
         case .audio: L10n.key("Audio")
@@ -18,6 +20,7 @@ enum MediaPanelSection: String, CaseIterable {
     var icon: String {
         switch self {
         case .media: "folder"
+        case .templates: "rectangle.3.group"
         case .index: "list.bullet.rectangle"
         case .captions: "captions.bubble"
         case .audio: "waveform"
@@ -50,6 +53,7 @@ struct MediaPanelView: View {
             Group {
                 switch section {
                 case .media: MediaTab()
+                case .templates: TemplatesTab()
                 case .index:
                     IndexTab(
                         section: $indexSection,

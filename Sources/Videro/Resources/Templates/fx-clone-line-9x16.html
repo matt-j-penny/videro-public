@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Clone line: four smaller, time-offset copies of the speaker pop out into a line behind them
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+  <!-- Clone line: offset cutout copies behind the speaker. REPLACE: src with your cutout -->
+  <div class="fx" id="clones" style="z-index:3">
+    <div class="abs cl" style="left:0;top:0;width:1080px;height:1920px"><video id="v0" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-media-start="0.15" data-track-index="1"></video></div>
+    <div class="abs cl" style="left:0;top:0;width:1080px;height:1920px"><video id="v1" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-media-start="0.3" data-track-index="2"></video></div>
+    <div class="abs cl" style="left:0;top:0;width:1080px;height:1920px"><video id="v2" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-media-start="0.45" data-track-index="3"></video></div>
+    <div class="abs cl" style="left:0;top:0;width:1080px;height:1920px"><video id="v3" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-media-start="0.6" data-track-index="4"></video></div>
+  </div>
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="5" style="z-index:5"></video>
+
+</div>
+
+<script>
+// REPLACE: the speaker's head centre in the 1080x1920 frame (measure on your footage; the placeholder's is 540, 460)
+const HX = 540, HY = 460;
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const tl = gsap.timeline({ paused: true });
+// REPLACE: horizontal offsets of the clones
+[-520, -300, 300, 520].forEach((dx, i) => {
+  tl.fromTo(`#clones .cl:nth-child(${i + 1})`, { x: 0, y: 160, scale: 0.5, opacity: 0, transformOrigin: `${HX}px 0px` },
+    { x: dx, y: 160, scale: 0.5, opacity: 1, duration: 0.35, ease: "back.out(1.6)" }, 0.02 + i * 0.05);
+});
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

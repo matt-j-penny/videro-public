@@ -1,6 +1,6 @@
 import SwiftUI
 
-private struct PanelSearchField: View {
+struct PanelSearchField: View {
     @Binding var text: String
     let focus: FocusState<Bool>.Binding
     let onClear: () -> Void

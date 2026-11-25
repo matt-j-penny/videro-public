@@ -1,0 +1,68 @@
+<!doctype html>
+<!-- Clock face: a giant cream clock dial swings in behind the speaker's head and keeps ticking round
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    @font-face { font-family: "Corm"; src: url("assets/fonts/corm-500.woff2"); font-weight: 500; }
+    @font-face { font-family: "Corm"; src: url("assets/fonts/corm-400i.woff2"); font-weight: 400; font-style: italic; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .serif { font-family: "Corm", serif; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+  <!-- Clock face: dial behind the speaker. REPLACE: left/top of #dialDisc to move the dial (its centre is 900px in) -->
+  <div id="dial" class="clip fx" data-start="0" data-duration="1" data-track-index="1" style="z-index:3">
+    <div id="dialDisc" class="abs" style="left:-280px;top:-1180px;width:1800px;height:1800px">
+      <svg width="1800" height="1800" viewBox="-900 -900 1800 1800">
+        <circle r="890" fill="#efe6d2" />
+        <circle r="840" fill="none" stroke="#2a2622" stroke-width="3" />
+        <g id="ticks"></g>
+        <!-- REPLACE: the two italic words on the dial -->
+        <text x="-440" y="640" font-family="Corm" font-style="italic" font-size="140" fill="#2a2622" transform="rotate(25)">clock</text>
+        <text x="120" y="700" font-family="Corm" font-style="italic" font-size="140" fill="#2a2622" transform="rotate(-18)">face</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="2" style="z-index:5"></video>
+
+</div>
+
+<script>
+
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+$("#ticks").innerHTML = Array.from({ length: 60 }, (_, i) => {
+  const a = i * 6, long = i % 5 === 0;
+  return `<line x1="0" y1="-840" x2="0" y2="${long ? -790 : -815}" stroke="#2a2622" stroke-width="${long ? 4 : 2}" transform="rotate(${a})"/>` +
+    (long ? `<text x="0" y="-700" font-family="Corm" font-size="96" text-anchor="middle" fill="#2a2622" transform="rotate(${a})">${i / 5 || 12}</text>` : "");
+}).join("");
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#dialDisc", { rotation: -70, x: 380, y: -200 }, { rotation: -8, x: 0, y: 0, duration: 0.55, ease: "power3.out" }, 0);
+tl.to("#dialDisc", { rotation: 6, duration: 0.45, ease: "none" }, 0.55);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

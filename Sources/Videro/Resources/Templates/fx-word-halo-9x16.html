@@ -1,0 +1,68 @@
+<!doctype html>
+<!-- Word halo: a ring of serif letters orbits the head in 3D; the back half passes behind the speaker
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    @font-face { font-family: "Corm"; src: url("assets/fonts/corm-500.woff2"); font-weight: 500; }
+    @font-face { font-family: "Corm"; src: url("assets/fonts/corm-400i.woff2"); font-weight: 400; font-style: italic; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .serif { font-family: "Corm", serif; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+  <!-- Word halo, back half (behind the speaker) -->
+  <div id="orbitBack" class="clip fx" data-start="0" data-duration="1" data-track-index="1" style="z-index:3"></div>
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="2" style="z-index:5"></video>
+
+  <!-- Word halo, front half -->
+  <div id="orbitFront" class="clip fx" data-start="0" data-duration="1" data-track-index="3" style="z-index:6"></div>
+</div>
+
+<script>
+// REPLACE: the speaker's head centre in the 1080x1920 frame (measure on your footage; the placeholder's is 540, 460)
+const HX = 540, HY = 460;
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// REPLACE: the orbiting text (repeat it so the ring is full; ~24 characters)
+const ORB = "WORD HALO · WORD HALO · ";
+["orbitBack", "orbitFront"].forEach((id) => {
+  $("#" + id).innerHTML = [...ORB].map((c) => `<span class="abs serif ${id === "orbitBack" ? "olb" : "olf"}" style="left:0;top:0;font-size:96px;color:#f6efe0;text-shadow:0 3px 10px rgba(0,0,0,.55)">${c}</span>`).join("");
+});
+const tl = gsap.timeline({ paused: true });
+// letters on a tilted ellipse round the head; each letter shows in the back or front layer by depth
+const orb = { a: 0 }, ob = document.querySelectorAll(".olb"), of = document.querySelectorAll(".olf");
+const drawOrbit = () => ob.forEach((el, i) => {
+  const a = orb.a + (i / ORB.length) * Math.PI * 2, z = Math.sin(a);
+  const x = HX - Math.cos(a) * 470, y = HY - 260 + z * 110 - Math.cos(a) * 40, s = 0.75 + (z + 1) * 0.3;
+  el.style.transform = of[i].style.transform = `translate(${x - 26}px,${y - 60}px) scale(${s})`;
+  el.style.opacity = z < 0 ? 1 : 0; of[i].style.opacity = z >= 0 ? 1 : 0;
+});
+tl.fromTo(orb, { a: 0 }, { a: Math.PI * 1.2, duration: 1, ease: "none", onUpdate: drawOrbit }, 0);
+tl.fromTo(["#orbitBack", "#orbitFront"], { opacity: 0 }, { opacity: 1, duration: 0.12 }, 0);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

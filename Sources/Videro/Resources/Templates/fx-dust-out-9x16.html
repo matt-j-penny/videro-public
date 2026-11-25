@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- Dust out: the speaker disintegrates right to left into drifting dust, leaving the empty room
+     9:16 talking-head effect, 1.4s. Source: Palmier Pro/videos/effects-20-c/index.html.
+  <!-- PRERENDER: needs assets/effects/plate.jpg (clean plate of the room): python3 assets/effects/prerender.py --base <footage> --cut <cutout> plate --> -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1.4" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1.4" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1.4" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Dust out: clean plate over everything, a masked cutout wiping away, and dust particles.
+       REPLACE: re-bake plate.jpg (see PRERENDER above) and the cutout src -->
+  <div class="fx" style="z-index:8"><img id="blowPlate" class="clip full" src="assets/effects/plate.jpg" data-start="0" data-duration="1.4" data-track-index="2" /></div>
+  <div class="fx" id="blowWrap" style="z-index:8;-webkit-mask-image:linear-gradient(270deg,transparent 0,transparent 45%,#000 55%,#000 100%);-webkit-mask-size:300% 100%;-webkit-mask-repeat:no-repeat;-webkit-mask-position:0% 0"><video id="v0" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="3"></video></div>
+  <div id="dust" class="clip fx" data-start="0" data-duration="1" data-track-index="4" style="z-index:8"></div>
+</div>
+
+<script>
+// REPLACE: the speaker's head centre in the 1080x1920 frame (measure on your footage; the placeholder's is 540, 460)
+const HX = 540, HY = 460;
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// REPLACE: dust colours (sampled from the speaker's clothes and skin)
+const DUST_COLS = ["#d8c09a", "#6b6560", "#e9d3b9", "#4b4744", "#c8a27e"];
+$("#dust").innerHTML = Array.from({ length: 320 }, () => {
+  const x = HX - 340 + rnd() * 680, y = HY - 420 + rnd() * 1700, s = 4 + rnd() * 9;
+  return `<i class="dp abs" data-x="${x}" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;background:${DUST_COLS[Math.floor(rnd() * 5)]};border-radius:1px;opacity:0"></i>`;
+}).join("");
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#blowWrap", { "-webkit-mask-position": "0% 0" }, { "-webkit-mask-position": "100% 0", duration: 0.6, ease: "power1.in" }, 0.15);
+document.querySelectorAll(".dp").forEach((d) => {
+  const delay = 0.15 + ((HX + 340 - +d.dataset.x) / 680) * 0.55;
+  tl.fromTo(d, { x: 0, y: 0, rotation: 0 }, { x: 300 + rnd() * 500, y: -150 - rnd() * 350, rotation: rnd() * 360, duration: 0.6, ease: "power2.out" }, delay);
+  tl.fromTo(d, { opacity: 0 }, { opacity: 1, duration: 0.01 }, delay);
+  tl.to(d, { opacity: 0, duration: 0.2 }, delay + 0.4);
+});
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

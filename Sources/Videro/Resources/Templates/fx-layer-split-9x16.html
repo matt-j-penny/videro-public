@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- Layer split: the frame swings into 3D and explodes into its layers: footage at the back, cutout in the middle, a title in front
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    @font-face { font-family: "Corm"; src: url("assets/fonts/corm-500.woff2"); font-weight: 500; }
+    @font-face { font-family: "Corm"; src: url("assets/fonts/corm-400i.woff2"); font-weight: 400; font-style: italic; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .serif { font-family: "Corm", serif; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Layer split: full-frame takeover. REPLACE: video srcs with your footage and cutout -->
+  <div id="lxBg" class="clip fx" data-start="0" data-duration="1" data-track-index="2" style="z-index:20;background:radial-gradient(circle at 50% 45%,#2b4a39,#0c1711)"></div>
+  <div class="fx" style="z-index:20;perspective:2200px">
+    <div id="lxStage" class="abs" style="left:0;top:0;width:1080px;height:1920px;transform-style:preserve-3d">
+      <div id="lxA" class="abs" style="left:0;top:0;width:1080px;height:1920px"><video id="v0" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="3" style="border:3px solid rgba(255,255,255,.5)"></video></div>
+      <div id="lxB" class="abs" style="left:0;top:0;width:1080px;height:1920px"><video id="v1" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="4" style="border:3px solid rgba(255,255,255,.35)"></video></div>
+      <div id="lxC" class="clip abs" data-start="0" data-duration="1" data-track-index="5" style="left:0;top:0;width:1080px;height:1920px;border:3px solid rgba(255,255,255,.35)">
+        <!-- REPLACE: the front-layer title -->
+        <div class="abs serif" style="left:90px;top:180px;font-size:210px;line-height:.85;color:#f1ead9">layer<br />split</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#lxStage", { rotationY: 0, rotationX: 0, scale: 1 }, { rotationY: -38, rotationX: 10, scale: 0.68, duration: 0.5, ease: "power3.out" }, 0);
+tl.fromTo("#lxA", { z: 0 }, { z: -400, duration: 0.5, ease: "power3.out" }, 0);
+tl.fromTo("#lxC", { z: 0, opacity: 0 }, { z: 380, opacity: 1, duration: 0.5, ease: "power3.out" }, 0);
+tl.to("#lxStage", { rotationY: -30, duration: 0.5, ease: "none" }, 0.5);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

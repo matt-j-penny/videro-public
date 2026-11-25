@@ -508,6 +508,11 @@ enum AppTheme {
         static let defaultCenter = CGPoint(x: centerSnapValue, y: defaultCenterY)
     }
 
+    enum TemplatesPanel {
+        static let tileMinWidth: CGFloat = 120
+        static let previewLongSide: CGFloat = 420
+    }
+
     enum GenerationPanel {
         static let typeTabWidth: CGFloat = IconSize.xl + Spacing.lg
         static let minimumWidthAdjustment: CGFloat = typeTabWidth + Spacing.xxl

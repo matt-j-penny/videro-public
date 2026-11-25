@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- Torn frame: the frame tears along a jagged paper edge and the top half rips away to cream paper
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Torn frame: two clipped copies of the footage over a paper backing. REPLACE: video srcs with your footage -->
+  <div id="tearBg" class="clip fx" data-start="0" data-duration="1" data-track-index="2" style="z-index:8;background:#efe7d6"></div>
+  <div class="fx" id="tearBot" style="z-index:8"><div class="fx clip" id="tearBotEdge" data-start="0" data-duration="1" data-track-index="3" style="background:#fbf8f1"></div><div class="fx" id="tearBotClip"><video id="v0" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="4"></video></div></div>
+  <div class="fx" id="tearTop" style="z-index:8"><div class="fx clip" id="tearTopEdge" data-start="0" data-duration="1" data-track-index="5" style="background:#fbf8f1"></div><div class="fx" id="tearTopClip"><video id="v1" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="6"></video></div></div>
+</div>
+
+<script>
+
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// REPLACE: TEAR_Y, the height the tear runs across
+const TEAR_Y = 960;
+const pts = []; for (let x = 0; x <= 1080; x += 30) pts.push([x, TEAR_Y + (rnd() - 0.5) * 70 + (x - 540) * 0.08]);
+const poly = (edge, below, off) => {
+  const e = edge.map(([x, y]) => `${x}px ${y + off}px`);
+  return below ? `polygon(${e.join(",")},1080px 1920px,0 1920px)` : `polygon(0 0,1080px 0,${e.reverse().join(",")})`;
+};
+$("#tearTopClip").style.clipPath = poly(pts, false, 0);
+$("#tearTopEdge").style.clipPath = poly(pts, false, 14);
+$("#tearBotClip").style.clipPath = poly(pts, true, 0);
+$("#tearBotEdge").style.clipPath = poly(pts, true, -14);
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#tearTop", { x: 0, y: 0, rotation: 0, transformOrigin: "0px 0px" }, { x: -140, y: -1100, rotation: -14, duration: 0.6, ease: "power2.in" }, 0.25);
+tl.fromTo("#tearBot", { y: 0, rotation: 0, transformOrigin: "1080px 1920px" }, { y: 50, rotation: 3, duration: 0.6, ease: "power2.out" }, 0.25);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

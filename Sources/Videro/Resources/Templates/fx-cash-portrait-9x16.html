@@ -1,0 +1,105 @@
+<!doctype html>
+<!-- Cash portrait: a landscape engraved banknote with guilloche rosettes slides up, the speaker engraved in its portrait oval
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20-c/index.html.
+  <!-- PRERENDER: needs assets/effects/fx-bank.mp4: python3 assets/effects/prerender.py --base <footage> --cut <cutout> bank --> -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    @font-face { font-family: "Corm"; src: url("assets/fonts/corm-500.woff2"); font-weight: 500; }
+    @font-face { font-family: "Corm"; src: url("assets/fonts/corm-400i.woff2"); font-weight: 400; font-style: italic; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .serif { font-family: "Corm", serif; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+    #note { left: 40px; top: 330px; width: 1000px; height: 470px; border-radius: 6px; overflow: hidden; color: #2f4a3a;
+      background: radial-gradient(ellipse at 50% 50%, #eef2e4 0%, #e2e9d8 60%, #d6dfcb 100%); box-shadow: 0 30px 60px rgba(0,0,0,.55), 0 2px 4px rgba(0,0,0,.4); }
+    #note .grain { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(47,74,58,.05) 0 1px, transparent 1px 4px), repeating-linear-gradient(0deg, rgba(47,74,58,.04) 0 1px, transparent 1px 5px); }
+    #note .frame1 { position: absolute; inset: 14px; border: 3px solid #2f4a3a; border-radius: 4px; }
+    #note .frame2 { position: absolute; inset: 22px; border: 1px solid #2f4a3a; border-radius: 3px; }
+    #note .num { position: absolute; font: 500 72px "Corm", serif; line-height: 1; }
+    #note .ser { position: absolute; font: 600 24px "JetBrains Mono", monospace; letter-spacing: 2px; color: #3b6b4f; }
+    #sheen { position: absolute; top: -50px; left: 0; width: 220px; height: 600px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Cash portrait: full-frame takeover -->
+  <div id="bank" class="clip fx" data-start="0" data-duration="1" data-track-index="2" style="z-index:20;background:radial-gradient(circle at 50% 30%,#3a3530,#151311)">
+    <div id="note" class="abs">
+      <div class="grain"></div>
+      <svg class="abs" style="left:0;top:0" width="1000" height="470"><g id="guil" fill="none" stroke="#2f4a3a" stroke-width="0.8" opacity=".55"></g></svg>
+      <div class="frame1"></div><div class="frame2"></div>
+      <!-- REPLACE: denomination, serials, title, legend and signature lines -->
+      <div class="num" style="left:44px;top:36px">16</div><div class="num" style="right:44px;top:36px">16</div>
+      <div class="num" style="left:44px;bottom:30px">16</div><div class="num" style="right:44px;bottom:30px">16</div>
+      <div class="abs serif" style="left:0;right:0;top:34px;text-align:center;font-size:34px;letter-spacing:6px">THE APPLIED AI RESERVE NOTE</div>
+      <div class="ser" style="left:150px;top:100px">AI 16405335 VE</div>
+      <div class="ser" style="right:150px;bottom:96px">AI 16405335 VE</div>
+      <div class="abs" style="left:110px;top:170px;width:170px;height:170px;border-radius:50%;border:3px solid #3b6b4f;display:grid;place-items:center">
+        <svg class="abs" style="left:0;top:0" width="170" height="170" viewBox="0 0 170 170"><defs><path id="sealP" d="M85 85 m-62 0 a62 62 0 1 1 124 0 a62 62 0 1 1 -124 0"/></defs><text font-family="JetBrains Mono" font-size="13" letter-spacing="3" fill="#3b6b4f"><textPath href="#sealP">APPLIED AI RESERVE · MASTERMIND ·</textPath></text></svg>
+        <div class="serif" style="font-size:46px;color:#3b6b4f">AI</div>
+      </div>
+      <div class="abs serif" style="left:0;right:0;bottom:30px;text-align:center;font-size:40px;letter-spacing:8px">SIXTEEN EFFECTS</div>
+      <div class="abs serif" style="left:110px;bottom:92px;font-style:italic;font-size:22px;border-top:1px solid #2f4a3a;padding-top:2px;width:170px;text-align:center">Treasurer</div>
+      <div class="abs serif" style="right:110px;top:300px;font-style:italic;font-size:22px;border-top:1px solid #2f4a3a;padding-top:2px;width:170px;text-align:center">Editor in Chief</div>
+      <div class="abs" style="left:375px;top:80px;width:250px;height:310px;border-radius:50%;background:#e8ecdc"></div>
+      <div id="sheen"></div>
+    </div>
+  </div>
+  <div class="fx" style="z-index:20">
+    <div id="oval" class="abs" style="left:415px;top:410px;width:250px;height:310px;border-radius:50%;overflow:hidden">
+      <!-- REPLACE: re-bake fx-bank.mp4 from your footage (see PRERENDER above); it is positioned from HX/HY -->
+      <video id="bankV" class="clip" src="assets/effects/fx-bank.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="3" style="position:absolute;left:0;top:0;width:346px;height:614px"></video>
+      <div class="clip abs" data-start="0" data-duration="1" data-track-index="4" style="inset:0;border-radius:50%;border:6px double #2f4a3a"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// REPLACE: the speaker's head centre in the 1080x1920 frame (measure on your footage; the placeholder's is 540, 460)
+const HX = 540, HY = 460;
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// portrait: the baked frame at 0.32 scale, head centred in the oval
+gsap.set("#bankV", { left: 112 - HX * 0.32, top: 124 - HY * 0.32 });
+// guilloche: spirograph rosettes either side of the portrait and wave bands top and bottom
+const spiro = (cx, cy, R, r, d, turns) => {
+  let s = ""; for (let k = 0; k <= turns * 360; k += 2) {
+    const t = (k * Math.PI) / 180, x = cx + (R - r) * Math.cos(t) + d * Math.cos(((R - r) / r) * t), y = cy + (R - r) * Math.sin(t) - d * Math.sin(((R - r) / r) * t);
+    s += (k ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+  } return `<path d="${s}"/>`;
+};
+const waves = (y0, n) => Array.from({ length: n }, (_, j) => {
+  let s = ""; for (let x = 30; x <= 970; x += 6) s += (x === 30 ? "M" : "L") + x + " " + (y0 + Math.sin(x / 22 + j * 0.7) * 9 + j * 3).toFixed(1);
+  return `<path d="${s}"/>`;
+}).join("");
+$("#guil").innerHTML = spiro(195, 255, 96, 37, 52, 37) + spiro(805, 220, 96, 41, 60, 41) + spiro(500, 235, 210, 79, 95, 79) + waves(70, 4) + waves(392, 4);
+
+const tl = gsap.timeline({ paused: true });
+tl.fromTo(["#note", "#oval"], { y: 1300, rotation: 9 }, { y: 0, rotation: -3, duration: 0.4, ease: "power3.out", transformOrigin: "540px 565px" }, 0);
+tl.to(["#note", "#oval"], { rotation: -1, scale: 1.04, duration: 0.6, ease: "none", transformOrigin: "540px 565px" }, 0.4);
+tl.fromTo("#sheen", { x: -300 }, { x: 1150, duration: 0.6, ease: "power1.inOut" }, 0.35);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

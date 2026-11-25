@@ -666,6 +666,7 @@
 "No projects found" = "No projects found";
 "No prompt needed" = "No prompt needed";
 "No speech detected." = "No speech detected.";
+"No templates found." = "No templates found.";
 "No track" = "No track";
 "No video" = "No video";
 "No video clips" = "No video clips";
@@ -989,6 +990,8 @@
 "Take a screenshot of the preview and use it as a reference for generation. Particularly useful for creating AI transitions." = "Take a screenshot of the preview and use it as a reference for generation. Particularly useful for creating AI transitions.";
 "Target Language" = "Target Language";
 "Temperature" = "Temperature";
+"Templates unavailable." = "Templates unavailable.";
+"Templates" = "Templates";
 "Temporary files" = "Temporary files";
 "Text" = "Text";
 "Text to Music" = "Text to Music";

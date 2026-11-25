@@ -175,6 +175,12 @@ else
   echo "!! missing Models/ in SwiftPM resource bundle at $RES_BUNDLE" >&2
   exit 1
 fi
+if [ -d "$RES_BUNDLE/Templates" ]; then
+  cp -R "$RES_BUNDLE/Templates" "$APP/Contents/Resources/"
+else
+  echo "!! missing Templates/ in SwiftPM resource bundle at $RES_BUNDLE" >&2
+  exit 1
+fi
 
 if ! ls "$RES_BUNDLE"/*.metallib >/dev/null 2>&1; then
   echo "!! no .metallib in SwiftPM resource bundle at $RES_BUNDLE — Metal effects would be missing" >&2

@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Letter dive: the footage plays inside a giant serif word on cream, then the camera dives through one letter
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20/assets/old/v3/index-v3.html.
+  <!-- PRERENDER: needs assets/effects/dive-mask.png: python3 assets/effects/prerender.py dive --word <word> (Didot, macOS) --> -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Letter dive: full-frame takeover, footage masked by the word in dive-mask.png -->
+  <div id="dive" class="clip fx" data-start="0" data-duration="1" data-track-index="2" style="z-index:20;background:#f1ead9"></div>
+  <div class="fx" style="z-index:20;overflow:hidden">
+    <div id="diveZoom" class="abs" style="left:-540px;top:0;width:2160px;height:1920px;-webkit-mask-image:url(assets/effects/dive-mask.png);-webkit-mask-size:2160px 1920px">
+      <!-- REPLACE: src with your footage -->
+      <video id="v0" class="clip" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="3" style="position:absolute;left:0;top:-960px;width:2160px;height:3840px;object-fit:cover"></video>
+    </div>
+  </div>
+</div>
+
+<script>
+
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// REPLACE: DIVE_AT, the point inside a letter the camera dives into, in #diveZoom px (2160x1920; the word is centred)
+const DIVE_AT = "985px 1010px";
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#diveZoom", { scale: 0.95, transformOrigin: "1080px 960px" }, { scale: 1.02, duration: 0.6, ease: "none" }, 0);
+tl.to("#diveZoom", { scale: 9, transformOrigin: DIVE_AT, duration: 0.4, ease: "power3.in" }, 0.6);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>

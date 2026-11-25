@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- Live cursor: a named collaborator cursor drags a gold selection box around the speaker
+     9:16 talking-head effect, 1s. Source: Palmier Pro/videos/effects-20/assets/old/v3/index-v3.html. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="vendor/gsap.min.js"></script>
+<style>
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+    #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+    .full { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+    .fx { position: absolute; inset: 0; pointer-events: none; }
+    .abs { position: absolute; }
+    .mono { font-family: "JetBrains Mono", monospace; }
+    .av { width: 72px; height: 72px; border-radius: 50%; flex: none; background-size: cover; background-position: center; }
+
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="1" data-width="1080" data-height="1920">
+
+  <!-- REPLACE: base footage (Frame Pilot swaps this placeholder for the cut automatically) -->
+  <video id="base" class="clip full" src="assets/placeholder-video.mp4" muted playsinline data-start="0" data-duration="1" data-track-index="0" style="z-index:1"></video>
+
+
+  <!-- REPLACE: transparent cutout of the same footage, frame-aligned (npx hyperframes remove-background footage.mp4 -o cutout.webm).
+       Anything layered between #base (z 1) and #cut (z 5) reads as behind the speaker. -->
+  <video id="cut" class="clip full" src="assets/placeholder-cutout.webm" muted playsinline data-start="0" data-duration="1" data-track-index="1" style="z-index:5"></video>
+
+  <!-- Live cursor -->
+  <div id="cursorFx" class="clip fx" data-start="0" data-duration="1" data-track-index="2" style="z-index:6">
+    <svg class="abs" style="left:0;top:0" width="1080" height="1920">
+      <rect id="box" x="0" y="0" width="550" height="730" fill="rgba(230,195,92,.06)" stroke="#e6c35c" stroke-width="4" />
+      <circle id="boxDot" cx="0" cy="0" r="34" fill="none" stroke="#e6c35c" stroke-width="3" />
+    </svg>
+    <div id="cur" class="abs" style="left:0;top:0">
+      <svg width="56" height="68" viewBox="0 0 40 48"><path d="M2 2 L2 40 L12 30 L19 46 L26 43 L19 28 L33 28 Z" fill="#fff" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/></svg>
+      <!-- REPLACE: the cursor's name tag -->
+      <div class="abs" style="left:48px;top:48px;background:#1f3a2c;border:2px solid #fff;border-radius:12px;padding:6px 18px;font:700 36px Inter;white-space:nowrap">Claude</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// REPLACE: the speaker's head centre in the 1080x1920 frame (measure on your footage; the placeholder's is 540, 460)
+const HX = 540, HY = 460;
+const $ = (s) => document.querySelector(s);
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// selection box from above-left of the head to the chest
+const BX = HX - 310, BY = HY - 350, BW = 550, BH = 730;
+gsap.set("#box", { attr: { x: BX, y: BY } }); gsap.set("#boxDot", { attr: { cx: BX, cy: BY } });
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#box", { attr: { width: 0, height: 0 } }, { attr: { width: BW, height: BH }, duration: 0.55, ease: "power2.inOut" }, 0.15);
+tl.fromTo("#cur", { x: BX, y: BY, opacity: 0 }, { x: BX + BW, y: BY + BH, opacity: 1, duration: 0.55, ease: "power2.inOut" }, 0.15);
+
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+<!-- hf-autoplay --><script>(function(){if(window.self===window.top)return;function play(){var tl=window.__timelines||{};var k=Object.keys(tl);if(!k.length){setTimeout(play,150);return;}k.forEach(function(id){var t=tl[id];t.eventCallback("onComplete",function(){setTimeout(play,1200)});t.restart();});}setTimeout(play,200);}());</script>
+</body>
+</html>
