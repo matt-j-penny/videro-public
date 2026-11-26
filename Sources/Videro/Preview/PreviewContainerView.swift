@@ -37,7 +37,7 @@ struct PreviewContainerView: View {
 
     private var canvas: some View {
         GeometryReader { geo in
-            let aspect = generatingAspect ?? CGFloat(editor.timeline.width) / CGFloat(editor.timeline.height)
+            let aspect = CGFloat(editor.timeline.width) / CGFloat(editor.timeline.height)
             let fitSize = fitSize(in: geo.size, aspect: aspect)
             let scaledWidth = fitSize.width * editor.canvasZoom
             let scaledHeight = fitSize.height * editor.canvasZoom
@@ -462,13 +462,6 @@ struct PreviewContainerView: View {
         return editor.mediaAssets.first { $0.id == id }
     }
 
-    private var generatingAspect: CGFloat? {
-        guard let asset = activeMediaAsset, asset.isGenerating else { return nil }
-        let parts = (asset.generationInput?.aspectRatio ?? "").split(separator: ":").compactMap { Double($0) }
-        guard parts.count == 2, parts[0] > 0, parts[1] > 0 else { return nil }
-        return CGFloat(parts[0] / parts[1])
-    }
-
     private var activeFailedError: String? {
         guard let asset = activeMediaAsset,
               case .failed(let error) = asset.generationStatus else { return nil }
@@ -563,29 +556,12 @@ struct PreviewContainerView: View {
 
     private func generatingPreview(label: String) -> some View {
         ZStack {
-            if let image = activeGeneratingReferenceImage {
-                Color.clear
-                    .overlay { Image(nsImage: image).resizable().scaledToFill().blur(radius: 24) }
-                    .clipped()
-            }
             AppTheme.MediaOverlay.backgroundColor.opacity(AppTheme.Opacity.strong)
             GeneratingOverlay(label: label, size: .preview)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .allowsHitTesting(false)
-    }
-
-    private var activeGeneratingReferenceImage: NSImage? {
-        guard let input = activeMediaAsset?.generationInput else { return nil }
-        let refIds = (input.imageURLAssetIds ?? []) + (input.referenceImageAssetIds ?? [])
-        for id in refIds {
-            guard let ref = editor.mediaAssets.first(where: { $0.id == id }), ref.type == .image else { continue }
-            if let image = ref.thumbnail ?? NSImage(contentsOf: ref.url) {
-                return image
-            }
-        }
-        return nil
     }
 
     private func offlinePreview(assetId: String?, path: String?, isUnprocessable: Bool) -> some View {
@@ -616,13 +592,7 @@ struct PreviewContainerView: View {
                         .truncationMode(.middle)
                         .padding(.horizontal, AppTheme.Spacing.lg)
                 }
-                if isUnprocessable {
-                    Button(L10n.string("Report a Problem")) {
-                        NSWorkspace.shared.open(URL(string: "https://github.com/matt-j-penny/videro/issues/new")!)
-                    }
-                    .buttonStyle(.capsule(.prominent, size: .regular))
-                    .padding(.top, AppTheme.Spacing.xs)
-                } else {
+                if !isUnprocessable {
                     HStack(spacing: AppTheme.Spacing.sm) {
                         if let assetId {
                             Button(L10n.string("Relink…")) { relinkFile(assetId: assetId) }
@@ -647,7 +617,7 @@ struct PreviewContainerView: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: AppTheme.FontSize.display))
                     .foregroundStyle(.red.opacity(AppTheme.Opacity.prominent))
-                Text(L10n.string("Generation Failed"))
+                Text(L10n.string("Couldn't Prepare Media"))
                     .font(.system(size: AppTheme.FontSize.lg, weight: .semibold))
                     .foregroundStyle(AppTheme.MediaOverlay.primaryColor)
                 ScrollView {
@@ -661,33 +631,6 @@ struct PreviewContainerView: View {
                 }
                 .frame(maxWidth: 520, maxHeight: 240)
                 .fixedSize(horizontal: false, vertical: true)
-                if activeMediaAsset?.wasGenerationRefunded == true {
-                    Text(L10n.string("You were not charged for this generation"))
-                        .font(.system(size: AppTheme.FontSize.sm, weight: .medium))
-                        .foregroundStyle(AppTheme.Status.successColor)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, AppTheme.Spacing.lg)
-                }
-                if let asset = activeMediaAsset, asset.pendingDownloadURL != nil {
-                    Button {
-                        editor.generationService.retryDownload(asset: asset, editor: editor)
-                    } label: {
-                        HStack(spacing: AppTheme.Spacing.xs) {
-                            Image(systemName: "arrow.clockwise")
-                            Text(L10n.string("Retry Download"))
-                        }
-                        .font(.system(size: AppTheme.FontSize.sm, weight: .medium))
-                        .foregroundStyle(AppTheme.MediaOverlay.primaryColor)
-                        .padding(.horizontal, AppTheme.Spacing.md)
-                        .padding(.vertical, AppTheme.Spacing.sm)
-                    }
-                    .buttonStyle(.plain)
-                    .background(AppTheme.MediaOverlay.primaryColor.opacity(AppTheme.Opacity.soft), in: .capsule)
-                    .overlay(Capsule().strokeBorder(
-                        AppTheme.MediaOverlay.primaryColor.opacity(AppTheme.Opacity.muted),
-                        lineWidth: AppTheme.BorderWidth.hairline
-                    ))
-                }
             }
             .padding(AppTheme.Spacing.xl)
             .fixedSize(horizontal: false, vertical: true)

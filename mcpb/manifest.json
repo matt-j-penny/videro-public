@@ -4,7 +4,7 @@
   "display_name": "Videro",
   "version": "0.2.0",
   "description": "Edit your videos with Videro from Claude Desktop.",
-  "long_description": "Connects Claude Desktop to the local MCP server inside Videro — an AI-native Mac video editor. Once installed, Claude can read your timeline, edit clips, generate media, and manage tracks.",
+  "long_description": "Connects Claude Desktop to the local MCP server inside Videro — an AI-native Mac video editor. Once installed, Claude can read your timeline, edit clips, add captions, and manage tracks.",
   "icon": "icon.png",
   "author": {
     "name": "Videro",

@@ -136,43 +136,6 @@ final class AppState {
         }
     }
 
-    func revealGeneratedAssetFromNotification(assetId: String?, projectURL: URL?) {
-        NSApp.activate(ignoringOtherApps: true)
-        guard let project = notificationTargetProject(assetId: assetId, projectURL: projectURL) else {
-            if activeProject == nil {
-                HomeWindowController.shared.showWindow(nil)
-            }
-            return
-        }
-
-        showEditor(for: project)
-        project.windowControllers.first?.window?.makeKeyAndOrderFront(nil)
-
-        guard let assetId,
-              let asset = project.editorViewModel.mediaAssets.first(where: { $0.id == assetId }) else {
-            return
-        }
-
-        let editor = project.editorViewModel
-        editor.mediaPanelVisible = true
-        editor.maximizedPanel = nil
-        editor.focusedPanel = .media
-        editor.selectMediaAsset(asset)
-        editor.mediaPanelRevealAssetId = assetId
-    }
-
-    private func notificationTargetProject(assetId: String?, projectURL: URL?) -> VideoProject? {
-        if let projectURL {
-            return openProjects.first { Self.sameFile($0.fileURL, projectURL) }
-        }
-        if let assetId {
-            return openProjects.first { project in
-                project.editorViewModel.mediaAssets.contains { $0.id == assetId }
-            }
-        }
-        return activeProject
-    }
-
     private static func sameFile(_ lhs: URL?, _ rhs: URL) -> Bool {
         guard let lhs else { return false }
         return lhs.standardizedFileURL.path == rhs.standardizedFileURL.path

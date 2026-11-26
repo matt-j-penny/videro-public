@@ -144,10 +144,6 @@ enum AgentModel: String, CaseIterable, Codable, Sendable {
 
     var maxOutputTokens: Int { 64_000 }
 
-    var requiresPaidHostedPlan: Bool {
-        self == .fable5 || self == .sol
-    }
-
     static func persisted(_ rawValue: String) -> AgentModel? {
         rawValue == "claude-opus-4-8" ? .opus5 : AgentModel(rawValue: rawValue)
     }
@@ -192,7 +188,6 @@ enum AgentReasoningPreferences {
 
 enum AgentRoute: Equatable, Sendable {
     case direct
-    case hosted
     case claudeCode
     case codex
     case unavailable
@@ -201,9 +196,7 @@ enum AgentRoute: Equatable, Sendable {
 enum AgentRouting {
     static func route(
         model: AgentModel,
-        credentials: AgentCredentialSnapshot,
-        hasHostedCredits: Bool,
-        hasPaidPlan: Bool
+        credentials: AgentCredentialSnapshot
     ) -> AgentRoute {
         if model.provider == .claudeCode {
             return credentials.isSignedIn(.claudeCode) ? .claudeCode : .unavailable
@@ -211,9 +204,7 @@ enum AgentRouting {
         if model.provider == .codex {
             return credentials.isSignedIn(.codex) ? .codex : .unavailable
         }
-        if !credentials[model.provider].isEmpty { return .direct }
-        if model.requiresPaidHostedPlan && !hasPaidPlan { return .unavailable }
-        return hasHostedCredits ? .hosted : .unavailable
+        return credentials[model.provider].isEmpty ? .unavailable : .direct
     }
 }
 

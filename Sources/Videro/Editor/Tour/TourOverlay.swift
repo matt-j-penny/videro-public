@@ -9,8 +9,6 @@ struct TourOverlay: View {
     private let bookendWidth: CGFloat = 600
     private let margin: CGFloat = AppTheme.Spacing.xlXxl
 
-    private static let docsURL = URL(string: "https://github.com/matt-j-penny/videro#readme")!
-
     var body: some View {
         if let step = tour.currentStep {
             GeometryReader { geo in
@@ -158,7 +156,6 @@ struct TourOverlay: View {
                 linkRow(L10n.string("Skills"), "book.closed.fill") { SettingsWindowController.shared.show(tab: .skills) }
                 linkRow(L10n.string("MCP Setup"), "puzzlepiece.extension.fill") { HelpWindowController.shared.show(tab: .mcp) }
                 linkRow(L10n.string("Keyboard Shortcuts"), "keyboard") { HelpWindowController.shared.show(tab: .shortcuts) }
-                linkRow(L10n.string("Documentation"), "book.fill") { NSWorkspace.shared.open(Self.docsURL, configuration: .init(), completionHandler: nil) }
                 linkRow(L10n.string("Settings"), "gearshape.fill") { SettingsWindowController.shared.show() }
             }
             HStack {

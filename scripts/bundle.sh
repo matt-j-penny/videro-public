@@ -202,6 +202,9 @@ if $INCLUDE_BUNDLED_SPEECH; then
   cp "$MLX_METALLIB" "$APP/Contents/Resources/mlx-swift_Cmlx.bundle/default.metallib"
 fi
 
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+ditto "$(dirname "$BIN")/Sparkle.framework" "$SPARKLE"
+
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/Videro"
 touch "$APP"
 
@@ -246,6 +249,13 @@ if [ ! -f "$PROVISION_PROFILE" ]; then
   exit 1
 fi
 cp "$PROVISION_PROFILE" "$APP/Contents/embedded.provisionprofile"
+
+echo "==> Codesigning Sparkle"
+codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$SPARKLE/Versions/B/XPCServices/Installer.xpc"
+codesign --force --options runtime --timestamp --preserve-metadata=entitlements --sign "$SIGNING_IDENTITY" "$SPARKLE/Versions/B/XPCServices/Downloader.xpc"
+for item in "$SPARKLE/Versions/B/Autoupdate" "$SPARKLE/Versions/B/Updater.app" "$SPARKLE"; do
+  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$item"
+done
 
 echo "==> Codesigning main app"
 codesign --force --options runtime --timestamp \

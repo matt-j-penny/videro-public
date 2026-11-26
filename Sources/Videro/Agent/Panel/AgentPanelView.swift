@@ -18,18 +18,6 @@ struct AgentPanelView: View {
             prompt: "Set up my multicam. Group the matching camera angles with their audio, verify sync, and leave it ready to switch."
         ),
         AgentStarterPrompt(
-            id: "generate_broll",
-            title: L10n.string("Generate B-roll"),
-            systemImage: "film",
-            prompt: "Generate B-roll that fits this edit. Find moments that need cutaways, create matching shots, and place them where they support the story."
-        ),
-        AgentStarterPrompt(
-            id: "score_timeline",
-            title: L10n.string("Score my timeline"),
-            systemImage: "music.note",
-            prompt: "Generate music for this timeline. Match the mood and length, then place it on an audio track synced to the edit."
-        ),
-        AgentStarterPrompt(
             id: "cut_to_beat",
             title: L10n.string("Cut to the beat"),
             systemImage: "metronome",
@@ -151,7 +139,6 @@ struct AgentPanelView: View {
                 } label: {
                     Text(verbatim: model.displayName)
                 }
-                .disabled(!service.canSelectModel(model))
             }
         } label: {
             footerPickerLabel(service.model.displayName) {
@@ -365,7 +352,7 @@ struct AgentPanelView: View {
     private func errorCTA(for error: AgentServiceError?) -> ErrorCTA? {
         guard let error else { return nil }
         switch error {
-        case .unauthenticated, .insufficientCredits, .unavailable:
+        case .unavailable:
             return ErrorCTA(title: L10n.string("Open Settings")) {
                 SettingsWindowController.shared.show(tab: .agent)
             }
@@ -376,9 +363,7 @@ struct AgentPanelView: View {
 
     private func errorMessage(_ error: AgentServiceError) -> String {
         switch error {
-        case .unauthenticated:
-            L10n.string("Add your own API key in Settings to use AI chat.")
-        case .insufficientCredits(let message), .upstream(let message):
+        case .upstream(let message):
             message
         case .unavailable(let model):
             model.provider.chatPresentation.unavailableMessage

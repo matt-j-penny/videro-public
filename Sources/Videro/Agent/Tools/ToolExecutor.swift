@@ -262,7 +262,7 @@ final class ToolExecutor {
     private static func canReadInactiveProject(_ tool: ToolName) -> Bool {
         switch tool {
         case .getTimeline, .inspectTimeline, .getMedia, .inspectMedia, .searchMedia,
-             .getMulticam, .getTranscript, .detectBeats, .inspectColor, .listModels:
+             .getMulticam, .getTranscript, .detectBeats, .inspectColor:
             true
         default:
             false
@@ -366,12 +366,7 @@ final class ToolExecutor {
         case .addCaptions:   return try await addCaptions(editor, args)
         case .exportProject: return try await exportProject(editor, args)
         case .manageExports: return try manageExports(editor, args)
-        case .generateVideo: return try generate(editor, args, type: .video)
-        case .generateImage: return try generate(editor, args, type: .image)
-        case .generateAudio: return try await generateAudio(editor, args)
-        case .upscaleMedia:  return try upscaleMedia(editor, args)
         case .importMedia:   return try await importMedia(editor, args)
-        case .listModels:    return listModels(args)
         case .editingProfiles: return editingProfiles(args)
         case .organizeMedia: return try organizeMedia(editor, args)
         case .setProjectSettings: return try setProjectSettings(editor, args)

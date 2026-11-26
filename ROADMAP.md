@@ -17,6 +17,10 @@ These are the next things to work on, in this order.
 - **Windows version.** Make Videro available on Windows as well as Mac.
 - **Storyboard button.** A button that builds the storyboard for you, with the storyboard viewable inside Videro.
 - **Personal styles.** Your own editing styles built into Videro, so you can pick one and apply it.
+- **Record clicks in screen recordings.** Capture when and where each click happens while screen recording, so we know when and where to zoom.
+- **Draw on screen while recording.** Draw on the screen during a screen recording and have the drawing captured in the recording.
+- **Replace the GitHub links.** The GitHub repo is now private, so the app's Send Feedback menu item, the Report a Problem button and the tour's Documentation link were removed. Give them new homes that don't depend on GitHub.
+- **Bug reporting.** Set up a way for people to report bugs from inside Videro, now that GitHub issues aren't public.
 
 ## Done
 

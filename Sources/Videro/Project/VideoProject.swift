@@ -454,7 +454,6 @@ class VideoProject: NSDocument {
             restoreAssetsFromManifest()
         }
         editorViewModel.enhancePendingDenoises()
-        if editorViewModel.markSpeakers { editorViewModel.identifySpeakers() }
 
         let editorView = EditorView()
             .environment(editorViewModel)
@@ -655,11 +654,6 @@ class VideoProject: NSDocument {
                     }
                     continue
                 }
-                if asset.isRecoveringGeneration {
-                    asset.generationStatus = .generating
-                    manifestUpdates.append(asset)
-                    continue
-                }
                 Log.project.warning("restore: media file missing id=\(candidate.id) name=\(candidate.name) path=\(candidate.url.path)")
                 missing += 1
                 missingRefs.insert(candidate.id)
@@ -673,7 +667,7 @@ class VideoProject: NSDocument {
                 asset.generationStatus = .none
                 manifestUpdates.append(asset)
             }
-            if asset.generationStatus != .none, !asset.canResumeGeneration {
+            if asset.generationStatus != .none {
                 asset.generationStatus = .none
                 manifestUpdates.append(asset)
             }
@@ -688,7 +682,6 @@ class VideoProject: NSDocument {
 
         editorViewModel.updateManifestMetadata(for: manifestUpdates)
         editorViewModel.missingMediaRefs = missingRefs
-        editorViewModel.generationService.resumePendingGenerations(editor: editorViewModel)
         Log.project.notice(
             "restore ok restored=\(restored) missing=\(missing)",
             telemetry: "Media restored",

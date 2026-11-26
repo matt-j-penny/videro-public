@@ -7,7 +7,7 @@ struct UpdateSidebarCard: View {
     var body: some View {
         if updater.updateAvailable {
             Button {
-                updater.openDownloadPage()
+                updater.installUpdate()
             } label: {
                 HStack(spacing: AppTheme.Spacing.sm) {
                     VStack(alignment: .leading, spacing: AppTheme.Spacing.xxs) {
@@ -49,7 +49,7 @@ struct UpdateProjectBadge: View {
     var body: some View {
         if updater.updateAvailable {
             Button {
-                updater.openDownloadPage()
+                updater.installUpdate()
             } label: {
                 Label(L10n.string("Update"), systemImage: "arrow.down.circle.fill")
                     .titlebarCapsule(

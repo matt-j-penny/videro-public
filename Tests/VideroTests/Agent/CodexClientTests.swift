@@ -74,12 +74,11 @@ struct CodexClientTests {
         #expect(AgentModel.codexSol.codexModelID == "gpt-6.2-sol")
         #expect(!AgentProvider.apiKeyProviders.contains(.codex))
         let route = AgentRouting.route(
-            model: .codexSol, credentials: AgentCredentialSnapshot(), hasHostedCredits: false, hasPaidPlan: false
+            model: .codexSol, credentials: AgentCredentialSnapshot()
         )
         #expect(route == .unavailable)
         let signedIn = AgentRouting.route(
-            model: .codexSol, credentials: AgentCredentialSnapshot(signedInSubscriptions: [.codex]),
-            hasHostedCredits: false, hasPaidPlan: false
+            model: .codexSol, credentials: AgentCredentialSnapshot(signedInSubscriptions: [.codex])
         )
         #expect(signedIn == .codex)
     }

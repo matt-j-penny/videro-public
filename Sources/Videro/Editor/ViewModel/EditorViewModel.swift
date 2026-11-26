@@ -7,24 +7,6 @@ final class PreviewPlayheadState {
     var sourceFrame: Int = 0
 }
 
-struct PendingPanelSeed {
-    let asset: MediaAsset
-    let stored: GenerationInput
-}
-
-struct PendingAudioPlacement {
-    let startFrame: Int
-    let spanSeconds: Double
-    let actionName: String
-}
-
-struct PendingTransitionPlacement {
-    let timelineId: String
-    let trackIndex: Int
-    let gapStartFrame: Int
-    let gapLengthFrames: Int
-}
-
 @Observable
 @MainActor
 final class EditorViewModel {
@@ -94,16 +76,11 @@ final class EditorViewModel {
     var denoiseFailed: Set<String> = []
     var denoiseBaked: Set<String> = []
     var speechAnalyzingCount: Int = 0
-    var speakerRegistry: [SpeakerRegistryEntry] = []
     var multicamGroups: [MulticamSource] = [] {
         didSet {
             if multicamGroups != oldValue { deadAirMaskCache.reset() }
         }
     }
-    var speakerAssignments: [String: [String: Int]] = [:]
-    var speakerIdentifyPhase: String?
-    var speakerIdentifyInFlight: Bool { speakerIdentifyPhase != nil }
-    var speakerIdentifyError: String?
 
     // MARK: - Panel focus
 
@@ -169,19 +146,6 @@ final class EditorViewModel {
     var isScrubbing: Bool = false
     var toolMode: ToolMode = .pointer
     var showExportDialog: Bool = false
-    var showGenerationPanel: Bool = false {
-        didSet {
-            if showGenerationPanel && !oldValue { showMediaPanelMediaTab() } else if !showGenerationPanel && oldValue { clearPendingGenerationPanelState() }
-        }
-    }
-    /// AIEditTab input consumed by GenerationView.
-    var pendingPanelSeed: PendingPanelSeed?
-    var pendingEditReplacementClipId: String?
-    var pendingEditTrimmedSource: TrimmedSource?
-    var pendingEditAudioPlacement: PendingAudioPlacement?
-    var pendingEditTransitionPlacement: PendingTransitionPlacement?
-    /// Clip ids currently awaiting an AI-generated replacement.
-    var pendingReplacements: Set<String> = []
     var agentActivity = AgentActivityHighlight()
     @ObservationIgnored var agentActivityClearTask: Task<Void, Never>?
     var cropEditingActive: Bool = false
@@ -231,7 +195,6 @@ final class EditorViewModel {
         manifest: { MediaManifest() }, projectURL: { nil }
     )
 
-    let generationService = GenerationService()
     let agentService = AgentService()
     var markerRequestRun: MarkerRequestRun?
 
@@ -283,14 +246,6 @@ final class EditorViewModel {
         }
     }
 
-    var markSpeakers: Bool = {
-        UserDefaults.standard.object(forKey: "markSpeakers") as? Bool ?? true
-    }() {
-        didSet {
-            UserDefaults.standard.set(markSpeakers, forKey: "markSpeakers")
-            syncSpeakerColors()
-        }
-    }
 
     // MARK: - Media panel navigation routing
 
@@ -777,7 +732,6 @@ final class EditorViewModel {
         for i in timeline.tracks.indices {
             timeline.tracks[i].clips.removeAll { $0.id == id }
         }
-        pendingReplacements.remove(id)
     }
 
 }

@@ -4,7 +4,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case general
     case appearance
     case profiles
-    case models
     case agent
     case skills
     case storage
@@ -16,7 +15,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: return L10n.key("General")
         case .appearance: return L10n.key("Appearance")
         case .profiles: return L10n.key("Profiles")
-        case .models: return L10n.key("Models")
         case .agent: return "Agent"
         case .skills: return L10n.key("Skills")
         case .storage: return L10n.key("Storage")
@@ -28,7 +26,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: return "gearshape"
         case .appearance: return "sun.max"
         case .profiles: return "slider.horizontal.3"
-        case .models: return "square.stack.3d.up"
         case .agent: return "paperplane"
         case .skills: return "book.closed"
         case .storage: return "internaldrive"
@@ -120,8 +117,6 @@ private struct SettingsDetail: View {
                                 AppearancePane()
                             case .profiles:
                                 ProfilesPane()
-                            case .models:
-                                ModelsPane()
                             case .agent:
                                 AgentPane()
                             case .skills:

@@ -457,7 +457,6 @@ enum AppTheme {
     enum Settings {
         static let sidebarWidth: CGFloat = 220
         static let contentMaxWidth: CGFloat = 640
-        static let creditInputWidth: CGFloat = 56
         static let skillsSearchWidth: CGFloat = 260
         static let skillRowIconFrame: CGFloat = 42
         static let skillStatusWidth: CGFloat = 124
@@ -517,16 +516,10 @@ enum AppTheme {
     enum GenerationPanel {
         static let typeTabWidth: CGFloat = IconSize.xl + Spacing.lg
         static let minimumWidthAdjustment: CGFloat = typeTabWidth + Spacing.xxl
-        static let mediaAreaMinHeight: CGFloat = 60
-        static let loadingHeight: CGFloat = 180
-        static let promptMinHeight: CGFloat = 40
-        static let referenceTileWidth: CGFloat = 72
-        static let referenceTileHeight: CGFloat = 48
     }
 
     enum MediaPanel {
         static let contextRowHeight: CGFloat = IconSize.smMd
-        static let speakerNameFieldWidth: CGFloat = 96
         static let captionIndexTimecodeWidth: CGFloat = 68
         static let captionIndexDurationWidth: CGFloat = 28
         static let transcriptSourceMenuWidth: CGFloat = 116

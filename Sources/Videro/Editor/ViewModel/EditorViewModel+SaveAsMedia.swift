@@ -25,7 +25,7 @@ extension EditorViewModel {
             folderId: asset.folderId,
             sourceId: assetId
         ) { destURL in
-            _ = try await AudioTrackExtractor.extract(sourceURL: sourceURL, destURL: destURL)
+            try await AudioTrackExtractor.extract(sourceURL: sourceURL, destURL: destURL)
         }
     }
 

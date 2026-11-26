@@ -63,9 +63,7 @@ final class AgentService {
     var route: AgentRoute {
         AgentRouting.route(
             model: model,
-            credentials: credentials,
-            hasHostedCredits: AccountService.shared.isSignedIn && AccountService.shared.hasCredits,
-            hasPaidPlan: AccountService.shared.isPaid
+            credentials: credentials
         )
     }
 
@@ -79,9 +77,7 @@ final class AgentService {
         let connected = Set(AgentModel.allCases.filter {
             AgentRouting.route(
                 model: $0,
-                credentials: credentials,
-                hasHostedCredits: AccountService.shared.isSignedIn && AccountService.shared.hasCredits,
-                hasPaidPlan: AccountService.shared.isPaid
+                credentials: credentials
             ) != .unavailable
         })
         guard !connected.isEmpty else { return AgentModel.allCases }
@@ -94,12 +90,6 @@ final class AgentService {
         case .claudeCode, .codex: !credentials.isSignedIn(candidate.provider)
         case .anthropic, .openAI: false
         }
-    }
-
-    func canSelectModel(_ candidate: AgentModel) -> Bool {
-        !candidate.requiresPaidHostedPlan
-            || AccountService.shared.isPaid
-            || !credentials[candidate.provider].isEmpty
     }
 
     func isSignedIn(_ provider: AgentProvider) -> Bool {
@@ -130,17 +120,13 @@ final class AgentService {
 
         switch AgentRouting.route(
             model: settings.model,
-            credentials: credentials,
-            hasHostedCredits: AccountService.shared.isSignedIn && AccountService.shared.hasCredits,
-            hasPaidPlan: AccountService.shared.isPaid
+            credentials: credentials
         ) {
         case .direct:
             return BYOKClient(
                 apiKey: credentials[settings.model.provider],
                 settings: settings
             )
-        case .hosted:
-            return VideroClient(settings: settings)
         case .claudeCode:
             return ClaudeCodeClient(settings: settings)
         case .codex:

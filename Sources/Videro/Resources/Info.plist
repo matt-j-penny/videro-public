@@ -73,6 +73,14 @@
 	<string>26.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://pub-8ea2e2a410e34329b7a8ea6a86d44f8c.r2.dev/videro/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>LQ44SWogOPSg27sv+ojsldB209c9JSylV9n6aglY2Xk=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>3600</integer>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

@@ -164,16 +164,15 @@ struct ClaudeCodeClientTests {
         #expect(AgentModel.claudeCodeSonnet.provider == .claudeCode)
         #expect(!AgentProvider.apiKeyProviders.contains(.claudeCode))
         let route = AgentRouting.route(
-            model: .claudeCodeSonnet, credentials: AgentCredentialSnapshot(), hasHostedCredits: false, hasPaidPlan: false
+            model: .claudeCodeSonnet, credentials: AgentCredentialSnapshot()
         )
         #expect(route == .unavailable)
         let signedIn = AgentRouting.route(
-            model: .claudeCodeSonnet, credentials: AgentCredentialSnapshot(signedInSubscriptions: [.claudeCode]),
-            hasHostedCredits: false, hasPaidPlan: false
+            model: .claudeCodeSonnet, credentials: AgentCredentialSnapshot(signedInSubscriptions: [.claudeCode])
         )
         #expect(signedIn == .claudeCode)
         let keyed = AgentRouting.route(
-            model: .sonnet5, credentials: AgentCredentialSnapshot(), hasHostedCredits: false, hasPaidPlan: false
+            model: .sonnet5, credentials: AgentCredentialSnapshot()
         )
         #expect(keyed == .unavailable)
     }

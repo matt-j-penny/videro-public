@@ -15,7 +15,6 @@ extension ToolName {
         .removeWords, .removeSilence,
         .addTexts, .updateText, .addCaptions,
         .applyColor, .applyEffect, .setMasks, .setSpeedRamp, .denoiseAudio,
-        .generateAudio,
     ]
 
     var publishesTimelineChanges: Bool {

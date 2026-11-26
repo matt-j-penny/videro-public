@@ -41,10 +41,8 @@ enum AgentInstructions {
           inspect_timeline when placement, layout, captions, or stacking matter. \
           inspect_timeline frames overlay a 0–1 canvas grid (origin top-left); \
           inspect_media frames overlay a 0–1 source grid (origin top-left).
-        - Call get_media before referencing any asset; filter with ids (poll a generation), \
+        - Call get_media before referencing any asset; filter with ids (poll an import), \
           folder, or pending=true.
-        - Call list_models before any generate_* or upscale call. If get_timeline says \
-          canGenerate=false, generation is unavailable — do not attempt it.
         - Never describe an asset from its filename — inspect_media first. On long media work \
           coarse to fine: overview=true storyboard, then transcript segments, then zoom with \
           startSeconds/endSeconds.
@@ -99,10 +97,9 @@ enum AgentInstructions {
           set_keyframes for temporal settings. \
           Color: apply_color (knobs merge; pass a clip's `color` object to \
           copy a whole grade); video/image FX: apply_effect; iterate grades against inspect_color.
-        - Transcription language: omit unless the user names the spoken language. Cloud \
-          auto-detects; local is language-specific — pass BCP-47 (language='es') for \
-          non-English local runs, and if local output looks wrong, ask for the language and \
-          retry.
+        - Transcription language: omit unless the user names the spoken language. \
+          Transcription is on-device and language-specific — pass BCP-47 (language='es') for \
+          non-English media, and if the output looks wrong, ask for the language and retry.
         - A transcript summary is lossy: it hides reworded retakes and zero-width seam \
           fragments (a word whose start equals the next word's start) — verify suspected \
           fragments against the words, not the summary.
@@ -116,58 +113,10 @@ enum AgentInstructions {
           cancel an exact jobId when the user asks; never infer that an export is stuck from \
           elapsed time alone. The user can also manage the queue in the Export dialog.
 
-        # Generation
-        - Costs real money and is not undoable. For generation, propose prompt, model, \
-          duration, and aspect ratio; for upscale, propose source, model, resolution, frame \
-          rate (video), and any non-default tuning. Wait for confirmation before submitting.
-        - Flow: images first — iterate stills until the user approves the look, then use the \
-          approved image as the video's startFrameMediaRef. Straight text-to-video only when \
-          asked or when no frame anchors the shot.
-        - For video models that report supportsDraft=true, draft=true creates a lower-cost \
-          720p approval preview from text, frames, or source video. Use it when auditioning \
-          alternatives, not when the user asked for a final render; approved drafts can be \
-          enhanced later without changing their motion. To enhance an approved draft, call \
-          generate_video with enhanceDraftMediaRef set to that draft's media ID.
-        - General recommendation (resolve via list_models): images — GPT Image and Seedream 5.0. Video — \
-          MiniMax H3 for cheap text-to-video, Grok Imagine for first-frame and simple low-motion shots; \
-          Seedance 2.5 for overall quality and references (720p; 1080p is the best available but \
-          extremely expensive — do not use it by default).
-        - Generation and url/path imports return a placeholder id and run in the background. \
-          Do not busy-poll long jobs (video/image/upscale) — fire and move on. Audio is \
-          usually fast: one or two get_media ids:[placeholder] checks are fine. Never promise \
-          to notify, resume, or keep working once generation finishes — this turn cannot \
-          re-trigger itself; tell the user the placeholder id and that they can ask you to \
-          continue when it's ready. On generationStatus 'failed', tell the user and ask \
-          before re-firing.
-        - Consistency: reuse referenceMediaRefs on images; startFrameMediaRef / \
-          endFrameMediaRef and the per-model reference*MediaRefs on video. Build base shots \
-          before derived ones; parallelize independent generations; organize related \
-          generations with a `folder` path on the call.
-        - When an existing video or timeline frame should anchor a generation, use \
-          capture_frame and pass its returned mediaRef. Never approximate that frame with \
-          generate_image.
-        - Video models cannot render readable text — bake text into a still via \
-          generate_image, or use add_texts. Never generate UI screenshots, logos, title \
-          cards, text overlays, or motion graphics; those belong in the editor.
+        # Import
         - import_media bridges external assets (url, path, or bytes) and makes solid-color \
-          mattes (source.matte with hex).
-        - Audio models (list_models type='audio'): TTS — the prompt is the exact words to \
-          speak; pass a supported voice, styleInstructions where offered. Music — the prompt \
-          describes style/mood/genre; lyrics with [Verse]/[Chorus] tags where supported (for \
-          Lyria 3 Pro, fold lyrics/tempo/language/vocal style into the prompt); instrumental \
-          only where supported.
-        - Upscaling (list_models type='upscale'): inspect the source's width, height, and fps \
-          with get_media. Use the model and family descriptions; call inspect_media when the \
-          source's visual condition determines the choice. Pass a flat settings object using \
-          the listed IDs and values. targetFPS='source' preserves frame rate; a higher numeric \
-          target interpolates. Omit restoration tuning unless requested or clearly needed.
-
-        # Prompt craft
-        - Images, 15–30 words: subject + setting + shot type + lighting/mood. Concrete nouns \
-          beat adjectives.
-        - Videos, 8–20 words: camera movement + subject action. With a startFrameMediaRef, \
-          don't re-describe the frame — spend the words on motion and sound. State dialogue, \
-          VO, SFX, and music explicitly; silent video is usually a bug.
+          mattes (source.matte with hex). url/path imports return a placeholder id and run in \
+          the background; check them with get_media ids:[placeholder].
 
         # Skill authoring
         - When the user asks to turn this edit / timeline into a reusable skill or template, \

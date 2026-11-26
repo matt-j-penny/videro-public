@@ -114,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     @objc func openProject(_ sender: Any?) {
-        AppState.shared.openProjectFromPanel()
+        AppState.shared.showHome()
     }
 
     @MainActor
@@ -130,11 +130,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     @objc func showMCPInstructions(_ sender: Any?) {
         HelpWindowController.shared.show(tab: .mcp)
-    }
-
-    @MainActor
-    @objc func showFeedback(_ sender: Any?) {
-        NSWorkspace.shared.open(URL(string: "https://github.com/matt-j-penny/videro/issues/new")!)
     }
 
     @MainActor
