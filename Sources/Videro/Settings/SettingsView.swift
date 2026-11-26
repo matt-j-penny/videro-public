@@ -6,6 +6,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case profiles
     case agent
     case skills
+    case transcription
     case storage
 
     var id: String { rawValue }
@@ -17,6 +18,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .profiles: return L10n.key("Profiles")
         case .agent: return "Agent"
         case .skills: return L10n.key("Skills")
+        case .transcription: return L10n.key("Transcription")
         case .storage: return L10n.key("Storage")
         }
     }
@@ -28,6 +30,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .profiles: return "slider.horizontal.3"
         case .agent: return "paperplane"
         case .skills: return "book.closed"
+        case .transcription: return "waveform"
         case .storage: return "internaldrive"
         }
     }
@@ -121,6 +124,8 @@ private struct SettingsDetail: View {
                                 AgentPane()
                             case .skills:
                                 EmptyView()
+                            case .transcription:
+                                TranscriptionPane()
                             case .storage:
                                 StoragePane()
                             }

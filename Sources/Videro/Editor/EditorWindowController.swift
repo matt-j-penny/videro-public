@@ -8,6 +8,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private nonisolated(unsafe) var keyMonitor: Any?
     private nonisolated(unsafe) var mouseMonitor: Any?
     private nonisolated(unsafe) var endEditingObserver: Any?
+    private nonisolated(unsafe) var resignActiveObserver: Any?
+    private var markerKeyDown = false
+    private var markerKeyHold: Task<Void, Never>?
 
     init(editorViewModel: EditorViewModel, window: NSWindow) {
         self.editorViewModel = editorViewModel
@@ -25,12 +28,23 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         if let endEditingObserver { NotificationCenter.default.removeObserver(endEditingObserver) }
+        if let resignActiveObserver { NotificationCenter.default.removeObserver(resignActiveObserver) }
     }
 
     func installKeyMonitor() {
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, self.window?.isKeyWindow == true else { return event }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
+            guard let self else { return event }
+            // The marker editor takes key focus on press, so a held M is followed into any window.
+            if self.markerKeyDown, self.handleHeldMarkerKey(event) { return nil }
+            guard event.type == .keyDown, self.window?.isKeyWindow == true else { return event }
             return self.handleKeyDown(event) ? nil : event
+        }
+
+        // A key-up never arrives once the app loses focus, so treat that as the release.
+        resignActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.endMarkerKeyPress() }
         }
 
         mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
@@ -129,12 +143,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             }
             return true
 
-        case 46: // M key
-            if mods.intersection([.command, .option, .control]).isEmpty {
-                _ = editorViewModel.addTimelineMarkerAtSelection()
-                return true
-            }
-            return false
+        case 46: // M key: press adds a marker, holding dictates its name
+            guard mods.intersection([.command, .option, .control]).isEmpty else { return false }
+            if !event.isARepeat { beginMarkerKeyPress() }
+            return true
 
         case 8: // C key
             if !cmd {
@@ -242,6 +254,47 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
         default:
             return false
+        }
+    }
+
+    private func handleHeldMarkerKey(_ event: NSEvent) -> Bool {
+        switch (event.type, event.keyCode) {
+        case (.keyDown, 46):
+            return true
+        case (.keyUp, 46):
+            endMarkerKeyPress()
+            return true
+        case (.keyDown, 53):
+            markerKeyHold?.cancel()
+            markerKeyHold = nil
+            markerKeyDown = false
+            editorViewModel.cancelVoiceMarker()
+            return false
+        default:
+            return false
+        }
+    }
+
+    private func beginMarkerKeyPress() {
+        markerKeyDown = true
+        guard let id = editorViewModel.addTimelineMarkerAtSelection()?.id else { return }
+        let delay = VoiceMarkerSettings.holdDelay
+        markerKeyHold = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, !Task.isCancelled else { return }
+            self.markerKeyHold = nil
+            self.editorViewModel.beginVoiceMarker(markerId: id)
+        }
+    }
+
+    private func endMarkerKeyPress() {
+        guard markerKeyDown else { return }
+        markerKeyDown = false
+        if let hold = markerKeyHold {
+            hold.cancel()
+            markerKeyHold = nil
+        } else {
+            editorViewModel.finishVoiceMarker()
         }
     }
 

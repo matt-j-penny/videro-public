@@ -221,6 +221,11 @@ enum AppTheme {
         static let editorWidth: CGFloat = 320
         static let timeFieldWidth: CGFloat = 82
         static let commentsHeight: CGFloat = 54
+        static let voiceRecordingColor = Color(red: 1, green: 0.27, blue: 0.23)
+        static let voiceBorderMinWidth: CGFloat = 1.5
+        static let voiceBorderMaxWidth: CGFloat = 5
+        static let voiceGlowMaxRadius: CGFloat = 14
+        static let voiceLevelFloorDb: Float = -50
         static let presetColors = [
             "#4094FF", "#40CCE6", "#40BF5C", "#F2C72E", "#FF8C26", "#E64040", "#F259A6",
             "#A666F2", "#8CBFFF", "#73E6B8", "#A6D936", "#C79E6B", "#D1D1D1",
@@ -578,6 +583,7 @@ enum AppTheme {
         static let hover: Double = 0.15
         static let transition: Double = 0.2
         static let pulse: Double = 0.8
+        static let voiceLevel: Double = 0.12
         static let slipPreviewRefresh: Duration = .milliseconds(67)
         static let agentChangeHighlightHold: Double = 1.0
         static let agentChangeHighlightFade: Double = 0.3

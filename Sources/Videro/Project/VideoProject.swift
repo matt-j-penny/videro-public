@@ -422,6 +422,7 @@ class VideoProject: NSDocument {
     // MARK: - Close
 
     override func close() {
+        editorViewModel.cancelVoiceMarker()
         super.close()
         DispatchQueue.main.async {
             if AppState.shared.activeProject === self {

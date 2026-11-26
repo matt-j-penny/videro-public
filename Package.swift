@@ -56,6 +56,11 @@ let package = Package(
                     package: "speech-swift",
                     condition: .when(traits: ["BundledSpeech"])
                 ),
+                .product(
+                    name: "ParakeetASR",
+                    package: "speech-swift",
+                    condition: .when(traits: ["BundledSpeech"])
+                ),
             ],
             path: "Sources/Videro",
             exclude: [

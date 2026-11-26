@@ -54,7 +54,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Videro records your camera when you include it in a recording.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Videro records your microphone when you include it in a recording.</string>
+	<string>Videro records your microphone when you include it in a recording or dictate a voice marker.</string>
 	<key>CFBundleExecutable</key>
 	<string>Videro</string>
 	<key>CFBundleIconFile</key>

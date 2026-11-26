@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         HomeWindowController.shared.showWindow(nil)
         SkillStore.shared.startSkillSync()
+        Task { await ParakeetModelStore.shared.refresh() }
         Task.detached(priority: .utility) {
             Project.ensureStorageDirectory()
         }

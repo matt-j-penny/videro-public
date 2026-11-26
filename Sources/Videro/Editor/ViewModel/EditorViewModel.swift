@@ -117,6 +117,9 @@ final class EditorViewModel {
     var selectedTimelineRange: TimelineRangeSelection?
     var selectedTimelineMarkerIds: Set<String> = []
     var timelineMarkerPreview: TimelineMarker?
+    @ObservationIgnored let voiceMarkerActivity = VoiceMarkerActivity()
+    @ObservationIgnored var voiceMarkerSession: VoiceMarkerSession?
+    @ObservationIgnored var presentedTimelineMarkerEditorId: String?
     var selectedMediaAssetIds: Set<String> = []
     var selectedFolderIds: Set<String> = []
     var selectedTimelineIds: Set<String> = []

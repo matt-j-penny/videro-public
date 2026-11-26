@@ -104,6 +104,7 @@ extension EditorViewModel {
         selectedTimelineRange = nil
         selectedTimelineMarkerIds = []
         timelineMarkerPreview = nil
+        cancelVoiceMarker()
         pendingSwapClipId = nil
         pendingSwapTargetClipIds = []
         clearAgentActivity()

@@ -414,16 +414,19 @@ final class TimelineView: NSView, NSPopoverDelegate {
                     self?.needsDisplay = true
                 },
                 onDraftChange: { [weak self] draft in self?.pendingMarkerDraft = draft },
-                onDismiss: { [weak self] in self?.dismissMarkerEditor() }
+                onDismiss: { [weak self] in self?.dismissMarkerEditor() },
+                onReturnFocus: { [weak self] in self?.window?.makeKey() }
             )
             .environment(editor)
         )
         markerPopover = popover
+        editor.presentedTimelineMarkerEditorId = id
         popover.show(relativeTo: anchor, of: self, preferredEdge: .minY)
     }
 
     private func dismissMarkerEditor() {
         editor.timelineMarkerPreview = nil
+        editor.presentedTimelineMarkerEditorId = nil
         markerPopover?.close()
         needsDisplay = true
     }
@@ -444,6 +447,7 @@ final class TimelineView: NSView, NSPopoverDelegate {
               closed === markerPopover else { return }
         commitPendingMarkerDraft()
         editor.timelineMarkerPreview = nil
+        editor.presentedTimelineMarkerEditorId = nil
         markerPopover = nil
         needsDisplay = true
     }
