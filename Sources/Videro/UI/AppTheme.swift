@@ -12,6 +12,10 @@ enum AppTheme {
     // MARK: - Backgrounds
 
     enum Background {
+        static let canvas = AppTheme.adaptive(
+            light: NSColor(red: 226/255, green: 225/255, blue: 221/255, alpha: 1),
+            dark: NSColor(red: 13/255, green: 13/255, blue: 15/255, alpha: 1)
+        )
         static let base = AppTheme.adaptive(
             light: NSColor(red: 241/255, green: 240/255, blue: 237/255, alpha: 1),
             dark: NSColor(red: 24/255, green: 25/255, blue: 28/255, alpha: 1)
@@ -32,6 +36,7 @@ enum AppTheme {
         /// Alias — empty media slot is a raised plate.
         static let placeholder = raised
 
+        static var canvasColor: Color { Color(canvas) }
         static var baseColor: Color { Color(base) }
         static var surfaceColor: Color { Color(surface) }
         static var raisedColor: Color { Color(raised) }

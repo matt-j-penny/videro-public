@@ -18,7 +18,7 @@ enum Layout {
     static let panelHeaderHeight: CGFloat = AppTheme.IconSize.xl
     static let toolbarHeight: CGFloat = AppTheme.IconSize.mdLg + AppTheme.Spacing.sm * 2
 
-    static let panelGap: CGFloat = 5
+    static let panelGap: CGFloat = 8
 
     // Timeline
     static let timelineMinHeight: CGFloat = 100

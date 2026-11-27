@@ -31,7 +31,7 @@ private final class PanelDividerSplitView: NSSplitView {
     override func drawDivider(in rect: NSRect) {
         guard showsDivider else { return }
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            AppTheme.Border.panel.setFill()
+            AppTheme.Background.canvas.setFill()
             rect.fill()
         }
     }
@@ -393,13 +393,16 @@ final class EditorSplitViewController: PaddedDividerSplitViewController {
                 .environment(editor)
                 .appLocalization()
                 .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-                .background {
-                    AppTheme.Background.surfaceColor
-                        .ignoresSafeArea(edges: .top)
-                }
+                .background(AppTheme.Background.surfaceColor)
+                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.md, style: .continuous))
                 .overlay {
                     PanelFocusRing(panel: panel)
                         .allowsHitTesting(false)
+                }
+                .padding(Layout.panelGap / 2)
+                .background {
+                    AppTheme.Background.canvasColor
+                        .ignoresSafeArea(edges: .top)
                 }
         )
         hc.sizingOptions = []
@@ -485,7 +488,7 @@ private struct PanelFocusRing: View {
     private var isFocused: Bool { editor.focusedPanel == panel }
 
     var body: some View {
-        Rectangle()
+        RoundedRectangle(cornerRadius: AppTheme.Radius.md, style: .continuous)
             .strokeBorder(AppTheme.Accent.brand, lineWidth: AppTheme.BorderWidth.thin)
             .opacity(isFocused ? AppTheme.Opacity.strong : 0)
             .animation(.easeOut(duration: AppTheme.Anim.transition), value: isFocused)
@@ -504,10 +507,8 @@ private final class EditorTitlebarFillView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            AppTheme.Background.base.setFill()
+            AppTheme.Background.canvas.setFill()
             bounds.fill()
-            AppTheme.Border.panel.setFill()
-            NSRect(x: 0, y: 0, width: bounds.width, height: AppTheme.BorderWidth.thin).fill()
         }
     }
 

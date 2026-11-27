@@ -1,59 +1,36 @@
 import SwiftUI
 
 struct TitleTabBar: View {
-    struct Item: Identifiable {
-        let titleKey: String
-        let systemImage: String
-
-        var id: String { titleKey }
-    }
-
-    let items: [Item]
+    let titleKeys: [String]
     let selected: String?
     let onSelect: (String) -> Void
 
     var body: some View {
-        HStack(spacing: AppTheme.Spacing.zero) {
-            ForEach(items) { item in
-                tab(item)
+        HStack(spacing: AppTheme.Spacing.xl) {
+            ForEach(titleKeys, id: \.self) { key in
+                tab(key)
             }
+            Spacer(minLength: AppTheme.Spacing.zero)
         }
+        .padding(.horizontal, AppTheme.Spacing.lgXl)
         .panelHeaderBar()
     }
 
-    private func tab(_ item: Item) -> some View {
-        let active = selected == item.id
+    private func tab(_ titleKey: String) -> some View {
+        let active = selected == titleKey
         return Button {
-            onSelect(item.id)
+            onSelect(titleKey)
         } label: {
-            VStack(spacing: AppTheme.Spacing.xxs) {
-                Image(systemName: item.systemImage)
-                    .font(.system(
-                        size: AppTheme.FontSize.xs,
-                        weight: active ? AppTheme.FontWeight.medium : AppTheme.FontWeight.regular
-                    ))
-                    .frame(width: AppTheme.IconSize.xxs, height: AppTheme.IconSize.xxs)
-                    .accessibilityHidden(true)
-                Text(L10n.string(key: item.titleKey))
-                    .font(.system(
-                        size: AppTheme.FontSize.xxs,
-                        weight: active ? AppTheme.FontWeight.medium : AppTheme.FontWeight.regular
-                    ))
-            }
-            .lineLimit(1)
-            .foregroundStyle(active ? AppTheme.Text.primaryColor : AppTheme.Text.tertiaryColor)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(active ? AppTheme.Text.primaryColor : Color.clear)
-                    .frame(height: AppTheme.BorderWidth.thin)
-                    .offset(y: -AppTheme.BorderWidth.thin)
-            }
-            .contentShape(Rectangle())
+            Text(L10n.string(key: titleKey))
+                .font(.system(size: AppTheme.FontSize.md, weight: AppTheme.FontWeight.semibold))
+                .lineLimit(1)
+                .foregroundStyle(active ? AppTheme.Accent.brand : AppTheme.Text.secondaryColor)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .accessibilityLabel(L10n.string(key: item.titleKey))
+        .accessibilityLabel(L10n.string(key: titleKey))
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

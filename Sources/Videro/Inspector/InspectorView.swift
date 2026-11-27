@@ -57,17 +57,6 @@ struct InspectorView: View {
             case .multicam: L10n.key("Multicam")
             }
         }
-
-        var systemImage: String {
-            switch self {
-            case .text: "text.alignleft"
-            case .textAnimate: "diamond"
-            case .video: "video"
-            case .effects: "slider.horizontal.3"
-            case .audio: "waveform"
-            case .multicam: "square.grid.2x2"
-            }
-        }
     }
 
     @State private var preferredTab: ClipTab = .video
@@ -405,9 +394,7 @@ struct InspectorView: View {
 
     private func tabBar(_ tabs: [ClipTab], selectedTab: ClipTab?) -> some View {
         TitleTabBar(
-            items: tabs.map {
-                TitleTabBar.Item(titleKey: $0.titleKey, systemImage: $0.systemImage)
-            },
+            titleKeys: tabs.map(\.titleKey),
             selected: selectedTab?.titleKey
         ) { title in
             if let tab = tabs.first(where: { $0.titleKey == title }) { preferredTab = tab }

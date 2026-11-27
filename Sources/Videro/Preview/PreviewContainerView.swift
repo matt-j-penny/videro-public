@@ -145,10 +145,15 @@ struct PreviewContainerView: View {
         }
     }
 
+    // ponytail: flip to true to restore the start/frame-step/end buttons.
+    private static let showsSeekButtons = false
+
     private func transportButtons(spacing: CGFloat) -> some View {
         HStack(spacing: spacing) {
-            transportButton("backward.end.fill") { seekTo(0) }
-            transportButton("backward.frame.fill") { seekTo(playheadFrame - 1) }
+            if Self.showsSeekButtons {
+                transportButton("backward.end.fill") { seekTo(0) }
+                transportButton("backward.frame.fill") { seekTo(playheadFrame - 1) }
+            }
             transportButton(editor.isPlaying ? "pause.fill" : "play.fill") {
                 if isTimeline {
                     editor.togglePlayback()
@@ -156,8 +161,10 @@ struct PreviewContainerView: View {
                     editor.toggleSourcePlayback()
                 }
             }
-            transportButton("forward.frame.fill") { seekTo(playheadFrame + 1) }
-            transportButton("forward.end.fill") { seekTo(durationFrames) }
+            if Self.showsSeekButtons {
+                transportButton("forward.frame.fill") { seekTo(playheadFrame + 1) }
+                transportButton("forward.end.fill") { seekTo(durationFrames) }
+            }
         }
     }
 
@@ -891,7 +898,7 @@ private struct PreviewTimecodeText: View {
         let frame = isTimeline ? editor.playheadState.timelineFrame : editor.playheadState.sourceFrame
         HStack(spacing: 0) {
             Text(formatTimecode(frame: frame, fps: fps))
-                .foregroundStyle(AppTheme.Accent.timecodeColor)
+                .foregroundStyle(AppTheme.Accent.brand)
             Text(verbatim: " / ")
                 .foregroundStyle(AppTheme.Text.tertiaryColor)
             Text(durationTimecode)
