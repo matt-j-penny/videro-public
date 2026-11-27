@@ -148,7 +148,7 @@ extension ToolExecutor {
     private static let cutSnapSlackMs: Double = 80
 
     /// Peak loudness of the clip's source audio for each timeline frame it covers.
-    private func frameLoudness(_ editor: EditorViewModel, clipId: String) async -> (start: Int, frames: [Float])? {
+    func frameLoudness(_ editor: EditorViewModel, clipId: String) async -> (start: Int, frames: [Float])? {
         guard let location = editor.findClip(id: clipId) else { return nil }
         let clip = editor.timeline.tracks[location.trackIndex].clips[location.clipIndex]
         let fps = Double(editor.timeline.fps)

@@ -139,7 +139,7 @@ struct TimelineTranscript {
             if segments {
                 clipOut["segments"] = Self.segmentRows(visible, fps: fps)
             } else {
-                clipOut["words"] = visible.map { [$0.index, $0.text, $0.startFrame] }
+                clipOut["words"] = visible.map { [$0.index, $0.text, $0.startFrame, $0.endFrame] }
             }
             clipsOut.append(clipOut)
         }
@@ -152,7 +152,7 @@ struct TimelineTranscript {
         if segments {
             out["segmentFormat"] = ["firstWordIndex", "text", "start", "end"]
         } else {
-            out["wordFormat"] = ["index", "text", "start"]
+            out["wordFormat"] = ["index", "text", "start", "end"]
         }
         if totalWords > maxWords {
             out["totalWords"] = totalWords

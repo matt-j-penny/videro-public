@@ -49,6 +49,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case getTranscript = "get_transcript"
     case removeWords = "remove_words"
     case removeSilence = "remove_silence"
+    case checkCuts = "check_cuts"
     case detectBeats = "detect_beats"
 
     // Text & captions
@@ -774,7 +775,7 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .getTranscript,
-            description: "Returns the spoken transcript of the CURRENT timeline in project frames — the post-edit caption track in one call. Unlike inspect_media (which transcribes one source asset in isolation, in source seconds), this walks every audio/video clip on the timeline, maps each word through that clip's trim/speed/position, and concatenates in timeline order. Deleted ranges are gone by construction, so after cuts this always reflects what's actually audible — no stale results, no per-clip frame math. Pass trackIndex to isolate one dialogue or multicam mic track; omit it to read every eligible timeline source (multicam defaults to its master mic). Transcription runs on-device.\n\nReturns clips in timeline order, each with its words as compact [index, text, startFrame] rows (a word runs to the next word's start; the last word to its clip's end). The index is a stable, 0-based position in the requested transcript; pass it straight to remove_words to cut that word (the intuitive path for text-based editing). Indices stay stable when paged with a window. Capped at 10000 words; page with startFrame/endFrame using nextStartFrame.\n\nFor comprehension rather than cutting — summarizing, finding a topic, take selection on long media — pass granularity='segments': sentence rows [firstWordIndex, text, start, end] at a fraction of the tokens, whose firstWordIndex jumps you back into word mode for the cut window.\n\nUse for transcript-driven edits (filler-word / dead-air removal, locating a quote, take selection) and to verify what remains after cutting. To cut, prefer remove_words (give it the indices); drop to ripple_delete_ranges only for non-word-aligned spans.",
+            description: "Returns the spoken transcript of the CURRENT timeline in project frames — the post-edit caption track in one call. Unlike inspect_media (which transcribes one source asset in isolation, in source seconds), this walks every audio/video clip on the timeline, maps each word through that clip's trim/speed/position, and concatenates in timeline order. Deleted ranges are gone by construction, so after cuts this always reflects what's actually audible — no stale results, no per-clip frame math. Pass trackIndex to isolate one dialogue or multicam mic track; omit it to read every eligible timeline source (multicam defaults to its master mic). Transcription runs on-device.\n\nReturns clips in timeline order, each with its words as compact [index, text, startFrame, endFrame] rows, end exclusive. The span from one word's endFrame to the next word's startFrame is non-speech: a pause, breath, or dead air. The index is a stable, 0-based position in the requested transcript; pass it straight to remove_words to cut that word (the intuitive path for text-based editing). Indices stay stable when paged with a window. Capped at 10000 words; page with startFrame/endFrame using nextStartFrame.\n\nFor comprehension rather than cutting — summarizing, finding a topic, take selection on long media — pass granularity='segments': sentence rows [firstWordIndex, text, start, end] at a fraction of the tokens, whose firstWordIndex jumps you back into word mode for the cut window.\n\nUse for transcript-driven edits (filler-word / dead-air removal, locating a quote, take selection) and to verify what remains after cutting. To cut, prefer remove_words (give it the indices); drop to ripple_delete_ranges only for non-word-aligned spans. After cutting, run check_cuts.",
             inputSchema: objectSchema(
                 properties: [
                     "startFrame": ["type": "integer", "description": "Optional. Only return words ending after this project frame. Use with the returned nextStartFrame to page a long timeline."],
@@ -813,7 +814,7 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .removeSilence,
-            description: "Remove dead air — quiet, speech-free sections — from the timeline's audio, ripple-closing the gaps. Sections come from on-device speech detection (the same spans marked red on waveforms): non-speech runs whose level sits well below the recording's own speech level, so music beds and loud ambience are never cut. Cuts linked A/V partners and honors sync lock; the whole pass is one undoable action.\n\nOmit clipIds to process the whole timeline, or pass clip IDs from get_timeline to process only those clips. A scoped selection must include audio from exactly one track, and all selected clips must share one track or belong to one linked A/V unit. By default, this uses the current Minimum Pause and Speech Padding controls. Pass either optional value as a one-shot override without changing those controls. Use this to tighten pacing (long pauses, dead space between takes) before or instead of word-level edits: remove_silence handles pauses, remove_words handles fillers and flubbed lines. No transcript needed. If it reports no dead air, speech analysis may still be running in the background — wait a moment and retry.",
+            description: "Remove dead air — quiet, speech-free sections — from the timeline's audio, ripple-closing the gaps. Sections come from on-device speech detection (the same spans marked red on waveforms): non-speech runs whose level sits well below the recording's own speech level, so music beds and loud ambience are never cut. Cuts linked A/V partners and honors sync lock; the whole pass is one undoable action.\n\nOmit clipIds to process the whole timeline, or pass clip IDs from get_timeline to process only those clips. A scoped selection must include audio from exactly one track, and all selected clips must share one track or belong to one linked A/V unit. By default, this uses the current Minimum Pause and Speech Padding controls. Pass either optional value as a one-shot override without changing those controls. Use this to tighten pacing (long pauses, dead space between takes) before or instead of word-level edits: remove_silence handles pauses, remove_words handles fillers and flubbed lines. No transcript needed. If it reports no dead air, speech analysis may still be running in the background — wait a moment and retry. After cutting, run check_cuts to catch pauses speech detection missed.",
             inputSchema: objectSchema(
                 properties: [
                     "clipIds": [
@@ -836,6 +837,21 @@ enum ToolDefinitions {
                     ],
                 ],
                 required: []
+            )
+        ),
+        AgentTool(
+            name: .checkCuts,
+            description: "Check a cut dialogue track for bad edit points and missed pauses. Run it after remove_words, remove_silence, or any cutting pass, before calling an edit done. It measures the track's audio loudness on every frame against the recording's own levels (the same quiet threshold remove_words snaps its cuts to) and reports two lists in project frames:\n• loudCuts — edit points (trimmed clip edges) where audio is loud just before the cut ('before'), just after it ('after'), or on both sides ('both'). Speech is likely clipped mid-word there. Read the words around that frame with get_transcript, then undo and retry with different word indices; accept it only when the transcript shows the speaker ran one line straight into the next with no breath.\n• longPauses — quiet stretches at least minimumPauseSeconds long that are still on the track, as [startFrame, endFrame). Empty stretches with no clip count as quiet. Confirm with get_transcript that no word falls inside, then remove it with ripple_delete_ranges on this trackIndex, leaving about 0.1s of quiet on each side.\n\nstatus is 'clean', 'issues', or 'incomplete' when some clips' audio could not be read (unmeasuredClipIds). Read-only: it changes nothing. Each list returns at most 100 entries, with totalLoudCuts/totalLongPauses when capped.",
+            inputSchema: objectSchema(
+                properties: [
+                    "trackIndex": ["type": "integer", "description": "Audio track to check, from get_timeline. Omit to check the first audio track with clips; the result names the track checked."],
+                    "minimumPauseSeconds": [
+                        "type": "number",
+                        "minimum": SilenceRemovalSettings.minimumPauseRange.lowerBound,
+                        "maximum": SilenceRemovalSettings.minimumPauseRange.upperBound,
+                        "description": "Shortest quiet stretch to report. Omit to use the current Minimum Pause control.",
+                    ],
+                ]
             )
         ),
         AgentTool(

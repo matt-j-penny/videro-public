@@ -62,13 +62,9 @@ enum WordCutPlanner {
     /// Moves cut edges that land in loud audio to the nearest quiet frame inside their window.
     /// `loudness` is one value per timeline frame starting at `loudnessStart`.
     static func snapToQuiet(_ cuts: [Cut], loudness: [Float], loudnessStart: Int) -> [FrameRange] {
-        let sorted = loudness.sorted()
-        guard let floor = sorted.first, let peak = sorted.last, peak > floor else {
+        guard let quiet = DialogueLoudness.quietThreshold(loudness) else {
             return RippleEngine.mergeRanges(cuts.map(\.range))
         }
-        let noise = sorted[sorted.count / 50]
-        let loud = sorted[sorted.count * 95 / 100]
-        let quiet = noise + (loud - noise) * 0.25
 
         // Loudness across a cut boundary: the frame before it and the frame after it.
         func level(at frame: Int) -> Float? {

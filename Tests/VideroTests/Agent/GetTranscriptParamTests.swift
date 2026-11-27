@@ -237,7 +237,7 @@ struct GetTranscriptParamTests {
         // Words nest under clips with a hoisted wordFormat; there is no top-level words array.
         let h = ToolHarness(timeline: Fixtures.timeline())
         let json = try await h.runOK("get_transcript") as? [String: Any]
-        #expect(json?["wordFormat"] as? [String] == ["index", "text", "start"])
+        #expect(json?["wordFormat"] as? [String] == ["index", "text", "start", "end"])
         #expect(json?["clips"] is [[String: Any]])
         #expect(json?["words"] == nil)
     }
@@ -257,10 +257,11 @@ struct GetTranscriptParamTests {
         )
 
         let words = transcript.responsePayload(fps: 30, clipId: nil, startFrame: nil, endFrame: nil, maxWords: 100)
-        #expect(words["wordFormat"] as? [String] == ["index", "text", "start"])
+        #expect(words["wordFormat"] as? [String] == ["index", "text", "start", "end"])
         let rows = ((words["clips"] as? [[String: Any]])?.first?["words"]) as? [[Any]]
         #expect(rows?.count == 5)
-        #expect(rows?.first?.count == 3)
+        #expect(rows?[1][3] as? Int == 20)
+        #expect(rows?[2][2] as? Int == 60)
 
         let segs = transcript.responsePayload(fps: 30, clipId: nil, startFrame: nil, endFrame: nil, maxWords: 100, segments: true)
         let segRows = ((segs["clips"] as? [[String: Any]])?.first?["segments"]) as? [[Any]]
