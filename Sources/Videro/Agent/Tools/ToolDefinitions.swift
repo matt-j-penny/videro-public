@@ -1250,15 +1250,13 @@ enum ToolDefinitions {
             .joined(separator: "\n")
     }
 
-    /// In-app assistant only
     static let readSkill = AgentTool(
         name: .readSkill,
-        description: "Load the full instructions for one of the skills listed under # Skills in your system prompt. Call this before starting a task that matches a skill's description, then follow the returned procedure. Pass the id exactly as listed.",
+        description: "Videro's skills are step-by-step playbooks for editing tasks such as a rough cut. Call with no id to list the installed skills (id, name, description); call with an id to load that skill's full instructions. Before starting a task that matches a skill's description, load it and follow the returned procedure. Works with no project open.",
         inputSchema: objectSchema(
             properties: [
-                "id": ["type": "string", "description": "The skill id, exactly as listed under # Skills."],
-            ],
-            required: ["id"]
+                "id": ["type": "string", "description": "Optional. The skill id, exactly as listed. Omit to list skills."],
+            ]
         )
     )
 
@@ -1322,7 +1320,7 @@ enum ToolDefinitions {
         )
     )
 
-    static var mcpServer: [AgentTool] { all + [manageProject] }
+    static var mcpServer: [AgentTool] { all + [readSkill, manageProject] }
     static var inAppAgent: [AgentTool] { all + [readSkill, manageSkills] }
 
     private static func textTransformProperties() -> [String: [String: Any]] {

@@ -167,6 +167,15 @@ enum AgentInstructions {
         delivery. If a client searches tools by keyword, use those exact names.
         """
 
+    /// MCP server only
+    static let skillDiscovery: String = """
+
+        # Skills (MCP)
+        Videro ships step-by-step playbooks for editing tasks such as a rough cut. Before an \
+        editing task, or when the user asks for a Videro skill, call read_skill with no id to \
+        list them; when one matches, call read_skill with its id and follow it.
+        """
+
     /// In-app agent only
     static func skillsSection(_ index: String) -> String {
         guard !index.isEmpty else { return "" }

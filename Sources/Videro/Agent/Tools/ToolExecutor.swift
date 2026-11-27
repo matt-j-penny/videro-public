@@ -49,6 +49,7 @@ final class ToolExecutor {
     init(
         projectProvider: @escaping () -> VideoProject?,
         exportQueue: ExportQueue = .shared,
+        skillStore: SkillStore = .shared,
         visualSearchModel: any VisualSearchModelLoading = VisualModelLoader.shared
     ) {
         let project = projectProvider()
@@ -56,7 +57,7 @@ final class ToolExecutor {
         self.frontmostProjectProvider = projectProvider
         self.boundProject = project
         self.exportQueue = exportQueue
-        self.skillStore = .shared
+        self.skillStore = skillStore
         self.visualSearchModel = visualSearchModel
     }
 
@@ -113,6 +114,16 @@ final class ToolExecutor {
 
         // project tools act on AppState before editor is available
         switch tool {
+        case .readSkill:
+            let result = readSkill(args)
+            captureToolAnalytics(
+                toolName: tool.rawValue,
+                origin: origin,
+                projectId: editor?.projectId,
+                result: result,
+                started: started
+            )
+            return result
         case .editingProfiles:
             let result = editingProfiles(args)
             captureToolAnalytics(
@@ -383,11 +394,20 @@ final class ToolExecutor {
     }
 
     func readSkill(_ args: [String: Any]) -> ToolResult {
-        guard let id = args.string("id") else {
-            return .error("read_skill requires an 'id'.")
+        do {
+            try validateUnknownKeys(args, allowed: ["id"], path: "read_skill")
+        } catch {
+            return .error((error as? ToolError)?.message ?? error.localizedDescription)
+        }
+        guard let rawID = args["id"] else {
+            let skills = skillStore.skills.map { ["id": $0.id, "name": $0.name, "description": $0.description] }
+            return .ok(Self.jsonString(["skills": skills]) ?? "{}")
+        }
+        guard let id = rawID as? String, !id.isEmpty else {
+            return .error("read_skill.id: expected a non-empty skill id. Omit id to list skills.")
         }
         guard let body = skillStore.body(for: id) else {
-            return .error("Unknown skill: \(id)")
+            return .error("Unknown skill: \(id). Call read_skill with no id to list skills.")
         }
         Analytics.captureSkillRead(
             skillID: id,

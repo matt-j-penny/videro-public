@@ -38,7 +38,7 @@ final class MCPService {
             let server = Server(
                 name: "videro",
                 version: "1.0.0",
-                instructions: AgentInstructions.serverInstructions + AgentInstructions.projectNavigation,
+                instructions: AgentInstructions.serverInstructions + AgentInstructions.projectNavigation + AgentInstructions.skillDiscovery,
                 capabilities: .init(tools: .init(listChanged: true))
             )
             await Self.registerTools(on: server, executor: toolExecutor)
