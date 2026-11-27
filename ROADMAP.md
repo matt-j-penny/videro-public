@@ -21,6 +21,10 @@ These are the next things to work on, in this order.
 - **Draw on screen while recording.** Draw on the screen during a screen recording and have the drawing captured in the recording.
 - **Replace the GitHub links.** The GitHub repo is now private, so the app's Send Feedback menu item, the Report a Problem button and the tour's Documentation link were removed. Give them new homes that don't depend on GitHub.
 - **Bug reporting.** Set up a way for people to report bugs from inside Videro, now that GitHub issues aren't public.
+- **Your own templates.** Create and add your own templates, not just the ones that come with Videro.
+- **Templates in the Video Manifest.** Add templates to the Video Manifest.
+- **Any file in the chat.** Drop, paste or upload any kind of file into the chat, not just media Videro can import, so the agent can read and use it.
+- **HTML templates on the timeline.** Put HTML templates straight on the timeline as their own clip type, rendered in the background to a cached transparent video the way Lottie clips are. Re-render when the template's text or settings change, and handle its sound effects too.
 
 ## Done
 
