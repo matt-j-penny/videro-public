@@ -206,6 +206,19 @@ final class AgentService {
         mentions.append(AgentMention(displayName: displayName, timelineRange: timelineRange))
     }
 
+    func attachMention(for template: MotionTemplate, htmlURL: URL) {
+        editor?.agentPanelVisible = true
+        pruneDetachedMentions()
+        guard !mentions.contains(where: { $0.motionTemplate?.id == template.id }) else { return }
+        let mention = AgentMention(motionTemplate: AgentMotionTemplateMention(
+            id: template.id,
+            name: template.name,
+            htmlPath: htmlURL.path
+        ))
+        appendMentionToken(mention.displayName)
+        mentions.append(mention)
+    }
+
     private func pruneDetachedMentions() {
         mentions.removeAll { !draft.contains("@\($0.displayName)") }
     }

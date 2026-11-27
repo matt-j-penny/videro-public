@@ -46,6 +46,13 @@ enum AgentMentionContext {
                 entry["timelineRange"] = timelineRange.summary
                 return entry
             }
+            if let template = mention.motionTemplate {
+                entry["kind"] = "motionTemplate"
+                entry["templateId"] = template.id
+                entry["name"] = template.name
+                entry["htmlPath"] = template.htmlPath
+                return entry
+            }
 
             entry["kind"] = mention.clipId == nil ? "mediaAsset" : "timelineClip"
             if let mediaRef = mention.mediaRef {
@@ -67,6 +74,9 @@ enum AgentMentionContext {
         }
         if mentions.contains(where: { $0.referencesTimelineRange }) {
             notes.append("Entries with \"timelineRange\" refer to selected timeline time spans; their frame ranges are half-open: startFrame inclusive, endFrame exclusive.")
+        }
+        if mentions.contains(where: { $0.motionTemplate != nil }) {
+            notes.append("Entries with \"motionTemplate\" are bundled HyperFrames HTML motion templates; read htmlPath for the source. catalog.json beside it describes each template's bestFor, avoidWhen, and replaceable fields.")
         }
         return notes
     }
@@ -106,6 +116,7 @@ struct AgentMention: Identifiable, Hashable, Codable {
     let type: ClipType?
     let clipId: String?
     let timelineRange: AgentTimelineRangeMention?
+    let motionTemplate: AgentMotionTemplateMention?
 
     var referencesTimelineClips: Bool { clipId != nil }
     var referencesTimelineRange: Bool { timelineRange != nil }
@@ -118,6 +129,7 @@ struct AgentMention: Identifiable, Hashable, Codable {
         self.type = type
         self.clipId = clipId
         self.timelineRange = nil
+        self.motionTemplate = nil
     }
 
     init(id: UUID = UUID(), displayName: String, timelineRange: AgentTimelineRangeMention) {
@@ -127,6 +139,17 @@ struct AgentMention: Identifiable, Hashable, Codable {
         self.type = nil
         self.clipId = nil
         self.timelineRange = timelineRange
+        self.motionTemplate = nil
+    }
+
+    init(id: UUID = UUID(), motionTemplate: AgentMotionTemplateMention) {
+        self.id = id
+        self.displayName = motionTemplate.id
+        self.mediaRef = nil
+        self.type = nil
+        self.clipId = nil
+        self.timelineRange = nil
+        self.motionTemplate = motionTemplate
     }
 
     static func makeDisplayName(from raw: String) -> String {
@@ -150,6 +173,12 @@ extension MediaAsset {
     var mentionDisplayName: String {
         AgentMention.makeDisplayName(from: name)
     }
+}
+
+struct AgentMotionTemplateMention: Hashable, Codable {
+    let id: String
+    let name: String
+    let htmlPath: String
 }
 
 struct AgentTimelineRangeMention: Hashable, Codable {

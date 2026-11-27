@@ -953,6 +953,7 @@
 "Spoken" = "Spoken";
 "Spoken Word" = "Spoken Word";
 "Square (1:1)" = "Square (1:1)";
+"Star" = "Star";
 "Start creating" = "Start creating";
 "Start creating, or explore these to get the most out of Videro." = "Start creating, or explore these to get the most out of Videro.";
 "Starts %@s into the group's clock; matched the master with %@%% confidence." = "Starts %@s into the group's clock; matched the master with %@%% confidence.";
@@ -1070,6 +1071,7 @@
 "Undo (⌘Z)" = "Undo (⌘Z)";
 "Ungroup Multicam" = "Ungroup Multicam";
 "Unlink" = "Unlink";
+"Unstar" = "Unstar";
 "Untitled" = "Untitled";
 "Update" = "Update";
 "Update available" = "Update available";

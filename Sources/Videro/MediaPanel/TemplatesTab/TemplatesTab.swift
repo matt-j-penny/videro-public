@@ -7,6 +7,8 @@ struct TemplatesTab: View {
         case failed
     }
 
+    @Environment(EditorViewModel.self) private var editor
+    @AppStorage("starredMotionTemplateIDs") private var starredStorage = ""
     @State private var phase: Phase = .loading
     @State private var query = ""
     @State private var previewedID: MotionTemplate.ID?
@@ -49,7 +51,9 @@ struct TemplatesTab: View {
 
     @ViewBuilder
     private func grid(_ library: MotionTemplateLibrary) -> some View {
-        let templates = library.templates.filter { $0.matches(query) }
+        let starred = starredIDs
+        let matches = library.templates.filter { $0.matches(query) }
+        let templates = matches.filter { starred.contains($0.id) } + matches.filter { !starred.contains($0.id) }
         if templates.isEmpty {
             message(L10n.string("No templates found."))
         } else {
@@ -59,7 +63,12 @@ struct TemplatesTab: View {
                         TemplateTile(
                             template: template,
                             thumbnailURL: library.thumbnailURL(for: template),
-                            isPreviewed: previewedID == template.id
+                            isPreviewed: previewedID == template.id,
+                            isStarred: starred.contains(template.id),
+                            onToggleStar: { toggleStar(template.id) },
+                            onAddToChat: {
+                                editor.agentService.attachMention(for: template, htmlURL: library.pageURL(for: template))
+                            }
                         )
                         .onTapGesture { previewedID = template.id }
                         .popover(isPresented: previewBinding(template.id)) {
@@ -71,6 +80,16 @@ struct TemplatesTab: View {
                 .padding(.bottom, AppTheme.Spacing.md)
             }
         }
+    }
+
+    private var starredIDs: Set<String> {
+        Set(starredStorage.split(separator: "\n").map(String.init))
+    }
+
+    private func toggleStar(_ id: String) {
+        var ids = starredIDs
+        if ids.remove(id) == nil { ids.insert(id) }
+        starredStorage = ids.sorted().joined(separator: "\n")
     }
 
     private func message(_ text: String) -> some View {
@@ -94,8 +113,12 @@ private struct TemplateTile: View {
     let template: MotionTemplate
     let thumbnailURL: URL
     let isPreviewed: Bool
+    let isStarred: Bool
+    let onToggleStar: () -> Void
+    let onAddToChat: () -> Void
 
     @State private var thumbnail: CGImage?
+    @State private var isHovering = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
@@ -116,6 +139,20 @@ private struct TemplateTile: View {
                         lineWidth: isPreviewed ? AppTheme.BorderWidth.thick : AppTheme.BorderWidth.hairline
                     )
             )
+            .overlay(alignment: .topLeading) {
+                if isStarred || isHovering {
+                    TileOverlayButton(
+                        systemImage: isStarred ? "star.fill" : "star",
+                        help: isStarred ? L10n.string("Unstar") : L10n.string("Star"),
+                        action: onToggleStar
+                    )
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if isHovering {
+                    TileOverlayButton(systemImage: "bubble.left", help: L10n.string("Add to chat"), action: onAddToChat)
+                }
+            }
 
             Text(verbatim: template.name)
                 .font(.system(size: AppTheme.FontSize.xxs, weight: AppTheme.FontWeight.medium))
@@ -124,10 +161,37 @@ private struct TemplateTile: View {
                 .padding(.horizontal, AppTheme.Spacing.xs)
         }
         .contentShape(Rectangle())
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: AppTheme.Anim.hover)) { isHovering = hovering }
+        }
         .help(Text(verbatim: template.description))
         .task {
             thumbnail = await MotionTemplateLibrary.thumbnail(at: thumbnailURL)
         }
+    }
+}
+
+private struct TileOverlayButton: View {
+    let systemImage: String
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: AppTheme.FontSize.xs, weight: AppTheme.FontWeight.semibold))
+                .foregroundStyle(AppTheme.MediaOverlay.primaryColor)
+                .frame(width: AppTheme.IconSize.smMd, height: AppTheme.IconSize.smMd)
+        }
+        .buttonStyle(.plain)
+        .background(AppTheme.MediaOverlay.backgroundColor.opacity(AppTheme.Opacity.strong), in: .circle)
+        .overlay(Circle().strokeBorder(
+            AppTheme.MediaOverlay.primaryColor.opacity(AppTheme.Opacity.muted),
+            lineWidth: AppTheme.BorderWidth.hairline
+        ))
+        .padding(AppTheme.Spacing.xs)
+        .transition(.opacity)
+        .help(help)
     }
 }
 

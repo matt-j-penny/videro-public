@@ -228,4 +228,23 @@ struct AgentMentionTests {
 
         #expect(referenced == [rangeMention])
     }
+
+    @Test func attachMotionTemplateMentionReferencesTemplateSourceOnce() throws {
+        let editor = EditorViewModel()
+        let template = try JSONDecoder().decode(MotionTemplate.self, from: Data("""
+            {"id":"aurora-insight-list","name":"MG: Aurora Insight List","path":"aurora-insight-list.html",
+             "description":"Three statements.","technical":{"width":1920,"height":1080}}
+            """.utf8))
+        let htmlURL = URL(fileURLWithPath: "/tmp/Templates/aurora-insight-list.html")
+
+        editor.agentService.attachMention(for: template, htmlURL: htmlURL)
+        editor.agentService.attachMention(for: template, htmlURL: htmlURL)
+
+        #expect(editor.agentService.draft == "@aurora-insight-list ")
+        let entries = AgentMentionContext.mentionEntries(editor.agentService.mentions, editor: editor)
+        #expect(entries.count == 1)
+        #expect(entries[0]["kind"] as? String == "motionTemplate")
+        #expect(entries[0]["templateId"] as? String == "aurora-insight-list")
+        #expect(entries[0]["htmlPath"] as? String == htmlURL.path)
+    }
 }
