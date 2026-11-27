@@ -1,5 +1,5 @@
 {
-  "originHash" : "f13639a0373511d95fbac89f9902e55501bdec838eb0767a0088d7b421ad9038",
+  "originHash" : "e39e531a7e8e7c84f42d57f55183d827c35e71448e8639c1946b3fb73e5f792f",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -62,6 +62,24 @@
       "state" : {
         "revision" : "eb889e01b7267bc6d9c01fde91bc517b09506c2d",
         "version" : "0.31.5"
+      }
+    },
+    {
+      "identity" : "posthog-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/PostHog/posthog-ios.git",
+      "state" : {
+        "revision" : "a2366f5397fb133b215b4d03bc9534958068a6c3",
+        "version" : "3.64.4"
+      }
+    },
+    {
+      "identity" : "sentry-cocoa",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/getsentry/sentry-cocoa",
+      "state" : {
+        "revision" : "53eb9bd5da18e208cfd80e86863d3f4c7ba21b1d",
+        "version" : "9.21.0"
       }
     },
     {
