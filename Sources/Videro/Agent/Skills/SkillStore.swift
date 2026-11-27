@@ -219,7 +219,8 @@ final class SkillStore {
     private func performSkillSync() async {
         await reloadSkills()
         guard let ledger, !Task.isCancelled else { return }
-        guard await SkillCatalog.shared.refresh() else { return }
+        // Bundled skills install even when the community catalog is unreachable.
+        await SkillCatalog.shared.refresh()
         guard !Task.isCancelled else { return }
 
         for entry in SkillCatalog.shared.entries {
@@ -254,7 +255,7 @@ final class SkillStore {
     @discardableResult
     func install(_ entry: SkillCatalogEntry, automatically: Bool = false) async -> Bool {
         guard ledger != nil else { return false }
-        guard let url = SkillCatalog.bodyURL(path: entry.path) else { return false }
+        guard let url = SkillCatalog.bodyURL(for: entry) else { return false }
         guard let dir = Self.skillDirectory(for: entry.id, directory: storageDirectory) else {
             Log.agent.error("install skill \(entry.id) rejected: invalid id")
             return false
@@ -350,7 +351,7 @@ final class SkillStore {
         return path == root || path.hasPrefix(root + "/")
     }
 
-    nonisolated private static func sha12(_ data: Data) -> String {
+    nonisolated static func sha12(_ data: Data) -> String {
         String(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined().prefix(12))
     }
 

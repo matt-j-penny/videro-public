@@ -77,6 +77,7 @@ let package = Package(
                 .process("Resources/Localization"),
                 .copy("Resources/Models"),
                 .copy("Resources/Templates"),
+                .copy("Resources/Skills"),
             ],
             swiftSettings: [
                 .define("BUNDLED_SPEECH", .when(traits: ["BundledSpeech"])),
