@@ -50,6 +50,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case removeWords = "remove_words"
     case removeSilence = "remove_silence"
     case checkCuts = "check_cuts"
+    case analyzeGaze = "analyze_gaze"
     case detectBeats = "detect_beats"
 
     // Text & captions
@@ -852,6 +853,38 @@ enum ToolDefinitions {
                         "description": "Shortest quiet stretch to report. Omit to use the current Minimum Pause control.",
                     ],
                 ]
+            )
+        ),
+        AgentTool(
+            name: .analyzeGaze,
+            description: "Measure where the speaker on a webcam track is facing — toward the camera, or away toward their screen, notes, or off frame — across the timeline. Use it to decide when a screencast should switch to a full-screen webcam. It samples the webcam twice a second with on-device face detection and reads each frame's head yaw and pitch.\n\nCalibration is required: cameraFrames is a range where the speaker clearly talks into the camera, and screenFrames a range where they clearly look at their screen. Each pose is judged on the line between those two: on the camera's half it is a camera look (tilting further from the screen still counts), past halfway it is the screen, and more than 20° off the line is looking elsewhere — the last two are reported as 'away'.\n\nIt measures the head, not the eyes. Sustained screen work and camera talk separate well; quick glances made with the eyes alone, and looking up into the lens with the head still tipped down, are missed. Use cameraLooks and their cameraShare for stretches rather than trusting single frames.\n\nReturns, in project frames: cameraLooks — stretches of at least minimumSeconds (default 5) facing the camera, allowing glances away of up to 1 second, each with cameraShare; runs — every [startFrame, endFrame, 'camera'|'away'|'noFace'] stretch, at most 400 with totalRuns when capped; the share of camera, away, and noFace; the calibration (camera and screen head poses in degrees, their separation, and a warning when they are too close to separate); and unmeasuredClipIds for clips whose video could not be read. Confirm with get_transcript before changing a layout. Read-only; long timelines take a while.",
+            inputSchema: objectSchema(
+                properties: [
+                    "trackIndex": ["type": "integer", "description": "The webcam's video track index from get_timeline."],
+                    "startFrame": ["type": "integer", "description": "Optional. Analyze from this project frame. Default 0."],
+                    "endFrame": ["type": "integer", "description": "Optional. Analyze up to this project frame (exclusive). Default: the end of the track."],
+                    "cameraFrames": [
+                        "type": "array",
+                        "items": ["type": "integer"],
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[startFrame, endFrame) where the speaker clearly talks into the camera.",
+                    ],
+                    "screenFrames": [
+                        "type": "array",
+                        "items": ["type": "integer"],
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "[startFrame, endFrame) where the speaker clearly looks at their screen.",
+                    ],
+                    "minimumSeconds": [
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 60,
+                        "description": "Shortest camera look to report in cameraLooks. Default 5.",
+                    ],
+                ],
+                required: ["trackIndex", "cameraFrames", "screenFrames"]
             )
         ),
         AgentTool(
