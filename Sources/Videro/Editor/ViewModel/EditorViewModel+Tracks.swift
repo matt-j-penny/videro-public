@@ -95,7 +95,7 @@ extension EditorViewModel {
     }
 
     func pruneEmptyTracks() {
-        timeline.tracks.removeAll(where: \.clips.isEmpty)
+        timeline.pruneEmptyTracks()
     }
 
     // MARK: - Flag toggles

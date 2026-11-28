@@ -223,7 +223,7 @@ enum MulticamEngine {
     private static func split(track: inout Track, at frame: Int, onlyGroup groupId: String? = nil) -> Bool {
         guard let i = track.clips.firstIndex(where: {
             frame > $0.startFrame && frame < $0.endFrame && (groupId == nil || $0.multicamGroupId == groupId)
-        }), let (left, right) = EditorViewModel.splitValues(of: track.clips[i], atFrame: frame) else { return false }
+        }), let (left, right) = track.clips[i].splitHalves(atFrame: frame) else { return false }
         track.clips[i] = left
         track.clips.insert(right, at: i + 1)
         return true

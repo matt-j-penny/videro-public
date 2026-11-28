@@ -88,7 +88,7 @@ struct SpeedCurveTests {
     @Test func splittingARampedClipKeepsEverySourceFrameAndBothShapes() throws {
         var clip = Fixtures.clip(start: 0, duration: 100, trimStart: 20, trimEnd: 40, speed: 2)
         clip.speedCurve = SpeedCurve.Preset.rampUp.curve
-        let (left, right) = try #require(EditorViewModel.splitValues(of: clip, atFrame: 40))
+        let (left, right) = try #require(clip.splitHalves(atFrame: 40))
         #expect(left.durationFrames == 40)
         #expect(right.durationFrames == 60)
         #expect(left.sourceFramesConsumed + right.sourceFramesConsumed == 200)

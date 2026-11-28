@@ -107,110 +107,9 @@ extension EditorViewModel {
         var rightIds: [String] = []
         // One timeline swap, so undo and redo restore every half, link group, and the UI together.
         withTimelineSwap(actionName: points.count > 1 ? "Split Clips" : "Split Clip") {
-            for p in points {
-                guard p.trackIndex >= 0, p.trackIndex < timeline.tracks.count,
-                      let clip = timeline.tracks[p.trackIndex].clips.first(where: {
-                          p.atFrame > $0.startFrame && p.atFrame < $0.endFrame
-                      })
-                else { continue }
-                let groupIds: Set<String> = clip.linkGroupId != nil
-                    ? Set([clip.id] + linkedPartnerIds(of: clip.id))
-                    : [clip.id]
-                let rights = Set(groupIds.compactMap { splitSingleClip(clipId: $0, atFrame: p.atFrame) })
-                if groupIds.count > 1 {
-                    // The right halves form their own group; a lone right half is unlinked.
-                    let newGroup: String? = rights.count > 1 ? UUID().uuidString : nil
-                    for ti in timeline.tracks.indices {
-                        for ci in timeline.tracks[ti].clips.indices where rights.contains(timeline.tracks[ti].clips[ci].id) {
-                            timeline.tracks[ti].clips[ci].linkGroupId = newGroup
-                        }
-                    }
-                }
-                rightIds.append(contentsOf: rights)
-            }
+            rightIds = timeline.splitClips(at: points)
         }
         return rightIds
-    }
-
-    private func splitSingleClip(clipId: String, atFrame: Int) -> String? {
-        guard let loc = findClip(id: clipId) else { return nil }
-        let clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
-        guard let (left, right) = Self.splitValues(of: clip, atFrame: atFrame) else { return nil }
-
-        timeline.tracks[loc.trackIndex].clips[loc.clipIndex] = left
-        timeline.tracks[loc.trackIndex].clips.append(right)
-        sortClips(trackIndex: loc.trackIndex)
-        return right.id
-    }
-
-    nonisolated static func splitValues(of clip: Clip, atFrame: Int) -> (left: Clip, right: Clip)? {
-        guard atFrame > clip.startFrame && atFrame < clip.endFrame else { return nil }
-        let splitOffset = atFrame - clip.startFrame
-        var leftSource = Int((Double(splitOffset) * clip.speed).rounded())
-        var rightSource = Int((Double(clip.durationFrames - splitOffset) * clip.speed).rounded())
-        // A ramped clip plays its source unevenly, so each half takes its own share and its own average speed.
-        var rampHalves: (left: (speed: Double, curve: SpeedCurve?), right: (speed: Double, curve: SpeedCurve?))?
-        if let curve = clip.speedCurve {
-            let total = Double(clip.durationFrames) * clip.speed
-            let played = clip.sourceFramesPlayed(atTimelineOffset: Double(splitOffset))
-            leftSource = Int(played.rounded())
-            rightSource = Int((total - played).rounded())
-            let u = Double(splitOffset) / Double(clip.durationFrames)
-            rampHalves = (
-                (played / Double(splitOffset), curve.slice(from: 0, to: u)),
-                ((total - played) / Double(clip.durationFrames - splitOffset), curve.slice(from: u, to: 1))
-            )
-        }
-
-        var left = clip
-        left.durationFrames = splitOffset
-        left.trimEndFrame = clip.trimEndFrame + rightSource
-        left.fadeOutFrames = 0
-
-        var right = clip
-        right.id = UUID().uuidString
-        right.startFrame = atFrame
-        right.durationFrames = clip.durationFrames - splitOffset
-        right.trimStartFrame = clip.trimStartFrame + leftSource
-        right.fadeInFrames = 0
-        if let rampHalves {
-            (left.speed, left.speedCurve) = rampHalves.left
-            (right.speed, right.speedCurve) = rampHalves.right
-        }
-
-        (left.opacityTrack,  right.opacityTrack)  = splitKeyframeTrack(clip.opacityTrack,  at: splitOffset, fallback: clip.opacity)
-        (left.volumeTrack,   right.volumeTrack)   = splitKeyframeTrack(clip.volumeTrack,   at: splitOffset, fallback: clip.volume)
-        (left.positionTrack, right.positionTrack) = splitKeyframeTrack(clip.positionTrack, at: splitOffset, fallback: AnimPair(a: 0, b: 0))
-        (left.scaleTrack,    right.scaleTrack)    = splitKeyframeTrack(clip.scaleTrack,    at: splitOffset, fallback: AnimPair(a: 1, b: 1))
-        (left.rotationTrack, right.rotationTrack) = splitKeyframeTrack(clip.rotationTrack, at: splitOffset, fallback: 0)
-        (left.cropTrack,     right.cropTrack)     = splitKeyframeTrack(clip.cropTrack,     at: splitOffset, fallback: clip.crop)
-        let blurTracks = splitKeyframeTrack(
-            clip.blurKeyframeTrack,
-            at: splitOffset,
-            fallback: clip.staticBlurRadius
-        )
-        left.setBlurKeyframeTrack(blurTracks.left)
-        right.setBlurKeyframeTrack(blurTracks.right)
-        left.clampFadesToDuration()
-        right.clampFadesToDuration()
-        return (left, right)
-    }
-
-    /// Splits a keyframe track at splitOffset, keeping both sides continuous. Returns (track, track) if empty.
-    nonisolated static func splitKeyframeTrack<Value: KeyframeInterpolatable & Codable & Sendable & Equatable>(
-        _ track: KeyframeTrack<Value>?, at splitOffset: Int, fallback: Value
-    ) -> (left: KeyframeTrack<Value>?, right: KeyframeTrack<Value>?) {
-        guard let track, track.isActive else { return (track, track) }
-        let boundary = track.sample(at: splitOffset, fallback: fallback)
-
-        var leftKfs = track.keyframes.filter { $0.frame <= splitOffset }
-        if leftKfs.last?.frame != splitOffset {
-            leftKfs.append(Keyframe(frame: splitOffset, value: boundary))
-        }
-        return (
-            leftKfs.isEmpty ? nil : KeyframeTrack(keyframes: leftKfs),
-            track.rebased(by: splitOffset, fallback: fallback)
-        )
     }
 
     func removeClips(ids: Set<String>, prune: Bool = true) {
@@ -219,10 +118,7 @@ extension EditorViewModel {
         let count = timeline.tracks.reduce(0) { $0 + $1.clips.lazy.filter { ids.contains($0.id) }.count }
         selectedClipIds.subtract(ids)
         withTimelineSwap(actionName: "Remove Clip\(count == 1 ? "" : "s")") {
-            for i in timeline.tracks.indices {
-                timeline.tracks[i].clips.removeAll { ids.contains($0.id) }
-            }
-            if prune { pruneEmptyTracks() }
+            timeline.removeClips(ids: ids, pruningEmptyTracks: prune)
         }
     }
 

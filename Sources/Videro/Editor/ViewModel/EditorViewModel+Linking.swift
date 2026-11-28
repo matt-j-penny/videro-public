@@ -56,10 +56,7 @@ extension EditorViewModel {
 
     /// Ids of clips that share `clip`'s link group, excluding `clip` itself.
     func linkedPartnerIds(of clipId: String) -> [String] {
-        for (_, members) in linkIndex where members.contains(clipId) {
-            return members.filter { $0 != clipId }
-        }
-        return []
+        timeline.linkedPartnerIds(of: clipId)
     }
 
     /// For a single-clip frame move, returns the linked-partner moves needed to keep
