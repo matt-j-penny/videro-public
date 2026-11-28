@@ -7,6 +7,7 @@ public struct EngineRequest: Decodable, Sendable {
     public var path: String?
     public var timelineId: String?
     public var frame: Int?
+    public var clipIds: [String]?
     public var fps: Int?
     public var frames: [Int]?
     public var clips: [ClipFrames]?
@@ -23,7 +24,14 @@ public struct EngineResponse: Encodable, Sendable {
     public var ok: Bool
     public var error: String?
     public var message: String?
+    /// For edits: whether the timeline changed. False means nothing was recorded for undo.
+    public var changed: Bool?
     public var project: ProjectSummary?
+    public var editState: EditState?
+    /// split: right-half clip ids. undo/redo: the timeline restored and its action.
+    public var clipIds: [String]?
+    public var timelineId: String?
+    public var actionName: String?
     public var frame: FrameLayers?
     public var timecodes: [String]?
     public var sourceTimes: [[Double?]]?
@@ -42,6 +50,14 @@ public struct ProjectSummary: Encodable, Sendable {
     public var path: String
     public var activeTimelineId: String
     public var timelines: [TimelineSummary]
+    public var editState: EditState
+}
+
+public struct EditState: Encodable, Sendable, Equatable {
+    /// True when there are changes not yet saved.
+    public var edited: Bool
+    public var undoActionName: String?
+    public var redoActionName: String?
 }
 
 public struct TimelineSummary: Encodable, Sendable {
@@ -82,6 +98,8 @@ public struct ClipSummary: Encodable, Sendable {
     public var sourceAspect: Double?
     /// Clip gain in dB, for waveform display.
     public var volumeDb: Double
+    /// Clips that select, split and delete together with this one.
+    public var linkedClipIds: [String]
 }
 
 /// Visual layers at one timeline frame, top first.

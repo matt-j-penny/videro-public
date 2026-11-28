@@ -156,3 +156,93 @@ struct EngineSourceTimeTests {
         #expect(times[1] == [nil])
     }
 }
+
+@Suite("Engine editing")
+struct EngineEditingTests {
+    private struct Project {
+        let url: URL
+        let timelineId: String
+        var engine = Engine()
+
+        init() throws {
+            url = FileManager.default.temporaryDirectory.appendingPathComponent("edit-\(UUID().uuidString).videro", isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            let video = Clip(id: "v", mediaRef: "m", startFrame: 0, durationFrames: 100, linkGroupId: "g")
+            let audio = Clip(id: "a", mediaRef: "m", mediaType: .audio, startFrame: 0, durationFrames: 100, linkGroupId: "g")
+            let other = Clip(id: "o", mediaRef: "m", startFrame: 0, durationFrames: 100)
+            let timeline = Timeline(tracks: [
+                Track(type: .video, clips: [video]), Track(type: .video, clips: [other]), Track(type: .audio, clips: [audio]),
+            ])
+            timelineId = timeline.id
+            try JSONEncoder().encode(ProjectFile(timelines: [timeline], activeTimelineId: timeline.id))
+                .write(to: url.appendingPathComponent(ProjectPackage.timelineFilename))
+            _ = engine.handle(line: #"{"id":1,"command":"open","path":"\#(url.path)"}"#)
+        }
+
+        mutating func send(_ json: String) -> EngineResponse { engine.handle(line: json) }
+        func clips(_ response: EngineResponse) -> [[String]] {
+            response.project?.timelines[0].tracks.map { $0.clips.map(\.id) } ?? []
+        }
+        func remove() { try? FileManager.default.removeItem(at: url) }
+    }
+
+    @Test func splitCutsTheSelectedClipAndItsLinkedPartnerOnly() throws {
+        var p = try Project()
+        defer { p.remove() }
+        let response = p.send(#"{"id":2,"command":"split","timelineId":"\#(p.timelineId)","clipIds":["v"],"frame":40}"#)
+        #expect(response.ok && response.changed == true && response.clipIds?.count == 2)
+        #expect(p.clips(response).map(\.count) == [2, 1, 2])
+        #expect(response.editState == EditState(edited: true, undoActionName: "Split Clip", redoActionName: nil))
+        let linked = try #require(response.project?.timelines[0].tracks[0].clips.first { $0.id == "v" }?.linkedClipIds)
+        #expect(linked == ["a"])
+    }
+
+    @Test func undoAndRedoRestoreTheTimeline() {
+        var p = try! Project()
+        defer { p.remove() }
+        _ = p.send(#"{"id":2,"command":"delete","timelineId":"\#(p.timelineId)","clipIds":["o"]}"#)
+        let undone = p.send(#"{"id":3,"command":"undo"}"#)
+        #expect(p.clips(undone) == [["v"], ["o"], ["a"]])
+        #expect(undone.actionName == "Remove Clip" && undone.editState?.redoActionName == "Remove Clip")
+        let redone = p.send(#"{"id":4,"command":"redo"}"#)
+        #expect(p.clips(redone) == [["v"], ["a"]])
+    }
+
+    @Test(arguments: [
+        #""command":"split","clipIds":["v"],"frame":0"#,
+        #""command":"split","clipIds":["missing"],"frame":40"#,
+        #""command":"delete","clipIds":["missing"]"#,
+    ])
+    func editsThatChangeNothingAreNotRecorded(fields: String) {
+        var p = try! Project()
+        defer { p.remove() }
+        let response = p.send(#"{"id":2,"timelineId":"\#(p.timelineId)",\#(fields)}"#)
+        #expect(response.ok && response.changed == false)
+        #expect(response.editState == EditState(edited: false, undoActionName: nil, redoActionName: nil))
+    }
+
+    @Test func undoWithNothingToUndoIsANoOp() {
+        var p = try! Project()
+        defer { p.remove() }
+        let response = p.send(#"{"id":2,"command":"undo"}"#)
+        #expect(response.ok && response.changed == false)
+    }
+
+    @Test func saveWritesTheEditedProjectThatReopensTheSame() throws {
+        var p = try Project()
+        defer { p.remove() }
+        _ = p.send(#"{"id":2,"command":"delete","timelineId":"\#(p.timelineId)","clipIds":["o"]}"#)
+        let saved = p.send(#"{"id":3,"command":"save"}"#)
+        #expect(saved.ok && saved.editState?.edited == false)
+
+        let data = try Data(contentsOf: p.url.appendingPathComponent(ProjectPackage.timelineFilename))
+        let reopened = try ProjectFile.decode(data)
+        #expect(reopened.timelines[0].tracks.map { $0.clips.map(\.id) } == [["v"], ["a"]])
+    }
+
+    @Test func editsNeedAnOpenProject() {
+        var engine = Engine()
+        #expect(engine.handle(line: #"{"id":1,"command":"save"}"#).error == "no_project")
+        #expect(engine.handle(line: #"{"id":1,"command":"delete","timelineId":"t","clipIds":["a"]}"#).error == "no_project")
+    }
+}

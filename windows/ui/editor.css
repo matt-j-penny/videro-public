@@ -38,7 +38,7 @@ svg { display: block; }
 .titlebar-leading { display: flex; gap: var(--spacing-xxs); }
 .titlebar-title { display: flex; align-items: center; gap: var(--spacing-sm-md); font-weight: 600; color: var(--text-secondary); }
 .titlebar-trailing { display: flex; justify-content: flex-end; }
-.readonly-badge {
+.edited-badge {
   font-size: var(--font-xs); font-weight: 500; color: var(--text-tertiary);
   padding: 1px var(--spacing-sm); border-radius: var(--radius-xs-sm); background: var(--fill-active);
 }
@@ -183,3 +183,5 @@ svg { display: block; }
 #overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
 .meter { flex: none; width: 32px; background: var(--background-base); border-left: 1px solid var(--border-primary); display: flex; justify-content: center; gap: 4px; padding: 8px 0; }
 .meter i { width: 8px; background: #000; border-radius: 1px; }
+
+#clips.razor { cursor: crosshair; }

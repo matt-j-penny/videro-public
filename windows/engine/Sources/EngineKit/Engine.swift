@@ -1,11 +1,13 @@
 import Foundation
 import VideroCore
 
-/// Read-only access to one open `.videro` project. All timing comes from VideroCore.
+/// One open `.videro` project. All timing and edit rules come from VideroCore.
 public struct Engine {
     private var projectURL: URL?
     private var file: ProjectFile?
     private var manifest = MediaManifest()
+    private var history = EditHistory()
+    private var edited = false
 
     public init() {}
 
@@ -34,6 +36,23 @@ public struct Engine {
                     throw EngineError(code: "invalid_request", message: "sourceTimes requires timelineId and at most 100000 frames")
                 }
                 return EngineResponse(id: request.id, ok: true, sourceTimes: try sourceTimes(timelineId: timelineId, clips: clips))
+            case "split":
+                guard let timelineId = request.timelineId, let clipIds = request.clipIds, let frame = request.frame else {
+                    throw EngineError(code: "invalid_request", message: "split requires timelineId, clipIds and frame")
+                }
+                return try split(timelineId: timelineId, clipIds: clipIds, frame: frame, requestId: request.id)
+            case "delete":
+                guard let timelineId = request.timelineId, let clipIds = request.clipIds else {
+                    throw EngineError(code: "invalid_request", message: "delete requires timelineId and clipIds")
+                }
+                return try delete(timelineId: timelineId, clipIds: Set(clipIds), requestId: request.id)
+            case "undo":
+                return try restore(history.undo().map { ($0.before, $0.actionName) }, requestId: request.id)
+            case "redo":
+                return try restore(history.redo().map { ($0.after, $0.actionName) }, requestId: request.id)
+            case "save":
+                try save()
+                return EngineResponse(id: request.id, ok: true, editState: editState)
             case "timecodes":
                 guard let fps = request.fps, fps > 0, let frames = request.frames, frames.count <= 10_000 else {
                     throw EngineError(code: "invalid_request", message: "timecodes requires fps > 0 and at most 10000 frames")
@@ -75,7 +94,17 @@ public struct Engine {
         self.projectURL = url
         self.file = file
         self.manifest = manifest
+        self.history.removeAll()
+        self.edited = false
+        return projectSummary()
+    }
 
+    private var editState: EditState {
+        EditState(edited: edited, undoActionName: history.undoActionName, redoActionName: history.redoActionName)
+    }
+
+    private func projectSummary() -> ProjectSummary {
+        let file = file!, url = projectURL!
         let entries = Dictionary(manifest.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let active = file.activeTimelineId.flatMap { id in file.timelines.first { $0.id == id } } ?? file.timelines[0]
         return ProjectSummary(
@@ -102,13 +131,85 @@ public struct Engine {
                             syncLocked: track.syncLocked,
                             height: Double(track.displayHeight),
                             clips: track.clips.map { clip in
-                                Self.summary(of: clip, entry: entries[clip.mediaRef], fps: timeline.fps, projectURL: url)
+                                Self.summary(of: clip, in: timeline, entry: entries[clip.mediaRef], projectURL: url)
                             }
                         )
                     }
                 )
-            }
+            },
+            editState: editState
         )
+    }
+
+    // MARK: Editing
+
+    private mutating func edit(
+        timelineId: String,
+        actionName: String,
+        requestId: Int,
+        _ change: (inout Timeline) -> Void
+    ) throws -> EngineResponse {
+        guard file != nil else { throw EngineError(code: "no_project", message: "Open a project first") }
+        guard let index = file!.timelines.firstIndex(where: { $0.id == timelineId }) else {
+            throw EngineError(code: "timeline_not_found", message: "No timeline \(timelineId)")
+        }
+        let before = file!.timelines[index]
+        change(&file!.timelines[index])
+        let changed = history.record(actionName, before: before, after: file!.timelines[index])
+        if changed { edited = true }
+        return EngineResponse(id: requestId, ok: true, changed: changed, project: projectSummary(), editState: editState)
+    }
+
+    /// Splits at `frame` on each track holding one of `clipIds` under that frame, plus linked partners.
+    private mutating func split(timelineId: String, clipIds: [String], frame: Int, requestId: Int) throws -> EngineResponse {
+        let wanted = Set(clipIds)
+        var trackIndices: [Int] = []
+        if let timeline = file?.timelines.first(where: { $0.id == timelineId }) {
+            for (index, track) in timeline.tracks.enumerated()
+            where track.clips.contains(where: { wanted.contains($0.id) && frame > $0.startFrame && frame < $0.endFrame }) {
+                trackIndices.append(index)
+            }
+        }
+        var rightIds: [String] = []
+        let actionName = trackIndices.count > 1 ? "Split Clips" : "Split Clip"
+        var response = try edit(timelineId: timelineId, actionName: actionName, requestId: requestId) { timeline in
+            rightIds = timeline.splitClips(at: trackIndices.map { (trackIndex: $0, atFrame: frame) })
+        }
+        response.clipIds = rightIds
+        return response
+    }
+
+    private mutating func delete(timelineId: String, clipIds: Set<String>, requestId: Int) throws -> EngineResponse {
+        let count = file?.timelines.first(where: { $0.id == timelineId })?.tracks
+            .reduce(0) { $0 + $1.clips.filter { clipIds.contains($0.id) }.count } ?? 0
+        return try edit(timelineId: timelineId, actionName: count == 1 ? "Remove Clip" : "Remove Clips", requestId: requestId) {
+            $0.removeClips(ids: clipIds)
+        }
+    }
+
+    private mutating func restore(_ snapshot: (timeline: Timeline, actionName: String)?, requestId: Int) throws -> EngineResponse {
+        guard file != nil else { throw EngineError(code: "no_project", message: "Open a project first") }
+        guard let snapshot, let index = file!.timelines.firstIndex(where: { $0.id == snapshot.timeline.id }) else {
+            return EngineResponse(id: requestId, ok: true, changed: false, project: projectSummary(), editState: editState)
+        }
+        file!.timelines[index] = snapshot.timeline
+        edited = true
+        var response = EngineResponse(id: requestId, ok: true, changed: true, project: projectSummary(), editState: editState)
+        response.timelineId = snapshot.timeline.id
+        response.actionName = snapshot.actionName
+        return response
+    }
+
+    /// Writes project.json atomically, encoded the way the Mac app saves it.
+    private mutating func save() throws {
+        guard let file, let projectURL else { throw EngineError(code: "no_project", message: "Open a project first") }
+        let destination = projectURL.appendingPathComponent(ProjectPackage.timelineFilename)
+        do {
+            try JSONEncoder().encode(file).write(to: destination, options: .atomic)
+        } catch {
+            throw EngineError(code: "save_failed", message: "Cannot write \(ProjectPackage.timelineFilename): \(error.localizedDescription)")
+        }
+        edited = false
     }
 
     func layers(timelineId: String, frame: Int) throws -> FrameLayers {
@@ -139,7 +240,8 @@ public struct Engine {
         )
     }
 
-    private static func summary(of clip: Clip, entry: MediaManifestEntry?, fps: Int, projectURL: URL) -> ClipSummary {
+    private static func summary(of clip: Clip, in timeline: Timeline, entry: MediaManifestEntry?, projectURL: URL) -> ClipSummary {
+        let fps = timeline.fps
         let path = entry?.expectedURL(projectURL: projectURL).map(\.path).flatMap {
             FileManager.default.fileExists(atPath: $0) ? $0 : nil
         }
@@ -157,7 +259,8 @@ public struct Engine {
             durationLabel: formatClipDuration(frame: clip.durationFrames, fps: fps),
             mediaPath: path,
             sourceAspect: aspect,
-            volumeDb: VolumeScale.dbFromLinear(clip.volume)
+            volumeDb: VolumeScale.dbFromLinear(clip.volume),
+            linkedClipIds: clip.linkGroupId == nil ? [] : timeline.linkedPartnerIds(of: clip.id)
         )
     }
 

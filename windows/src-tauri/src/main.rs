@@ -52,6 +52,12 @@ fn waveform(waveforms: State<'_, waveform::Waveforms>, path: String) -> Result<R
     Ok(Response::new(peaks.iter().flat_map(|p| p.to_le_bytes()).collect::<Vec<u8>>()))
 }
 
+/// A project path passed on the command line, as "Open with" and file associations do.
+#[tauri::command]
+fn launch_project() -> Option<String> {
+    std::env::args().skip(1).find(|arg| arg.to_lowercase().trim_end_matches(['/', '\\']).ends_with(".videro"))
+}
+
 fn main() {
     ffmpeg::init().expect("failed to initialize ffmpeg");
     tauri::Builder::default()
@@ -60,7 +66,7 @@ fn main() {
         .manage(decoder::Decoders::default())
         .manage(Thumbnails::default())
         .manage(waveform::Waveforms::default())
-        .invoke_handler(tauri::generate_handler![engine_request, media_frame, thumbnail, waveform])
+        .invoke_handler(tauri::generate_handler![engine_request, media_frame, thumbnail, waveform, launch_project])
         .run(tauri::generate_context!())
         .expect("failed to run Videro");
 }

@@ -18,7 +18,8 @@ const DARK_LABEL_TYPES = new Set(['lottie', 'sequence']);
 
 let project = null, timeline = null, frame = 0, playing = false;
 let decodeWidth = 0, decodeHeight = 0;
-let pxPerFrame = 1, scrollX = 0, selectedClipId = null;
+let pxPerFrame = 1, scrollX = 0, selection = new Set(), tool = 'select';
+let editState = { edited: false, undoActionName: null, redoActionName: null };
 let renderBusy = false, pendingFrame = null;
 const timecodeCache = new Map();
 const sourceTimeCache = new Map();   // clipId -> Map(frame -> seconds | null)
@@ -77,7 +78,7 @@ async function browse() {
 
 async function openProject(path) {
   path = (path ?? $('path').value).trim();
-  if (!path) return;
+  if (!path || !(await confirmDiscard())) return;
   stop();
   $('homeError').textContent = '';
   try {
@@ -91,7 +92,7 @@ async function openProject(path) {
   localStorage.setItem(RECENTS_KEY, JSON.stringify([{ path }, ...recents().filter((r) => r.path !== path)].slice(0, 12)));
   document.title = `${projectName(path)} — Videro`;
   $('projectTitle').textContent = projectName(path);
-  $('readonlyBadge').hidden = false;
+  updateEditState(project.editState);
   $('home').hidden = true;
   $('workspace').hidden = false;
   selectTimeline(project.activeTimelineId);
@@ -102,7 +103,7 @@ async function openProject(path) {
 function selectTimeline(id) {
   stop();
   timeline = project.timelines.find((t) => t.id === id);
-  frame = 0; scrollX = 0; selectedClipId = null;
+  frame = 0; scrollX = 0; selection = new Set();
   $('previewTab').textContent = timeline.name;
   $('duration').textContent = timeline.durationTimecode;
   $('inspectorDuration').textContent = clockLabel(timeline.durationFrames / timeline.fps);
@@ -389,7 +390,7 @@ function drawClips(rows, height) {
 
 function drawClip(ctx, clip, x, y, w, h, viewportWidth) {
   const fill = css(TYPE_COLORS[clip.sourceClipType] ?? '--clip-video');
-  const selected = clip.id === selectedClipId;
+  const selected = selection.has(clip.id);
   if (w < 8) {
     ctx.fillStyle = selected ? '#fff' : fill;
     ctx.fillRect(x, y, Math.max(1, w), h);
@@ -673,7 +674,18 @@ scrubWith($('scrubBar'), (e) => {
 
 $('clips').addEventListener('pointerdown', (e) => {
   if (!timeline) return;
-  selectedClipId = clipAt(e.clientX, e.clientY)?.id ?? null;
+  const clip = clipAt(e.clientX, e.clientY);
+  if (tool === 'razor') {
+    if (clip) split([clip.id], frameAtClientX(e.clientX));
+    return;
+  }
+  const group = clip ? [clip.id, ...clip.linkedClipIds] : [];
+  if (e.shiftKey && clip) {
+    const adding = !selection.has(clip.id);
+    for (const id of group) adding ? selection.add(id) : selection.delete(id);
+  } else {
+    selection = new Set(group);
+  }
   drawTimeline();
 });
 
@@ -711,6 +723,15 @@ $('toggleInspector').onclick = () => {
 
 document.addEventListener('keydown', (e) => {
   if (!timeline || e.target.tagName === 'INPUT') return;
+  const command = e.metaKey || e.ctrlKey;
+  const key = e.key.toLowerCase();
+  if (command && key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (command && key === 'y') { e.preventDefault(); redo(); return; }
+  if (command && key === 's') { e.preventDefault(); save(); return; }
+  if (command && key === 'k') { e.preventDefault(); splitAtPlayhead(); return; }
+  if (!command && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); deleteSelection(); return; }
+  if (!command && key === 'a') { setTool('select'); return; }
+  if (!command && key === 'b') { setTool('razor'); return; }
   const last = Math.max(0, timeline.durationFrames - 1);
   const step = e.shiftKey ? 10 : 1;
   const move = (f) => { e.preventDefault(); stop(); requestFrame(f); keepPlayheadVisible(); };
@@ -729,6 +750,103 @@ new ResizeObserver(() => {
   resizeTimer = setTimeout(() => { if (layoutPreview()) requestFrame(frame); }, 150);
 }).observe($('workspace'));
 
+// MARK: Editing
+
+function setTool(name) {
+  tool = name;
+  $('toolSelect').classList.toggle('active', name === 'select');
+  $('toolRazor').classList.toggle('active', name === 'razor');
+  $('clips').classList.toggle('razor', name === 'razor');
+}
+
+function updateEditState(state) {
+  editState = state;
+  $('editedBadge').hidden = !state.edited;
+  const name = projectName(project.path);
+  document.title = `${name}${state.edited ? ' — Edited' : ''} — Videro`;
+  $('undoButton').disabled = !state.undoActionName;
+  $('redoButton').disabled = !state.redoActionName;
+  $('undoButton').title = state.undoActionName ? `Undo ${state.undoActionName}` : 'Undo';
+  $('redoButton').title = state.redoActionName ? `Redo ${state.redoActionName}` : 'Redo';
+}
+
+function applyEdit(response) {
+  project = response.project;
+  updateEditState(response.editState);
+  if (!response.changed) return;
+  const targetId = response.timelineId ?? timeline.id;
+  if (targetId !== timeline.id) { selectTimeline(targetId); return; }
+  timeline = project.timelines.find((t) => t.id === targetId);
+  const ids = new Set(timeline.tracks.flatMap((t) => t.clips.map((c) => c.id)));
+  selection = new Set([...selection].filter((id) => ids.has(id)));
+  sourceTimeCache.clear();
+  $('duration').textContent = timeline.durationTimecode;
+  $('inspectorDuration').textContent = clockLabel(timeline.durationFrames / timeline.fps);
+  frame = Math.min(frame, Math.max(0, timeline.durationFrames - 1));
+  clampScroll();
+  drawTimeline();
+  requestFrame(frame);
+}
+
+async function runEdit(request) {
+  if (!timeline) return null;
+  stop();
+  try {
+    const response = await engine({ timelineId: timeline.id, ...request });
+    applyEdit(response);
+    return response;
+  } catch (error) {
+    toast(error.message, true);
+    return null;
+  }
+}
+
+function split(clipIds, atFrame) {
+  return runEdit({ command: 'split', clipIds, frame: atFrame });
+}
+
+function splitAtPlayhead() {
+  if (selection.size === 0) { toast('Select a clip to split it at the playhead'); return; }
+  split([...selection], frame);
+}
+
+async function deleteSelection() {
+  if (selection.size === 0) return;
+  const response = await runEdit({ command: 'delete', clipIds: [...selection] });
+  if (response?.changed) { selection = new Set(); drawTimeline(); }
+}
+
+const undo = () => runEdit({ command: 'undo' });
+const redo = () => runEdit({ command: 'redo' });
+
+async function save() {
+  if (!project) return;
+  try {
+    const response = await engine({ command: 'save' });
+    updateEditState(response.editState);
+    toast('Saved');
+    setTimeout(() => { if ($('toast').textContent === 'Saved') toast(null); }, 1500);
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function confirmDiscard() {
+  if (!editState.edited) return true;
+  return window.__TAURI__.dialog.ask("Your changes to this project will be lost if you don't save them.", {
+    title: 'Discard unsaved changes?', kind: 'warning', okLabel: 'Discard', cancelLabel: 'Cancel',
+  });
+}
+
+$('undoButton').onclick = undo;
+$('redoButton').onclick = redo;
+$('toolSelect').onclick = () => setTool('select');
+$('toolRazor').onclick = () => setTool('razor');
+
+window.__TAURI__.window.getCurrentWindow().onCloseRequested(async (event) => {
+  if (!(await confirmDiscard())) event.preventDefault();
+});
+
 function clockLabel(seconds) {
   const s = Math.floor(seconds), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
   const ss = String(s % 60).padStart(2, '0');
@@ -739,3 +857,4 @@ renderIcons();
 setPlayIcon('play');
 renderRecents();
 $('path').value = recents()[0]?.path ?? '';
+invoke('launch_project').then((path) => { if (path) openProject(path); });
