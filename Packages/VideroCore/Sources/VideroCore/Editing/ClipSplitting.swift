@@ -100,21 +100,29 @@ extension Timeline {
                       point.atFrame > $0.startFrame && point.atFrame < $0.endFrame
                   })
             else { continue }
-            let groupIds: Set<String> = clip.linkGroupId != nil
-                ? Set([clip.id] + linkedPartnerIds(of: clip.id))
-                : [clip.id]
-            let rights = Set(groupIds.compactMap { splitClip(id: $0, atFrame: point.atFrame) })
-            if groupIds.count > 1 {
-                let newGroup: String? = rights.count > 1 ? UUID().uuidString : nil
-                for ti in tracks.indices {
-                    for ci in tracks[ti].clips.indices where rights.contains(tracks[ti].clips[ci].id) {
-                        tracks[ti].clips[ci].linkGroupId = newGroup
-                    }
-                }
-            }
-            rightIds.append(contentsOf: rights)
+            rightIds.append(contentsOf: splitClipGroup(id: clip.id, atFrame: point.atFrame))
         }
         return rightIds
+    }
+
+    /// Splits clip `id` and its linked partners at `atFrame`; returns the right-half ids.
+    @discardableResult
+    public mutating func splitClipGroup(id: String, atFrame: Int) -> [String] {
+        guard let loc = location(ofClip: id) else { return [] }
+        let clip = tracks[loc.trackIndex].clips[loc.clipIndex]
+        let groupIds: Set<String> = clip.linkGroupId != nil
+            ? Set([clip.id] + linkedPartnerIds(of: clip.id))
+            : [clip.id]
+        let rights = Set(groupIds.compactMap { splitClip(id: $0, atFrame: atFrame) })
+        if groupIds.count > 1 {
+            let newGroup: String? = rights.count > 1 ? UUID().uuidString : nil
+            for ti in tracks.indices {
+                for ci in tracks[ti].clips.indices where rights.contains(tracks[ti].clips[ci].id) {
+                    tracks[ti].clips[ci].linkGroupId = newGroup
+                }
+            }
+        }
+        return Array(rights)
     }
 
     private mutating func splitClip(id: String, atFrame: Int) -> String? {

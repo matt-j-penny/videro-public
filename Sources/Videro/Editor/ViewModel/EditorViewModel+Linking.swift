@@ -152,52 +152,23 @@ extension EditorViewModel {
 
     // MARK: - Trim with linked propagation
 
-    enum TrimEdge {
-        case left, right
-    }
-
     /// Apply a trim-drag commit. Expands the edit set to linked partners when `propagateToLinked` is on and hands off to `trimClips`.
     func commitTrim(clipId: String, edge: TrimEdge, deltaFrames: Int, propagateToLinked: Bool) {
-        guard let loc = findClip(id: clipId) else { return }
-        let leadClip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
-        var targets = [leadClip]
-        if propagateToLinked {
-            targets += linkedPartnerIds(of: clipId).compactMap { pid in
-                findClip(id: pid).map { timeline.tracks[$0.trackIndex].clips[$0.clipIndex] }
-            }
-        }
-        var deltaFrames = deltaFrames
-        for target in targets {
-            guard let bounds = multicamTrimBounds(for: target) else { continue }
-            deltaFrames = edge == .left ? max(deltaFrames, -bounds.left) : min(deltaFrames, bounds.right)
-        }
-        // One shared delta, capped by the tightest clip, so linked clips keep the same edges.
-        for target in targets {
-            let room = target.durationFrames - 1
-            deltaFrames = edge == .left ? min(deltaFrames, room) : max(deltaFrames, -room)
-            guard target.mediaType != .image, target.mediaType != .text else { continue }
-            let speed = max(target.speed, 0.001)
-            switch edge {
-            case .left:
-                deltaFrames = max(deltaFrames, -Int((Double(target.trimStartFrame) / speed).rounded(.down)))
-            case .right:
-                deltaFrames = min(deltaFrames, Int((Double(effectiveTrimEnd(for: target)) / speed).rounded(.down)))
-            }
-        }
-        guard deltaFrames != 0 else { return }
-        let edits = targets.map { clip -> (clipId: String, trimStartFrame: Int, trimEndFrame: Int) in
-            let v = trimValues(for: clip, edge: edge, delta: deltaFrames)
-            return (clip.id, v.trimStart, v.trimEnd)
-        }
+        let edits = timeline.trimEdits(
+            clipId: clipId,
+            edge: edge,
+            deltaFrames: deltaFrames,
+            propagateToLinked: propagateToLinked,
+            nestedTimeline: { self.timeline(for: $0) },
+            extraBounds: { self.multicamTrimBounds(for: $0) }
+        )
+        guard !edits.isEmpty else { return }
         trimClips(edits)
     }
 
     /// Nest trim limits come from the child's live length, not creation time.
     func effectiveTrimEnd(for clip: Clip) -> Int {
-        guard clip.sourceClipType == .sequence, let child = timeline(for: clip.mediaRef) else {
-            return clip.trimEndFrame
-        }
-        return max(0, child.totalFrames - clip.trimStartFrame - clip.durationFrames)
+        clip.effectiveTrimEnd(nestedTimeline: { timeline(for: $0) })
     }
 
     /// Slip: shift which source range plays without moving the clip on the timeline.
@@ -248,20 +219,6 @@ extension EditorViewModel {
             let applied = appliedSourceDelta(for: c)
             c.trimStartFrame -= applied
             c.trimEndFrame += applied
-        }
-    }
-
-    func trimValues(for clip: Clip, edge: TrimEdge, delta: Int) -> (trimStart: Int, trimEnd: Int) {
-        let sourceDelta = Int((Double(delta) * clip.speed).rounded())
-        // Image/Text clips have no source-material bound, so their trim fields can go negative
-        let unbounded = clip.mediaType == .image || clip.mediaType == .text
-        switch edge {
-        case .left:
-            let newStart = clip.trimStartFrame + sourceDelta
-            return (unbounded ? newStart : max(0, newStart), clip.trimEndFrame)
-        case .right:
-            let newEnd = clip.trimEndFrame - sourceDelta
-            return (clip.trimStartFrame, unbounded ? newEnd : max(0, newEnd))
         }
     }
 

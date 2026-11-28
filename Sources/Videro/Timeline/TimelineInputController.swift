@@ -25,11 +25,6 @@ final class TimelineInputController {
         let frame: Int
     }
 
-    enum TrimEdge: Equatable {
-        case left
-        case right
-    }
-
     private static let timelineRangeEdgeHitSlop: CGFloat = 8
     private static let trimLeftCursor = makeTrimCursor(edge: .left)
     private static let trimRightCursor = makeTrimCursor(edge: .right)
@@ -43,7 +38,7 @@ final class TimelineInputController {
     // MARK: - Mouse down
 
 
-    private func trimHeadroom(for clip: Clip, edge: EditorViewModel.TrimEdge, linked: Bool, ripple: Bool) -> (left: Int, right: Int) {
+    private func trimHeadroom(for clip: Clip, edge: TrimEdge, linked: Bool, ripple: Bool) -> (left: Int, right: Int) {
         let clips: [Clip]
         if ripple {
             clips = editor.rippleTrimTargets(clipId: clip.id, edge: edge, propagateToLinked: linked)
@@ -289,8 +284,7 @@ final class TimelineInputController {
                 dragState = .idle
             } else if let edge = trimEdge {
                 Self.trimCursor(for: edge).set()
-                let modelEdge: EditorViewModel.TrimEdge = edge == .left ? .left : .right
-                let headroom = trimHeadroom(for: clip, edge: modelEdge, linked: linkedOn, ripple: rippleTrim)
+                let headroom = trimHeadroom(for: clip, edge: edge, linked: linkedOn, ripple: rippleTrim)
                 let drag = DragState.TrimDrag(
                     clipId: clip.id,
                     trackIndex: hit.trackIndex,
@@ -689,12 +683,12 @@ final class TimelineInputController {
             switch drag.dropTarget {
             case .existingTrack:
                 // Rigid translation: non-pinned shift by trackDelta; pinned hold their row.
-                let delta = drag.dropTargetTrackIndex.map { $0 - leadTrack } ?? 0
-                let moves = resolved.map { item in
-                    let p = item.participant
-                    let toTrack = pinned.contains(p.clipId) ? item.trackIndex : item.trackIndex + delta
-                    return (clipId: p.clipId, toTrack: toTrack, toFrame: item.frame + frameDelta)
-                }
+                let moves = Timeline.translationMoves(
+                    participants: resolved.map { (clipId: $0.participant.clipId, trackIndex: $0.trackIndex, frame: $0.frame) },
+                    frameDelta: drag.deltaFrames,
+                    trackDelta: drag.dropTargetTrackIndex.map { $0 - leadTrack } ?? 0,
+                    pinned: pinned
+                )
                 commitMoves(moves, isDuplicate: drag.isDuplicate)
 
             case .newTrackAt(let insertIndex):
@@ -1532,38 +1526,14 @@ final class TimelineInputController {
     }
 
     func pinnedCompanionIds(for drag: DragState.MoveClipDrag) -> Set<String> {
-        let tracks = editor.timeline.tracks
         guard let leadTrackType = resolvedLeadTrackType(for: drag) else { return [] }
-        let clips = tracks.flatMap(\.clips)
-        let leadLink = clips.first(where: { $0.id == drag.lead.clipId })?.linkGroupId
-        var pinned: Set<String> = []
-        for c in clips where c.id != drag.lead.clipId {
-            if let leadLink, c.linkGroupId == leadLink {
-                pinned.insert(c.id)
-            } else if !leadTrackType.isCompatible(with: c.mediaType) {
-                pinned.insert(c.id)
-            }
-        }
-        return pinned
+        return editor.timeline.pinnedCompanionIds(leadClipId: drag.lead.clipId, leadTrackType: leadTrackType)
     }
 
     /// Clamps track movement to valid, type-compatible tracks.
     func clampedTrackDelta(for drag: DragState.MoveClipDrag, proposed: Int) -> Int {
-        let tracks = editor.timeline.tracks
-        let clipsById = Dictionary(uniqueKeysWithValues: tracks.flatMap(\.clips).map { ($0.id, $0) })
         let pinned = pinnedCompanionIds(for: drag)
-        let movers = drag.all.filter { !pinned.contains($0.clipId) }
-        let step = proposed >= 0 ? -1 : 1
-        var d = proposed
-        while d != 0 {
-            let ok = movers.allSatisfy { p in
-                let dest = p.originalTrack + d
-                guard tracks.indices.contains(dest), let c = clipsById[p.clipId] else { return false }
-                return tracks[dest].type.isCompatible(with: c.mediaType)
-            }
-            if ok { return d }
-            d += step
-        }
-        return 0
+        let movers = drag.all.filter { !pinned.contains($0.clipId) }.map { (clipId: $0.clipId, originalTrack: $0.originalTrack) }
+        return editor.timeline.clampedTrackDelta(movers: movers, proposed: proposed)
     }
 }

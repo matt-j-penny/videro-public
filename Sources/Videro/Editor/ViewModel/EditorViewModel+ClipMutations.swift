@@ -41,52 +41,14 @@ extension EditorViewModel {
 
     /// Moved clips share a single delta from the drag, so they don't collide with each other.
     func moveClips(_ moves: [(clipId: String, toTrack: Int, toFrame: Int)]) {
-        guard !moves.isEmpty else { return }
-
-        // Collect current state + validate track-type compatibility.
-        var clipInfos: [(clip: Clip, fromTrack: Int, toTrack: Int, toFrame: Int)] = []
-        for m in moves {
-            guard let loc = findClip(id: m.clipId),
-                  timeline.tracks.indices.contains(m.toTrack) else { continue }
-            let clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
-            let destType = timeline.tracks[m.toTrack].type
-            let srcType = timeline.tracks[loc.trackIndex].type
-            guard destType.isCompatible(with: srcType) else { continue }
-            clipInfos.append((clip, loc.trackIndex, m.toTrack, max(0, m.toFrame)))
-        }
-        guard !clipInfos.isEmpty else { return }
-
-        if let reason = multicamMoveViolation(moves: clipInfos.map { ($0.clip.id, $0.toTrack, $0.toFrame) }) {
+        let resolved = timeline.resolvedMoves(moves)
+        guard !resolved.isEmpty else { return }
+        if let reason = multicamMoveViolation(moves: resolved) {
             refuseWithToast(reason)
             return
         }
-
-        let actionName = moves.count == 1 ? "Move Clip" : "Move Clips"
-        withTimelineSwap(actionName: actionName) {
-            // Pull moved clips off their source tracks first, so clearRegion on
-            // the destinations never touches them.
-            let movedIds = Set(clipInfos.map(\.clip.id))
-            for trackIndex in timeline.tracks.indices {
-                timeline.tracks[trackIndex].clips.removeAll { movedIds.contains($0.id) }
-            }
-
-            // Trim / remove any non-moved clips blocking each destination range.
-            // Pin by id: clearRegion's pruneEmptyTracks can shift indices.
-            let toTrackIds = clipInfos.map { timeline.tracks[$0.toTrack].id }
-            for (i, info) in clipInfos.enumerated() {
-                guard let idx = timeline.tracks.firstIndex(where: { $0.id == toTrackIds[i] }) else { continue }
-                clearRegion(trackIndex: idx, start: info.toFrame, end: info.toFrame + info.clip.durationFrames, prune: false)
-            }
-
-            // Drop each clip at its exact target frame.
-            for (i, info) in clipInfos.enumerated() {
-                guard let idx = timeline.tracks.firstIndex(where: { $0.id == toTrackIds[i] }) else { continue }
-                var clip = info.clip
-                clip.startFrame = info.toFrame
-                timeline.tracks[idx].clips.append(clip)
-            }
-            for i in timeline.tracks.indices { sortClips(trackIndex: i) }
-            pruneEmptyTracks()
+        withTimelineSwap(actionName: moves.count == 1 ? "Move Clip" : "Move Clips") {
+            timeline.applyMoves(resolved)
         }
     }
 
@@ -675,53 +637,16 @@ extension EditorViewModel {
 
     /// Clear a region on a track by removing, trimming, or splitting the clips that overlap it.
     func clearRegion(trackIndex: Int, start: Int, end: Int, prune: Bool = true, excluding: Set<String> = []) {
-        guard timeline.tracks.indices.contains(trackIndex) else { return }
-        let actions = OverwriteEngine.computeOverwrite(
-            clips: timeline.tracks[trackIndex].clips.filter { !excluding.contains($0.id) },
-            regionStart: start,
-            regionEnd: end
-        )
-
-        for action in actions {
-            switch action {
-            case .remove(let clipId):
-                removeClips(ids: [clipId], prune: prune)
-
-            case .trimEnd(let clipId, let newDuration):
-                if let loc = findClip(id: clipId) {
-                    let clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
-                    let sourceDelta = Int((Double(clip.durationFrames - newDuration) * clip.speed).rounded())
-                    let newTrimEnd = clip.trimEndFrame + sourceDelta
-                    mutateClips(ids: [clipId], actionName: "Trim Clip") {
-                        $0.trimEndFrame = newTrimEnd
-                        $0.setDuration(newDuration)
-                    }
-                }
-
-            case .trimStart(let clipId, let newStartFrame, let newTrimStart, let newDuration):
-                mutateClips(ids: [clipId], actionName: "Trim Clip") {
-                    $0.startFrame = newStartFrame
-                    $0.trimStartFrame = newTrimStart
-                    $0.setDuration(newDuration)
-                }
-
-            case .split(let clipId, _, _, _, _, _):
-                if let loc = findClip(id: clipId) {
-                    splitClip(clipId: clipId, atFrame: start)
-                    let rightClips = timeline.tracks[loc.trackIndex].clips.filter {
-                        $0.startFrame == start && $0.id != clipId
-                    }
-                    if let rightClip = rightClips.first {
-                        if rightClip.endFrame > end {
-                            splitClip(clipId: rightClip.id, atFrame: end)
-                            removeClips(ids: [rightClip.id], prune: prune)
-                        } else {
-                            removeClips(ids: [rightClip.id], prune: prune)
-                        }
-                    }
-                }
-            }
+        withTimelineSwap(actionName: "Trim Clip") {
+            timeline.clearRegion(trackIndex: trackIndex, start: start, end: end, pruning: prune, excluding: excluding)
         }
+        pruneStaleSelection()
+    }
+
+    /// Drops selected ids whose clips no longer exist.
+    func pruneStaleSelection() {
+        let ids = Set(timeline.tracks.flatMap { $0.clips.map(\.id) })
+        if !selectedClipIds.isSubset(of: ids) { selectedClipIds.formIntersection(ids) }
     }
 
 }

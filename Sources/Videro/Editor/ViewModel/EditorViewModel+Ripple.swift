@@ -74,7 +74,7 @@ extension EditorViewModel {
 
         // A right-edge duration change maps to the same source-frame edge drag; left flips sign.
         let resizes = targetClips.map { c -> RippleTrimPlan.Resize in
-            let fields = trimValues(for: c, edge: edge, delta: edge == .right ? durationDelta : -durationDelta)
+            let fields = c.trimValues(edge: edge, delta: edge == .right ? durationDelta : -durationDelta)
             return .init(clipId: c.id, trimStart: fields.trimStart, trimEnd: fields.trimEnd,
                          duration: c.durationFrames + durationDelta)
         }
@@ -165,7 +165,7 @@ extension EditorViewModel {
 
     /// Timeline delta from a ripple trim of `clip` by `delta` frames.
     private func rippleTrimDurationDelta(for clip: Clip, edge: TrimEdge, delta: Int) -> Int {
-        let fields = trimValues(for: clip, edge: edge, delta: delta)
+        let fields = clip.trimValues(edge: edge, delta: delta)
         let sourceShift = (fields.trimStart - clip.trimStartFrame) + (fields.trimEnd - clip.trimEndFrame)
         return -Int((Double(sourceShift) / clip.speed).rounded())
     }
@@ -542,46 +542,14 @@ extension EditorViewModel {
     // MARK: - Internal
 
     fileprivate func trimClipInternal(clipId: String, trimStartFrame: Int, trimEndFrame: Int, protecting: Set<String> = []) {
-        guard let loc = findClip(id: clipId) else { return }
-        let ti = loc.trackIndex
-        let clip = timeline.tracks[ti].clips[loc.clipIndex]
-        let prevStart = clip.trimStartFrame
-        let prevEnd = clip.trimEndFrame
-        let prevDuration = clip.durationFrames
-        // The incoming trim values are source frames; translate their deltas
-        // into timeline frames before applying to `startFrame` / `durationFrames`.
-        let deltaStartSource = trimStartFrame - prevStart
-        let deltaEndSource = trimEndFrame - prevEnd
-        let deltaStartTimeline = Int((Double(deltaStartSource) / clip.speed).rounded())
-        let deltaEndTimeline = Int((Double(deltaEndSource) / clip.speed).rounded())
-        let newDuration = prevDuration - deltaStartTimeline - deltaEndTimeline
-        let newStartFrame = clip.startFrame + deltaStartTimeline
-
+        let before = timeline
+        timeline.trimClip(id: clipId, trimStartFrame: trimStartFrame, trimEndFrame: trimEndFrame, protecting: protecting)
+        guard timeline != before else { return }
+        pruneStaleSelection()
         undo.perform("Trim Clip") {
-            let prevStartFrame = clip.startFrame
-            let prevEndFrame = clip.endFrame
-            let newEndFrame = newStartFrame + newDuration
-            let protected = protecting.union([clipId])
-            if newStartFrame < prevStartFrame {
-                clearRegion(trackIndex: ti, start: newStartFrame, end: prevStartFrame, prune: false, excluding: protected)
-            }
-            if newEndFrame > prevEndFrame {
-                clearRegion(trackIndex: ti, start: prevEndFrame, end: newEndFrame, prune: false, excluding: protected)
-            }
-
-            guard let loc = findClip(id: clipId) else { return }
-            timeline.tracks[loc.trackIndex].clips[loc.clipIndex].trimStartFrame = trimStartFrame
-            timeline.tracks[loc.trackIndex].clips[loc.clipIndex].trimEndFrame = trimEndFrame
-            timeline.tracks[loc.trackIndex].clips[loc.clipIndex].startFrame = newStartFrame
-            timeline.tracks[loc.trackIndex].clips[loc.clipIndex].setDuration(newDuration)
-
-            sortClips(trackIndex: loc.trackIndex)
-
-            registerTimelineUndo("Trim Clip") { vm in
-                vm.trimClipInternal(clipId: clipId, trimStartFrame: prevStart, trimEndFrame: prevEnd, protecting: protecting)
-            }
-            notifyTimelineChanged()
+            registerTimelineSwap(undoState: before, redoState: timeline, actionName: "Trim Clip")
         }
+        notifyTimelineChanged()
     }
 
     // MARK: - Validation
