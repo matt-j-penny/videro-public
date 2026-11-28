@@ -68,8 +68,9 @@ struct MediaManifestPathTests {
     }
 
     @Test func projectMediaResolvesInsideThePackage() {
-        let url = entry(.project(relativePath: "media/a.mov")).expectedURL(projectURL: URL(fileURLWithPath: "/p/x.videro"))
-        #expect(url?.path == "/p/x.videro/media/a.mov")
+        let package = URL(fileURLWithPath: "/p/x.videro", isDirectory: true)
+        let url = entry(.project(relativePath: "media/a.mov")).expectedURL(projectURL: package)
+        #expect(url == package.appendingPathComponent("media/a.mov", isDirectory: false))
     }
 
     @Test func projectMediaWithoutAPackageHasNoURL() {
@@ -77,6 +78,7 @@ struct MediaManifestPathTests {
     }
 
     @Test func externalMediaKeepsItsAbsolutePath() {
-        #expect(entry(.external(absolutePath: "/footage/b.mov")).expectedURL(projectURL: nil)?.path == "/footage/b.mov")
+        let url = entry(.external(absolutePath: "/footage/b.mov")).expectedURL(projectURL: nil)
+        #expect(url == URL(fileURLWithPath: "/footage/b.mov", isDirectory: false))
     }
 }

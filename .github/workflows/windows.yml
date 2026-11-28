@@ -1,0 +1,89 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Packages/**"
+      - "windows/**"
+      - ".github/workflows/windows.yml"
+  pull_request:
+    paths:
+      - "Packages/**"
+      - "windows/**"
+      - ".github/workflows/windows.yml"
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SWIFT_VERSION: swift-6.4.3-release
+  SWIFT_BUILD: 6.4.3-RELEASE
+  FFMPEG_URL: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip
+
+jobs:
+  core-and-engine:
+    name: VideroCore & engine
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: compnerd/gha-setup-swift@main
+        with:
+          swift-version: ${{ env.SWIFT_VERSION }}
+          swift-build: ${{ env.SWIFT_BUILD }}
+
+      - name: Show toolchain
+        run: swift --version
+
+      - name: Test VideroCore
+        run: swift test --package-path Packages/VideroCore
+
+      - name: Test engine
+        run: swift test --package-path windows/engine
+
+      - name: Build engine
+        run: swift build -c release --package-path windows/engine
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: videro-engine-windows
+          path: windows/engine/.build/release/videro-engine.exe
+          if-no-files-found: error
+
+  app:
+    name: Windows app
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install FFmpeg
+        run: |
+          Invoke-WebRequest $env:FFMPEG_URL -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath $env:RUNNER_TEMP
+          $dir = (Get-ChildItem "$env:RUNNER_TEMP" -Directory -Filter "ffmpeg-*" | Select-Object -First 1).FullName
+          "FFMPEG_DIR=$dir" | Out-File $env:GITHUB_ENV -Append
+          "$dir\bin" | Out-File $env:GITHUB_PATH -Append
+
+      - name: Point bindgen at LLVM
+        run: '"LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File $env:GITHUB_ENV -Append'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows/src-tauri
+
+      - name: Test
+        working-directory: windows/src-tauri
+        run: cargo test --release
+
+      - name: Build
+        working-directory: windows/src-tauri
+        run: cargo build --release

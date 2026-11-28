@@ -44,3 +44,9 @@ jobs:
 
       - name: Test
         run: swift test
+
+      - name: Test VideroCore
+        run: swift test --package-path Packages/VideroCore
+
+      - name: Test Windows engine
+        run: swift test --package-path windows/engine
