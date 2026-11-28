@@ -46,6 +46,20 @@ public struct Engine {
                     throw EngineError(code: "invalid_request", message: "delete requires timelineId and clipIds")
                 }
                 return try delete(timelineId: timelineId, clipIds: Set(clipIds), requestId: request.id)
+            case "trim":
+                guard let timelineId = request.timelineId, let clipId = request.clipId,
+                      let edge = request.edge.flatMap(TrimEdge.init(rawValue:)), let delta = request.deltaFrames else {
+                    throw EngineError(code: "invalid_request", message: "trim requires timelineId, clipId, edge (left/right) and deltaFrames")
+                }
+                return try trim(timelineId: timelineId, clipId: clipId, edge: edge, deltaFrames: delta,
+                                linked: request.linked ?? true, preview: request.preview ?? false, requestId: request.id)
+            case "move":
+                guard let timelineId = request.timelineId, let clipIds = request.clipIds, let lead = request.leadClipId,
+                      clipIds.contains(lead), let delta = request.deltaFrames else {
+                    throw EngineError(code: "invalid_request", message: "move requires timelineId, clipIds, leadClipId in clipIds and deltaFrames")
+                }
+                return try move(timelineId: timelineId, clipIds: clipIds, leadClipId: lead, frameDelta: delta,
+                                trackDelta: request.trackDelta ?? 0, preview: request.preview ?? false, requestId: request.id)
             case "undo":
                 return try restore(history.undo().map { ($0.before, $0.actionName) }, requestId: request.id)
             case "redo":
@@ -105,39 +119,42 @@ public struct Engine {
 
     private func projectSummary() -> ProjectSummary {
         let file = file!, url = projectURL!
-        let entries = Dictionary(manifest.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let active = file.activeTimelineId.flatMap { id in file.timelines.first { $0.id == id } } ?? file.timelines[0]
         return ProjectSummary(
             path: url.path,
             activeTimelineId: active.id,
-            timelines: file.timelines.map { timeline in
-                TimelineSummary(
-                    id: timeline.id,
-                    name: timeline.name,
-                    fps: timeline.fps,
-                    width: timeline.width,
-                    height: timeline.height,
-                    durationFrames: timeline.displayFrames,
-                    durationTimecode: formatTimecode(frame: timeline.displayFrames, fps: timeline.fps),
-                    outputColorSpace: timeline.outputColorSpace.displayName,
-                    tracks: timeline.tracks.enumerated().map { index, track in
-                        TrackSummary(
-                            id: track.id,
-                            type: track.type.rawValue,
-                            designation: timeline.trackDesignation(at: index),
-                            name: track.name,
-                            hidden: track.hidden,
-                            muted: track.muted,
-                            syncLocked: track.syncLocked,
-                            height: Double(track.displayHeight),
-                            clips: track.clips.map { clip in
-                                Self.summary(of: clip, in: timeline, entry: entries[clip.mediaRef], projectURL: url)
-                            }
-                        )
+            timelines: file.timelines.map(timelineSummary),
+            editState: editState
+        )
+    }
+
+    private func timelineSummary(_ timeline: Timeline) -> TimelineSummary {
+        let url = projectURL!
+        let entries = Dictionary(manifest.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return TimelineSummary(
+            id: timeline.id,
+            name: timeline.name,
+            fps: timeline.fps,
+            width: timeline.width,
+            height: timeline.height,
+            durationFrames: timeline.displayFrames,
+            durationTimecode: formatTimecode(frame: timeline.displayFrames, fps: timeline.fps),
+            outputColorSpace: timeline.outputColorSpace.displayName,
+            tracks: timeline.tracks.enumerated().map { index, track in
+                TrackSummary(
+                    id: track.id,
+                    type: track.type.rawValue,
+                    designation: timeline.trackDesignation(at: index),
+                    name: track.name,
+                    hidden: track.hidden,
+                    muted: track.muted,
+                    syncLocked: track.syncLocked,
+                    height: Double(track.displayHeight),
+                    clips: track.clips.map { clip in
+                        Self.summary(of: clip, in: timeline, entry: entries[clip.mediaRef], projectURL: url)
                     }
                 )
-            },
-            editState: editState
+            }
         )
     }
 
@@ -147,14 +164,22 @@ public struct Engine {
         timelineId: String,
         actionName: String,
         requestId: Int,
-        _ change: (inout Timeline) -> Void
+        preview: Bool = false,
+        _ change: (inout Timeline) throws -> Void
     ) throws -> EngineResponse {
         guard file != nil else { throw EngineError(code: "no_project", message: "Open a project first") }
         guard let index = file!.timelines.firstIndex(where: { $0.id == timelineId }) else {
             throw EngineError(code: "timeline_not_found", message: "No timeline \(timelineId)")
         }
         let before = file!.timelines[index]
-        change(&file!.timelines[index])
+        if preview {
+            var copy = before
+            try change(&copy)
+            var response = EngineResponse(id: requestId, ok: true, changed: copy != before, editState: editState)
+            response.previewTimeline = timelineSummary(copy)
+            return response
+        }
+        try change(&file!.timelines[index])
         let changed = history.record(actionName, before: before, after: file!.timelines[index])
         if changed { edited = true }
         return EngineResponse(id: requestId, ok: true, changed: changed, project: projectSummary(), editState: editState)
@@ -184,6 +209,59 @@ public struct Engine {
             .reduce(0) { $0 + $1.clips.filter { clipIds.contains($0.id) }.count } ?? 0
         return try edit(timelineId: timelineId, actionName: count == 1 ? "Remove Clip" : "Remove Clips", requestId: requestId) {
             $0.removeClips(ids: clipIds)
+        }
+    }
+
+    private func refuseMulticam(_ clipIds: [String], in timeline: Timeline) throws {
+        let ids = Set(clipIds)
+        if timeline.tracks.contains(where: { $0.clips.contains { ids.contains($0.id) && $0.multicamGroupId != nil } }) {
+            throw EngineError(code: "multicam_unsupported", message: "Multicam clips can't be trimmed or moved here yet")
+        }
+    }
+
+    private mutating func trim(
+        timelineId: String, clipId: String, edge: TrimEdge, deltaFrames: Int, linked: Bool, preview: Bool, requestId: Int
+    ) throws -> EngineResponse {
+        let timelines = file?.timelines ?? []
+        let nested: (String) -> Timeline? = { id in timelines.first { $0.id == id } }
+        let edits = timelines.first(where: { $0.id == timelineId })?.trimEdits(
+            clipId: clipId, edge: edge, deltaFrames: deltaFrames, propagateToLinked: linked, nestedTimeline: nested
+        ) ?? []
+        if let timeline = timelines.first(where: { $0.id == timelineId }) {
+            try refuseMulticam(edits.map(\.clipId), in: timeline)
+        }
+        let batch = Set(edits.map(\.clipId))
+        return try edit(timelineId: timelineId, actionName: edits.count > 1 ? "Trim Clips" : "Trim Clip",
+                        requestId: requestId, preview: preview) { timeline in
+            for e in edits {
+                timeline.trimClip(id: e.clipId, trimStartFrame: e.trimStartFrame, trimEndFrame: e.trimEndFrame, protecting: batch)
+            }
+        }
+    }
+
+    /// Rigid drag of `clipIds` led by `leadClipId`, with the Mac editor's pinning and track clamping.
+    private mutating func move(
+        timelineId: String, clipIds: [String], leadClipId: String, frameDelta: Int, trackDelta: Int, preview: Bool, requestId: Int
+    ) throws -> EngineResponse {
+        var moves: [(clipId: String, toTrack: Int, toFrame: Int)] = []
+        if let timeline = file?.timelines.first(where: { $0.id == timelineId }),
+           let leadLocation = timeline.location(ofClip: leadClipId) {
+            try refuseMulticam(clipIds, in: timeline)
+            let pinned = timeline.pinnedCompanionIds(leadClipId: leadClipId, leadTrackType: timeline.tracks[leadLocation.trackIndex].type)
+            let participants: [(clipId: String, trackIndex: Int, frame: Int)] = clipIds.compactMap { id in
+                timeline.location(ofClip: id).map { (id, $0.trackIndex, timeline.tracks[$0.trackIndex].clips[$0.clipIndex].startFrame) }
+            }
+            let clampedTrackDelta = timeline.clampedTrackDelta(
+                movers: participants.filter { !pinned.contains($0.clipId) }.map { ($0.clipId, $0.trackIndex) },
+                proposed: trackDelta
+            )
+            moves = timeline.resolvedMoves(Timeline.translationMoves(
+                participants: participants, frameDelta: frameDelta, trackDelta: clampedTrackDelta, pinned: pinned
+            ))
+        }
+        return try edit(timelineId: timelineId, actionName: clipIds.count > 1 ? "Move Clips" : "Move Clip",
+                        requestId: requestId, preview: preview) { timeline in
+            timeline.applyMoves(moves)
         }
     }
 

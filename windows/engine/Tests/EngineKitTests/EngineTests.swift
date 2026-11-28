@@ -246,3 +246,95 @@ struct EngineEditingTests {
         #expect(engine.handle(line: #"{"id":1,"command":"delete","timelineId":"t","clipIds":["a"]}"#).error == "no_project")
     }
 }
+
+@Suite("Engine trim and move")
+struct EngineTrimMoveTests {
+    private struct Project {
+        let url: URL
+        let timelineId: String
+        var engine = Engine()
+
+        init(multicam: Bool = false) throws {
+            url = FileManager.default.temporaryDirectory.appendingPathComponent("trim-\(UUID().uuidString).videro", isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            var video = Clip(id: "v", mediaRef: "m", startFrame: 100, durationFrames: 100, trimStartFrame: 50, trimEndFrame: 50, linkGroupId: "g")
+            if multicam { video.multicamGroupId = "mc" }
+            let audio = Clip(id: "a", mediaRef: "m", mediaType: .audio, startFrame: 100, durationFrames: 100, trimStartFrame: 50, trimEndFrame: 50, linkGroupId: "g")
+            let neighbour = Clip(id: "n", mediaRef: "m", startFrame: 220, durationFrames: 100)
+            let timeline = Timeline(tracks: [
+                Track(type: .video, clips: [video, neighbour]), Track(type: .video), Track(type: .audio, clips: [audio]),
+            ])
+            timelineId = timeline.id
+            try JSONEncoder().encode(ProjectFile(timelines: [timeline], activeTimelineId: timeline.id))
+                .write(to: url.appendingPathComponent(ProjectPackage.timelineFilename))
+            _ = engine.handle(line: #"{"id":1,"command":"open","path":"\#(url.path)"}"#)
+        }
+
+        mutating func send(_ fields: String) -> EngineResponse {
+            engine.handle(line: #"{"id":2,"timelineId":"\#(timelineId)",\#(fields)}"#)
+        }
+        func remove() { try? FileManager.default.removeItem(at: url) }
+    }
+
+    private func spans(_ timeline: TimelineSummary?) -> [[[Int]]] {
+        timeline?.tracks.map { $0.clips.map { [$0.startFrame, $0.durationFrames] } } ?? []
+    }
+
+    @Test func trimmingTheRightEdgeTrimsLinkedPartnersAndOverwritesTheNeighbour() throws {
+        var p = try Project()
+        defer { p.remove() }
+        let response = p.send(#""command":"trim","clipId":"v","edge":"right","deltaFrames":40"#)
+        #expect(response.changed == true && response.editState?.undoActionName == "Trim Clips")
+        #expect(spans(response.project?.timelines[0]) == [[[100, 140], [240, 80]], [], [[100, 140]]])
+    }
+
+    @Test func withoutLinkingOnlyTheClipTrims() throws {
+        var p = try Project()
+        defer { p.remove() }
+        let response = p.send(#""command":"trim","clipId":"v","edge":"left","deltaFrames":20,"linked":false"#)
+        #expect(spans(response.project?.timelines[0]) == [[[120, 80], [220, 100]], [], [[100, 100]]])
+    }
+
+    @Test func previewsShowTheResultWithoutApplyingIt() throws {
+        var p = try Project()
+        defer { p.remove() }
+        let preview = p.send(#""command":"trim","clipId":"v","edge":"right","deltaFrames":40,"preview":true"#)
+        #expect(preview.changed == true && preview.project == nil)
+        #expect(spans(preview.previewTimeline)[0] == [[100, 140], [240, 80]])
+        #expect(preview.editState?.undoActionName == nil && preview.editState?.edited == false)
+    }
+
+    @Test func movingKeepsLinkedPartnersOnTheirRowsAndShiftsThemInTime() throws {
+        var p = try Project()
+        defer { p.remove() }
+        let response = p.send(#""command":"move","clipIds":["v","a"],"leadClipId":"v","deltaFrames":-150,"trackDelta":1"#)
+        #expect(response.changed == true && response.editState?.undoActionName == "Move Clips")
+        #expect(spans(response.project?.timelines[0]) == [[[220, 100]], [[0, 100]], [[0, 100]]])
+    }
+
+    @Test func movingOntoAnIncompatibleTrackStaysOnTheRow() throws {
+        var p = try Project()
+        defer { p.remove() }
+        let response = p.send(#""command":"move","clipIds":["n"],"leadClipId":"n","deltaFrames":0,"trackDelta":2"#)
+        #expect(response.changed == true)
+        #expect(spans(response.project?.timelines[0]).first?.contains([220, 100]) == false)
+        #expect(spans(response.project?.timelines[0])[1] == [[220, 100]])
+    }
+
+    @Test func multicamClipsAreRefused() throws {
+        var p = try Project(multicam: true)
+        defer { p.remove() }
+        #expect(p.send(#""command":"trim","clipId":"v","edge":"left","deltaFrames":5"#).error == "multicam_unsupported")
+        #expect(p.send(#""command":"move","clipIds":["v"],"leadClipId":"v","deltaFrames":5"#).error == "multicam_unsupported")
+    }
+
+    @Test(arguments: [
+        #""command":"trim","clipId":"v","edge":"middle","deltaFrames":5"#,
+        #""command":"move","clipIds":["v"],"leadClipId":"x","deltaFrames":5"#,
+    ])
+    func malformedEditsAreRejected(fields: String) throws {
+        var p = try Project()
+        defer { p.remove() }
+        #expect(p.send(fields).error == "invalid_request")
+    }
+}

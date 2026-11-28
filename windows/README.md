@@ -1,8 +1,8 @@
 # Videro for Windows
 
-Windows editor for `.videro` projects: opens a project, shows its timelines, previews and plays them, and edits with split, delete, undo and redo and save. Edit rules and undo snapshots come from VideroCore, so a project saved here opens the same on the Mac.
+Windows editor for `.videro` projects: opens a project, shows its timelines, previews and plays them, and edits with split, trim, move, delete, undo and redo and save. Edit rules and undo snapshots come from VideroCore, so a project saved here opens the same on the Mac.
 
-- `engine/`: `videro-engine`, a Swift program over `Packages/VideroCore`. One JSON request and one JSON response per line on stdin/stdout: `open`, `frame`, `sourceTimes`, `timecodes`, `split`, `delete`, `undo`, `redo`, `save`. All timing, placement, labels and edits come from here.
+- `engine/`: `videro-engine`, a Swift program over `Packages/VideroCore`. One JSON request and one JSON response per line on stdin/stdout: `open`, `frame`, `sourceTimes`, `timecodes`, `split`, `trim`, `move`, `delete`, `undo`, `redo`, `save`. `trim` and `move` take `preview: true` to return the result without applying it, which drives the live drag. All timing, placement, labels and edits come from here.
 - `src-tauri/`: Rust backend. Starts the engine, decodes preview frames, filmstrip thumbnails and waveforms with FFmpeg.
 - `ui/`: the window. Styles follow `AppTheme` (`ui/theme.css`); it draws what the engine reports and never computes edit timing itself.
 
@@ -32,6 +32,9 @@ cd windows && npm install && npx tauri dev --release
 | Action | Keys |
 |---|---|
 | Select a clip and its linked clips | Click; Shift-click to add |
+| Move clips (with their linked clips) | Drag a clip; drag up or down to change track |
+| Trim | Drag a clip's left or right edge |
+| Cancel a drag | Escape |
 | Split selected clips at the playhead | Ctrl+K |
 | Razor / select tool | B / A (razor: click a clip to split it there) |
 | Delete selected clips | Delete or Backspace |
@@ -52,7 +55,8 @@ cd windows/src-tauri && cargo test --release
 
 ## Not there yet
 
-- Trim, move, ripple and other edits beyond split and delete.
+- Ripple trim, slip, duplicate-on-drag, snapping, and moving to a new track.
+- Trimming or moving multicam clips.
 - Importing media and creating projects.
 - Text, nested timelines, Lottie and subtitles in the preview; effects, crop, masks and blend modes.
 - Audio playback.

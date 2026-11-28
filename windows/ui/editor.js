@@ -20,6 +20,10 @@ let project = null, timeline = null, frame = 0, playing = false;
 let decodeWidth = 0, decodeHeight = 0;
 let pxPerFrame = 1, scrollX = 0, selection = new Set(), tool = 'select';
 let editState = { edited: false, undoActionName: null, redoActionName: null };
+let committedSpans = null;
+let drag = null, previewTimeline = null, previewBusy = false, previewPending = false;
+const TRIM_HANDLE_WIDTH = 6;
+const DRAG_THRESHOLD = 3;
 let renderBusy = false, pendingFrame = null;
 const timecodeCache = new Map();
 const sourceTimeCache = new Map();   // clipId -> Map(frame -> seconds | null)
@@ -277,9 +281,13 @@ function keepPlayheadVisible() {
   if (x < 0 || x > width - 20) { scrollX = frame * pxPerFrame - 20; clampScroll(); drawTimeline(); }
 }
 
-function trackRows() {
+function shownTimeline() {
+  return previewTimeline ?? timeline;
+}
+
+function trackRows(source = shownTimeline()) {
   let y = DROP_ZONE_HEIGHT;
-  return timeline.tracks.map((track) => {
+  return source.tracks.map((track) => {
     const row = { track, top: y, height: track.height };
     y += track.height;
     return row;
@@ -307,6 +315,9 @@ function layoutTimeline() {
 
 function drawTimeline() {
   if (!timeline) return;
+  committedSpans = previewTimeline
+    ? new Map(timeline.tracks.flatMap((t) => t.clips.map((c) => [c.id, `${c.startFrame}:${c.durationFrames}`])))
+    : null;
   wanted = { frames: new Map(), thumbnails: [], waveforms: new Set() };
   const rows = trackRows();
   const last = rows[rows.length - 1];
@@ -405,7 +416,8 @@ function drawClip(ctx, clip, x, y, w, h, viewportWidth) {
   ctx.save();
   ctx.clip(shape);
   const body = { x, y: y + LABEL_BAR_HEIGHT, w, h: h - LABEL_BAR_HEIGHT };
-  if (clip.mediaPath && body.h > 4) {
+  const ghost = committedSpans && committedSpans.get(clip.id) !== `${clip.startFrame}:${clip.durationFrames}`;
+  if (clip.mediaPath && body.h > 4 && !ghost) {
     if (clip.mediaType === 'video' || clip.mediaType === 'image') drawFilmstrip(ctx, clip, body, viewportWidth);
     else if (clip.mediaType === 'audio') drawWaveform(ctx, clip, body, viewportWidth, foreground);
   }
@@ -641,13 +653,32 @@ function frameAtClientX(clientX) {
   return Math.min(Math.max(0, f), Math.max(0, timeline.durationFrames - 1));
 }
 
-function clipAt(clientX, clientY) {
+function clipHit(clientX, clientY) {
   const rect = $('clips').getBoundingClientRect();
   const x = clientX - rect.left + scrollX, y = clientY - rect.top;
-  for (const { track, top, height } of trackRows()) {
+  const rows = trackRows(timeline);
+  for (let index = 0; index < rows.length; index++) {
+    const { track, top, height } = rows[index];
     if (y < top || y >= top + height) continue;
-    return track.clips.find((c) => x >= c.startFrame * pxPerFrame && x < (c.startFrame + c.durationFrames) * pxPerFrame) ?? null;
+    const clip = track.clips.find((c) => x >= c.startFrame * pxPerFrame && x < (c.startFrame + c.durationFrames) * pxPerFrame);
+    if (!clip) return null;
+    return { clip, trackIndex: index, localX: x - clip.startFrame * pxPerFrame, width: clip.durationFrames * pxPerFrame };
   }
+  return null;
+}
+
+function rowAtClientY(clientY) {
+  const y = clientY - $('clips').getBoundingClientRect().top;
+  const rows = trackRows(timeline);
+  const index = rows.findIndex((r) => y >= r.top && y < r.top + r.height);
+  if (index >= 0) return index;
+  return y < (rows[0]?.top ?? 0) ? 0 : rows.length - 1;
+}
+
+function trimEdgeAt(localX, width) {
+  if (width < TRIM_HANDLE_WIDTH * 3) return null;
+  if (localX <= TRIM_HANDLE_WIDTH) return 'left';
+  if (localX >= width - TRIM_HANDLE_WIDTH) return 'right';
   return null;
 }
 
@@ -673,21 +704,98 @@ scrubWith($('scrubBar'), (e) => {
 });
 
 $('clips').addEventListener('pointerdown', (e) => {
-  if (!timeline) return;
-  const clip = clipAt(e.clientX, e.clientY);
+  if (!timeline || e.button !== 0) return;
+  const hit = clipHit(e.clientX, e.clientY);
   if (tool === 'razor') {
-    if (clip) split([clip.id], frameAtClientX(e.clientX));
+    if (hit) split([hit.clip.id], frameAtClientX(e.clientX));
     return;
   }
-  const group = clip ? [clip.id, ...clip.linkedClipIds] : [];
-  if (e.shiftKey && clip) {
-    const adding = !selection.has(clip.id);
-    for (const id of group) adding ? selection.add(id) : selection.delete(id);
-  } else {
-    selection = new Set(group);
+  if (!hit) {
+    if (!e.shiftKey) selection = new Set();
+    drawTimeline();
+    return;
   }
+  const group = [hit.clip.id, ...hit.clip.linkedClipIds];
+  if (e.shiftKey) {
+    const adding = !selection.has(hit.clip.id);
+    for (const id of group) adding ? selection.add(id) : selection.delete(id);
+    drawTimeline();
+    return;
+  }
+  if (!selection.has(hit.clip.id)) selection = new Set(group);
+  const edge = trimEdgeAt(hit.localX, hit.width);
+  stop();
+  drag = {
+    kind: edge ? 'trim' : 'move', edge, leadId: hit.clip.id, clipIds: [...selection],
+    startX: e.clientX, startRow: hit.trackIndex, deltaFrames: 0, trackDelta: 0, active: false,
+  };
+  $('clips').setPointerCapture(e.pointerId);
   drawTimeline();
 });
+
+$('clips').addEventListener('pointermove', (e) => {
+  if (!timeline) return;
+  if (!drag) {
+    const hit = tool === 'select' ? clipHit(e.clientX, e.clientY) : null;
+    $('clips').style.cursor = hit && trimEdgeAt(hit.localX, hit.width) ? 'ew-resize' : '';
+    return;
+  }
+  const dx = e.clientX - drag.startX;
+  const trackDelta = drag.kind === 'move' ? rowAtClientY(e.clientY) - drag.startRow : 0;
+  if (!drag.active && Math.abs(dx) < DRAG_THRESHOLD && trackDelta === 0) return;
+  drag.active = true;
+  const deltaFrames = Math.round(dx / pxPerFrame);
+  if (deltaFrames === drag.deltaFrames && trackDelta === drag.trackDelta) return;
+  drag.deltaFrames = deltaFrames;
+  drag.trackDelta = trackDelta;
+  requestPreview();
+});
+
+$('clips').addEventListener('pointerup', () => {
+  const finished = drag;
+  drag = null;
+  previewTimeline = null;
+  if (finished?.active && (finished.deltaFrames !== 0 || finished.trackDelta !== 0)) {
+    runEdit(dragRequest(finished, false));
+  } else {
+    drawTimeline();
+  }
+});
+
+function cancelDrag() {
+  if (!drag) return false;
+  drag = null;
+  previewTimeline = null;
+  drawTimeline();
+  return true;
+}
+
+function dragRequest(d, preview) {
+  return d.kind === 'trim'
+    ? { command: 'trim', clipId: d.leadId, edge: d.edge, deltaFrames: d.deltaFrames, preview }
+    : { command: 'move', clipIds: d.clipIds, leadClipId: d.leadId, deltaFrames: d.deltaFrames, trackDelta: d.trackDelta, preview };
+}
+
+async function requestPreview() {
+  previewPending = true;
+  if (previewBusy) return;
+  previewBusy = true;
+  try {
+    while (previewPending && drag) {
+      previewPending = false;
+      const current = drag;
+      const response = await engine({ timelineId: timeline.id, ...dragRequest(current, true) });
+      if (drag === current) {
+        previewTimeline = response.previewTimeline;
+        drawTimeline();
+      }
+    }
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    previewBusy = false;
+  }
+}
 
 $('timelineScroll').addEventListener('wheel', (e) => {
   if (!timeline) return;
@@ -723,6 +831,7 @@ $('toggleInspector').onclick = () => {
 
 document.addEventListener('keydown', (e) => {
   if (!timeline || e.target.tagName === 'INPUT') return;
+  if (e.key === 'Escape' && cancelDrag()) { e.preventDefault(); return; }
   const command = e.metaKey || e.ctrlKey;
   const key = e.key.toLowerCase();
   if (command && key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }

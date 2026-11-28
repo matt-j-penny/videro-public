@@ -8,6 +8,15 @@ public struct EngineRequest: Decodable, Sendable {
     public var timelineId: String?
     public var frame: Int?
     public var clipIds: [String]?
+    public var clipId: String?
+    public var leadClipId: String?
+    public var edge: String?
+    public var deltaFrames: Int?
+    public var trackDelta: Int?
+    /// Trim and move: move linked partners too (Alt/Option turns this off).
+    public var linked: Bool?
+    /// Trim and move: return the result without applying or recording it.
+    public var preview: Bool?
     public var fps: Int?
     public var frames: [Int]?
     public var clips: [ClipFrames]?
@@ -32,6 +41,8 @@ public struct EngineResponse: Encodable, Sendable {
     public var clipIds: [String]?
     public var timelineId: String?
     public var actionName: String?
+    /// Trim and move previews: the timeline as it would be.
+    public var previewTimeline: TimelineSummary?
     public var frame: FrameLayers?
     public var timecodes: [String]?
     public var sourceTimes: [[Double?]]?
