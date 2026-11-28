@@ -1,0 +1,120 @@
+import Foundation
+
+/// One request line. `command` selects the operation; the other fields are its arguments.
+public struct EngineRequest: Decodable, Sendable {
+    public var id: Int
+    public var command: String
+    public var path: String?
+    public var timelineId: String?
+    public var frame: Int?
+    public var fps: Int?
+    public var frames: [Int]?
+    public var clips: [ClipFrames]?
+}
+
+public struct ClipFrames: Decodable, Sendable {
+    public var clipId: String
+    public var frames: [Int]
+}
+
+/// One response line. `error` is a stable machine-readable code; `message` is for logs.
+public struct EngineResponse: Encodable, Sendable {
+    public var id: Int?
+    public var ok: Bool
+    public var error: String?
+    public var message: String?
+    public var project: ProjectSummary?
+    public var frame: FrameLayers?
+    public var timecodes: [String]?
+    public var sourceTimes: [[Double?]]?
+
+    static func failure(_ id: Int?, _ error: EngineError) -> EngineResponse {
+        EngineResponse(id: id, ok: false, error: error.code, message: error.message)
+    }
+}
+
+public struct EngineError: Error, Sendable {
+    public var code: String
+    public var message: String
+}
+
+public struct ProjectSummary: Encodable, Sendable {
+    public var path: String
+    public var activeTimelineId: String
+    public var timelines: [TimelineSummary]
+}
+
+public struct TimelineSummary: Encodable, Sendable {
+    public var id: String
+    public var name: String
+    public var fps: Int
+    public var width: Int
+    public var height: Int
+    public var durationFrames: Int
+    public var durationTimecode: String
+    public var outputColorSpace: String
+    public var tracks: [TrackSummary]
+}
+
+public struct TrackSummary: Encodable, Sendable {
+    public var id: String
+    public var type: String
+    public var designation: String
+    public var name: String?
+    public var hidden: Bool
+    public var muted: Bool
+    public var syncLocked: Bool
+    public var height: Double
+    public var clips: [ClipSummary]
+}
+
+public struct ClipSummary: Encodable, Sendable {
+    public var id: String
+    public var name: String
+    public var mediaType: String
+    public var sourceClipType: String
+    public var startFrame: Int
+    public var durationFrames: Int
+    public var durationLabel: String
+    /// Resolved media file when it exists on disk.
+    public var mediaPath: String?
+    /// Source width / height from the media manifest, when known.
+    public var sourceAspect: Double?
+    /// Clip gain in dB, for waveform display.
+    public var volumeDb: Double
+}
+
+/// Visual layers at one timeline frame, top first.
+public struct FrameLayers: Encodable, Sendable {
+    public var timelineId: String
+    public var frame: Int
+    public var timecode: String
+    public var layers: [FrameLayer]
+}
+
+public struct FrameLayer: Encodable, Sendable {
+    public enum Status: String, Encodable, Sendable {
+        case ready
+        case offline
+        case unsupported
+    }
+
+    public var clipId: String
+    public var mediaType: String
+    public var status: Status
+    public var path: String?
+    public var sourceSeconds: Double?
+    public var placement: Placement
+}
+
+/// Where a layer sits on the canvas, in fractions of canvas width and height from the top-left.
+public struct Placement: Encodable, Sendable {
+    public var x: Double
+    public var y: Double
+    public var width: Double
+    public var height: Double
+    public var rotationDegrees: Double
+    public var flipHorizontal: Bool
+    public var flipVertical: Bool
+    public var opacity: Double
+}

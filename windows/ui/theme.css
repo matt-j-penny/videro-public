@@ -1,0 +1,66 @@
+/* Dark appearance of Videro's AppTheme (Sources/Videro/UI/AppTheme.swift). Keep values in step with it. */
+:root {
+  --background-canvas: #0d0d0f;
+  --background-base: #18191c;
+  --background-surface: #1e1f23;
+  --background-raised: #26272c;
+  --background-prominent: #303137;
+
+  --border-primary: rgba(255, 255, 255, 0.10);
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-divider: rgba(255, 255, 255, 0.24);
+
+  --text-primary: rgba(255, 255, 255, 0.98);
+  --text-secondary: rgba(255, 255, 255, 0.84);
+  --text-tertiary: rgba(255, 255, 255, 0.68);
+  --text-muted: rgba(255, 255, 255, 0.46);
+
+  --accent-primary: #ececec;
+  --accent-brand: #a873ff;
+  --accent-timecode: #f29933;
+  --accent-playhead: #ff524d;
+  --status-error: #e54f4f;
+
+  --clip-video: #7038db;
+  --clip-audio: #2e7765;
+  --clip-image: #715486;
+  --clip-text: #715486;
+  --clip-lottie: #a07822;
+  --clip-sequence: #b9b29a;
+
+  --radius-xs: 3px;
+  --radius-xs-sm: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --spacing-xxs: 2px;
+  --spacing-xs: 4px;
+  --spacing-sm: 6px;
+  --spacing-sm-md: 8px;
+  --spacing-md: 10px;
+  --spacing-md-lg: 12px;
+  --spacing-lg: 14px;
+  --spacing-lg-xl: 16px;
+
+  --font-micro: 8px;
+  --font-xxs: 9px;
+  --font-xs: 10px;
+  --font-sm: 11px;
+  --font-sm-md: 12px;
+  --font-md: 13px;
+  --font-xl: 18px;
+  --font-title1: 22px;
+
+  --fill-hover: rgba(255, 255, 255, 0.08);
+  --fill-active: rgba(255, 255, 255, 0.10);
+  --fill-active-hover: rgba(255, 255, 255, 0.15);
+
+  --panel-header-height: 30px;
+  --toolbar-height: 36px;
+  --panel-gap: 9px;
+
+  --font-ui: -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}

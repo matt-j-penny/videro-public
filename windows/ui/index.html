@@ -1,0 +1,125 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Videro</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+
+<div id="titlebar">
+  <div class="titlebar-leading">
+    <button class="icon-button dim" title="Agent" disabled data-icon="bubble"></button>
+    <button class="icon-button dim" title="Media" disabled data-icon="sidebarLeft"></button>
+    <button class="icon-button" title="Inspector" id="toggleInspector" data-icon="sidebarRight"></button>
+  </div>
+  <div class="titlebar-title"><span id="projectTitle">Videro</span><span class="readonly-badge" id="readonlyBadge" hidden>Read-only</span></div>
+  <div class="titlebar-trailing">
+    <button class="capsule" disabled title="Export is not available yet"><span data-icon="share"></span>Export</button>
+  </div>
+</div>
+
+<main id="home">
+  <aside class="home-sidebar">
+    <button class="sidebar-row" id="homeOpen"><span data-icon="folder"></span>Open Project</button>
+  </aside>
+  <section class="home-main">
+    <h1>Welcome to Videro</h1>
+    <h2>Recent Projects</h2>
+    <div id="recents" class="recents"></div>
+    <div class="home-path">
+      <input id="path" placeholder="Path to a .videro project" spellcheck="false">
+      <button class="capsule" id="open">Open</button>
+    </div>
+    <p id="homeError" class="error-text"></p>
+  </section>
+</main>
+
+<main id="workspace" hidden>
+  <section class="card" id="previewCard">
+    <div class="panel-header">
+      <button class="icon-button small dim" disabled data-icon="chevronLeft"></button>
+      <button class="icon-button small dim" disabled data-icon="chevronRight"></button>
+      <div class="tab-strip"><span class="tab active" id="previewTab"></span></div>
+      <span class="spacer"></span>
+      <button class="icon-button small dim" disabled data-icon="ellipsis"></button>
+    </div>
+    <div id="stage"><canvas id="preview"></canvas><div id="toast" hidden></div></div>
+    <div id="scrubBar"><div class="scrub-track"><div class="scrub-progress" id="scrubProgress"></div><div class="scrub-thumb" id="scrubThumb"></div></div></div>
+    <div class="transport">
+      <div class="transport-timecode"><span id="timecode" class="tc-current">00:00:00:00</span><span class="tc-sep"> / </span><span id="duration" class="tc-duration">00:00:00:00</span></div>
+      <button class="play-button" id="play" data-icon="play" title="Play (Space)"></button>
+      <div class="transport-trailing">
+        <span class="icon-glyph" data-icon="camera"></span>
+        <span class="icon-glyph" data-icon="viewfinder"></span>
+        <span class="badge"><span data-icon="speedometer"></span>1×</span>
+        <span class="badge"><span data-icon="magnifier"></span>Fit</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="inspectorCard">
+    <div class="panel-header inspector-header">
+      <span class="icon-glyph tertiary" data-icon="clapper"></span>
+      <span class="inspector-title">Project Settings</span>
+      <span class="spacer"></span>
+      <span class="inspector-duration" id="inspectorDuration"></span>
+    </div>
+    <div class="group">
+      <div class="group-header"><span class="chevron" data-icon="chevronDown"></span>Canvas</div>
+      <div class="group-body">
+        <div class="row"><span class="row-label">Resolution</span><span class="value-field" id="settingResolution"></span></div>
+        <div class="row"><span class="row-label">Frame Rate</span><span class="value-field" id="settingFps"></span></div>
+        <div class="row"><span class="row-label">Output</span><span class="value-field" id="settingOutput"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="timelineCard">
+    <div class="timeline-tabs">
+      <button class="icon-button dim" disabled data-icon="ellipsis"></button>
+      <div class="tab-strip" id="timelineTabs"></div>
+      <button class="icon-button small dim" disabled data-icon="plus"></button>
+    </div>
+    <div class="toolbar">
+      <button class="tool active" data-icon="filmStack" title="Timeline tabs"></button>
+      <i class="separator"></i>
+      <button class="tool" disabled data-icon="undo"></button>
+      <button class="tool" disabled data-icon="redo"></button>
+      <i class="separator"></i>
+      <button class="tool active" data-icon="pointer" title="Select"></button>
+      <button class="tool" disabled data-icon="scissors"></button>
+      <button class="tool" disabled data-icon="arrowsLeftRight"></button>
+      <i class="separator"></i>
+      <button class="tool" disabled data-icon="split"></button>
+      <button class="tool glyph mono" disabled>[</button>
+      <button class="tool glyph mono" disabled>]</button>
+      <i class="separator"></i>
+      <button class="tool glyph serif" disabled>T</button>
+      <button class="tool" disabled data-icon="flag"></button>
+      <button class="tool" disabled data-icon="wand"></button>
+      <i class="separator"></i>
+      <button class="tool" disabled data-icon="record"></button>
+      <span class="spacer"></span>
+      <span class="zoom-icon" data-icon="zoomOut"></span>
+      <input type="range" id="zoom" min="0" max="1000" value="0">
+      <span class="zoom-icon" data-icon="zoomIn"></span>
+    </div>
+    <div class="timeline-body">
+      <div id="timelineScroll">
+        <div class="ruler-row"><div class="header-spacer"></div><canvas id="ruler"></canvas></div>
+        <div class="tracks-row">
+          <canvas id="trackHeaders"></canvas>
+          <div class="tracks-area"><canvas id="clips"></canvas><canvas id="overlay"></canvas></div>
+        </div>
+      </div>
+      <div class="meter"><i></i><i></i></div>
+    </div>
+  </section>
+</main>
+
+<script src="icons.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,741 @@
+const { invoke } = window.__TAURI__.core;
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+const HEADER_WIDTH = 160;
+const RULER_HEIGHT = 28;
+const DROP_ZONE_HEIGHT = 32;
+const CLIP_INSET = 2;
+const LABEL_BAR_HEIGHT = 16;
+const MAX_PX_PER_FRAME = 40;
+const MAX_DECODE_WIDTH = 1920;
+const RECENTS_KEY = 'recentProjects';
+const TYPE_COLORS = {
+  video: '--clip-video', sequence: '--clip-video', audio: '--clip-audio', image: '--clip-image',
+  text: '--clip-text', subtitle: '--clip-text', lottie: '--clip-lottie',
+};
+const DARK_LABEL_TYPES = new Set(['lottie', 'sequence']);
+
+let project = null, timeline = null, frame = 0, playing = false;
+let decodeWidth = 0, decodeHeight = 0;
+let pxPerFrame = 1, scrollX = 0, selectedClipId = null;
+let renderBusy = false, pendingFrame = null;
+const timecodeCache = new Map();
+const sourceTimeCache = new Map();   // clipId -> Map(frame -> seconds | null)
+const thumbnailCache = new Map();    // "path|seconds|WxH" -> ImageBitmap | 'pending' | 'failed'
+const waveformCache = new Map();     // path -> Float32Array | 'pending' | 'failed'
+const MAX_THUMBNAILS = 800;
+const THUMBNAIL_CONCURRENCY = 3;
+const PEAKS_PER_SECOND = 100;
+const WAVEFORM_DB_RANGE = 50;
+let thumbnailQueue = [], thumbnailsInFlight = 0, redrawTimer = null;
+let wanted = null;
+
+// MARK: Engine
+
+async function engine(request) {
+  const response = await invoke('engine_request', { request });
+  if (!response.ok) throw new Error(`${response.error}: ${response.message ?? ''}`);
+  return response;
+}
+
+function toast(message, isError = false) {
+  const el = $('toast');
+  el.hidden = !message;
+  el.textContent = message ?? '';
+  el.classList.toggle('error', isError);
+}
+
+// MARK: Home
+
+function recents() {
+  try { return JSON.parse(localStorage.getItem(RECENTS_KEY)) ?? []; } catch { return []; }
+}
+
+function projectName(path) {
+  return path.split(/[\\/]/).filter(Boolean).pop()?.replace(/\.videro$/i, '') ?? path;
+}
+
+function renderRecents() {
+  const list = recents();
+  $('recents').replaceChildren(...list.map((item) => {
+    const button = document.createElement('button');
+    button.className = 'recent';
+    button.innerHTML = '<strong></strong><span></span>';
+    button.querySelector('strong').textContent = projectName(item.path);
+    button.querySelector('span').textContent = item.path;
+    button.onclick = () => openProject(item.path);
+    return button;
+  }));
+  $('recents').previousElementSibling.hidden = list.length === 0;
+}
+
+async function browse() {
+  const picked = await window.__TAURI__.dialog.open({ directory: true, title: 'Open Videro Project' });
+  if (picked) openProject(picked);
+}
+
+async function openProject(path) {
+  path = (path ?? $('path').value).trim();
+  if (!path) return;
+  stop();
+  $('homeError').textContent = '';
+  try {
+    project = (await engine({ command: 'open', path })).project;
+  } catch (error) {
+    $('homeError').textContent = error.message;
+    return;
+  }
+  sourceTimeCache.clear();
+  thumbnailQueue = [];
+  localStorage.setItem(RECENTS_KEY, JSON.stringify([{ path }, ...recents().filter((r) => r.path !== path)].slice(0, 12)));
+  document.title = `${projectName(path)} — Videro`;
+  $('projectTitle').textContent = projectName(path);
+  $('readonlyBadge').hidden = false;
+  $('home').hidden = true;
+  $('workspace').hidden = false;
+  selectTimeline(project.activeTimelineId);
+}
+
+// MARK: Timeline selection
+
+function selectTimeline(id) {
+  stop();
+  timeline = project.timelines.find((t) => t.id === id);
+  frame = 0; scrollX = 0; selectedClipId = null;
+  $('previewTab').textContent = timeline.name;
+  $('duration').textContent = timeline.durationTimecode;
+  $('inspectorDuration').textContent = clockLabel(timeline.durationFrames / timeline.fps);
+  $('settingResolution').textContent = `${timeline.width} × ${timeline.height}`;
+  $('settingFps').textContent = `${timeline.fps} fps`;
+  $('settingOutput').textContent = timeline.outputColorSpace;
+  renderTimelineTabs();
+  $('zoom').value = 0;
+  // Not requestAnimationFrame: it is paused while the window is in the background.
+  setTimeout(() => {
+    layoutPreview();
+    layoutTimeline();
+    requestFrame(0);
+  }, 0);
+}
+
+function renderTimelineTabs() {
+  $('timelineTabs').replaceChildren(...project.timelines.map((t) => {
+    const tab = document.createElement('button');
+    tab.className = `tab${t.id === timeline.id ? ' active' : ''}`;
+    tab.textContent = t.name;
+    tab.onclick = () => { if (t.id !== timeline.id) selectTimeline(t.id); };
+    return tab;
+  }));
+}
+
+// MARK: Preview
+
+function layoutPreview() {
+  if (!timeline) return;
+  const stage = $('stage');
+  const aspect = timeline.width / timeline.height;
+  let w = stage.clientWidth, h = w / aspect;
+  if (h > stage.clientHeight) { h = stage.clientHeight; w = h * aspect; }
+  const canvas = $('preview');
+  canvas.style.width = `${Math.floor(w)}px`;
+  canvas.style.height = `${Math.floor(h)}px`;
+  const even = (n) => Math.max(2, Math.round(n / 2) * 2);
+  const width = even(Math.min(MAX_DECODE_WIDTH, w * (window.devicePixelRatio || 1)));
+  const height = even(width / aspect);
+  if (width !== decodeWidth || height !== decodeHeight) {
+    decodeWidth = width; decodeHeight = height;
+    canvas.width = width; canvas.height = height;
+    return true;
+  }
+  return false;
+}
+
+async function layerImage(layer) {
+  if (layer.status !== 'ready') return null;
+  const pixels = await invoke('media_frame', { path: layer.path, t: layer.sourceSeconds, width: decodeWidth, height: decodeHeight });
+  return createImageBitmap(new ImageData(new Uint8ClampedArray(pixels), decodeWidth, decodeHeight));
+}
+
+async function renderFrame(target) {
+  const result = (await engine({ command: 'frame', timelineId: timeline.id, frame: target })).frame;
+  const failures = [];
+  const images = await Promise.all(result.layers.map((layer) => layerImage(layer).catch((error) => { failures.push(error); return null; })));
+  if (!timeline || result.timelineId !== timeline.id) return;
+
+  const ctx = $('preview').getContext('2d');
+  const W = decodeWidth, H = decodeHeight;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  for (let i = result.layers.length - 1; i >= 0; i--) {
+    const layer = result.layers[i], p = layer.placement;
+    const w = p.width * W, h = p.height * H;
+    ctx.save();
+    ctx.globalAlpha = p.opacity;
+    ctx.translate((p.x + p.width / 2) * W, (p.y + p.height / 2) * H);
+    ctx.rotate(p.rotationDegrees * Math.PI / 180);
+    ctx.scale(p.flipHorizontal ? -1 : 1, p.flipVertical ? -1 : 1);
+    if (images[i]) {
+      ctx.drawImage(images[i], -w / 2, -h / 2, w, h);
+      images[i].close();
+    } else if (layer.status === 'offline') {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(229, 79, 79, 0.25)';
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+    }
+    ctx.restore();
+  }
+
+  $('timecode').textContent = result.timecode;
+  const progress = timeline.durationFrames > 1 ? target / (timeline.durationFrames - 1) : 0;
+  $('scrubProgress').style.width = `${progress * 100}%`;
+  $('scrubThumb').style.left = `${progress * 100}%`;
+  const unsupported = result.layers.filter((l) => l.status === 'unsupported').length;
+  const offline = result.layers.filter((l) => l.status === 'offline').length;
+  if (failures.length) toast(failures[0].message ?? String(failures[0]), true);
+  else if (offline) toast(`${offline} offline layer${offline > 1 ? 's' : ''}`, true);
+  else if (unsupported) toast(`${unsupported} layer${unsupported > 1 ? 's' : ''} not shown in this preview yet`);
+  else toast(null);
+}
+
+async function requestFrame(target) {
+  frame = target;
+  drawPlayhead();
+  pendingFrame = target;
+  if (renderBusy) return;
+  renderBusy = true;
+  try {
+    while (pendingFrame !== null) {
+      const next = pendingFrame; pendingFrame = null;
+      await renderFrame(next);
+    }
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    renderBusy = false;
+  }
+}
+
+// MARK: Playback
+
+function setPlayIcon(name) {
+  $('play').dataset.icon = name;
+  $('play').innerHTML = iconSVG(name, 13);
+}
+
+function stop() {
+  playing = false;
+  setPlayIcon('play');
+}
+
+async function play() {
+  if (!timeline || playing || timeline.durationFrames === 0) return;
+  if (frame >= timeline.durationFrames - 1) frame = 0;
+  playing = true;
+  setPlayIcon('pause');
+  const fps = timeline.fps, startFrame = frame, startTime = performance.now();
+  let last = -1;
+  while (playing) {
+    const target = startFrame + Math.floor((performance.now() - startTime) / 1000 * fps);
+    if (target >= timeline.durationFrames) { stop(); break; }
+    if (target === last) { await new Promise((resolve) => setTimeout(resolve, 4)); continue; }
+    frame = target;
+    keepPlayheadVisible();
+    drawPlayhead();
+    try { await renderFrame(target); } catch (error) { toast(error.message, true); stop(); break; }
+    last = target;
+  }
+}
+
+// MARK: Timeline geometry
+
+function tracksViewportWidth() {
+  return Math.max(1, $('timelineScroll').clientWidth - HEADER_WIDTH - 1);
+}
+
+function fitPxPerFrame() {
+  return tracksViewportWidth() * 0.97 / Math.max(1, timeline.durationFrames);
+}
+
+function applyZoom(value, anchorX = 0) {
+  const fit = fitPxPerFrame();
+  const max = Math.max(fit, MAX_PX_PER_FRAME);
+  const anchorFrame = (anchorX + scrollX) / pxPerFrame;
+  pxPerFrame = fit * Math.pow(max / fit, value / 1000);
+  scrollX = anchorFrame * pxPerFrame - anchorX;
+  clampScroll();
+}
+
+function clampScroll() {
+  const content = timeline.durationFrames * pxPerFrame + 80;
+  scrollX = Math.min(Math.max(0, scrollX), Math.max(0, content - tracksViewportWidth()));
+}
+
+function keepPlayheadVisible() {
+  const x = frame * pxPerFrame - scrollX, width = tracksViewportWidth();
+  if (x < 0 || x > width - 20) { scrollX = frame * pxPerFrame - 20; clampScroll(); drawTimeline(); }
+}
+
+function trackRows() {
+  let y = DROP_ZONE_HEIGHT;
+  return timeline.tracks.map((track) => {
+    const row = { track, top: y, height: track.height };
+    y += track.height;
+    return row;
+  });
+}
+
+function sizeCanvas(canvas, width, height) {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.round(width * dpr));
+  canvas.height = Math.max(1, Math.round(height * dpr));
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
+function layoutTimeline() {
+  if (!timeline) return;
+  applyZoom(Number($('zoom').value));
+  drawTimeline();
+}
+
+// MARK: Timeline drawing
+
+function drawTimeline() {
+  if (!timeline) return;
+  wanted = { frames: new Map(), thumbnails: [], waveforms: new Set() };
+  const rows = trackRows();
+  const last = rows[rows.length - 1];
+  const height = Math.max((last ? last.top + last.height : DROP_ZONE_HEIGHT) + 24, $('timelineScroll').clientHeight - RULER_HEIGHT);
+  drawHeaders(rows, height);
+  drawClips(rows, height);
+  drawRuler();
+  drawPlayhead();
+  loadWanted(wanted);
+}
+
+function drawHeaders(rows, height) {
+  const ctx = sizeCanvas($('trackHeaders'), HEADER_WIDTH, height);
+  ctx.fillStyle = css('--background-surface');
+  ctx.fillRect(0, 0, HEADER_WIDTH, height);
+  const secondary = css('--text-secondary');
+  const firstAudio = rows.findIndex((r) => r.track.type === 'audio');
+  rows.forEach(({ track, top, height: h }, index) => {
+    ctx.fillStyle = css(TYPE_COLORS[track.type] ?? '--clip-video');
+    ctx.fillRect(0, top, 3, h);
+    drawIcon(ctx, 'grip', 9.5, top + h / 2 - 5.5, 11, 'rgba(255,255,255,0.34)');
+
+    ctx.font = `500 11px ${css('--font-ui')}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = secondary;
+    ctx.fillText(track.designation, 29, top + h / 2);
+    if (track.name) {
+      const x = 29 + ctx.measureText(track.designation).width + 4;
+      ctx.font = `600 11px ${css('--font-ui')}`;
+      const w = ctx.measureText(track.name).width + 8;
+      ctx.globalAlpha = 0.8;
+      ctx.fillStyle = css(TYPE_COLORS[track.type] ?? '--clip-video');
+      ctx.beginPath(); ctx.roundRect(x, top + h / 2 - 8, w, 16, 3); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = DARK_LABEL_TYPES.has(track.type) ? '#000' : '#fff';
+      ctx.fillText(track.name, x + 4, top + h / 2);
+    }
+
+    const audio = track.type === 'audio';
+    const visible = audio ? !track.muted : !track.hidden;
+    const iconY = top + h / 2 - 5.5;
+    const on = (yes) => (yes ? secondary : 'rgba(255,255,255,0.25)');
+    drawIcon(ctx, audio ? (visible ? 'speaker' : 'speakerSlash') : (visible ? 'eye' : 'eyeSlash'), HEADER_WIDTH - 20 + 1.5, iconY, 11, on(visible));
+    drawIcon(ctx, 'link', HEADER_WIDTH - 38 + 1.5, iconY, 11, on(track.syncLocked));
+    drawIcon(ctx, 'diamond', HEADER_WIDTH - 56 + 1.5, iconY, 11, on(false));
+
+    ctx.fillStyle = css('--border-primary');
+    ctx.fillRect(0, top + h - 1, HEADER_WIDTH, 1);
+    if (index === 0) ctx.fillRect(0, top, HEADER_WIDTH, 1);
+    if (index === firstAudio && index > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,0.084)';
+      ctx.fillRect(0, top - 1, HEADER_WIDTH, 2);
+    }
+  });
+}
+
+function drawClips(rows, height) {
+  const width = tracksViewportWidth();
+  const canvas = $('clips');
+  const ctx = sizeCanvas(canvas, width, height);
+  sizeCanvas($('overlay'), width, height);
+  ctx.fillStyle = css('--background-surface');
+  ctx.fillRect(0, 0, width, height);
+  const firstAudio = rows.findIndex((r) => r.track.type === 'audio');
+  const firstFrame = scrollX / pxPerFrame, lastFrame = (scrollX + width) / pxPerFrame;
+
+  rows.forEach(({ track, top, height: h }, index) => {
+    ctx.fillStyle = css('--border-primary');
+    ctx.fillRect(0, top + h - 1, width, 1);
+    if (index === 0) ctx.fillRect(0, top, width, 1);
+    if (index === firstAudio && index > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,0.084)';
+      ctx.fillRect(0, top - 1, width, 2);
+    }
+    for (const clip of track.clips) {
+      if (clip.startFrame + clip.durationFrames < firstFrame || clip.startFrame > lastFrame) continue;
+      drawClip(ctx, clip, clip.startFrame * pxPerFrame - scrollX, top + CLIP_INSET, clip.durationFrames * pxPerFrame, h - CLIP_INSET * 2, width);
+    }
+  });
+}
+
+function drawClip(ctx, clip, x, y, w, h, viewportWidth) {
+  const fill = css(TYPE_COLORS[clip.sourceClipType] ?? '--clip-video');
+  const selected = clip.id === selectedClipId;
+  if (w < 8) {
+    ctx.fillStyle = selected ? '#fff' : fill;
+    ctx.fillRect(x, y, Math.max(1, w), h);
+    return;
+  }
+  const shape = new Path2D();
+  shape.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 4);
+  ctx.fillStyle = fill;
+  ctx.fill(shape);
+
+  const foreground = DARK_LABEL_TYPES.has(clip.sourceClipType) ? '#000' : '#fff';
+  ctx.save();
+  ctx.clip(shape);
+  const body = { x, y: y + LABEL_BAR_HEIGHT, w, h: h - LABEL_BAR_HEIGHT };
+  if (clip.mediaPath && body.h > 4) {
+    if (clip.mediaType === 'video' || clip.mediaType === 'image') drawFilmstrip(ctx, clip, body, viewportWidth);
+    else if (clip.mediaType === 'audio') drawWaveform(ctx, clip, body, viewportWidth, foreground);
+  }
+  ctx.fillStyle = foreground;
+  ctx.font = `500 10px ${css('--font-ui')}`;
+  if (clip.mediaType === 'text') {
+    ctx.textBaseline = 'top';
+    wrapText(ctx, clip.name, x + 6, y + 3, w - 12, h - 4, 12);
+  } else if (w >= 56 || (selected && w >= 32)) {
+    ctx.textBaseline = 'middle';
+    ctx.beginPath(); ctx.rect(x + 6, y, w - 12, LABEL_BAR_HEIGHT); ctx.clip();
+    ctx.fillText(`${clip.name}  ${clip.durationLabel}`, x + 6, y + LABEL_BAR_HEIGHT / 2 + 0.5);
+  }
+  ctx.restore();
+
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#000';
+  ctx.stroke(shape);
+  if (selected) {
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#fff';
+    ctx.stroke(shape);
+  }
+}
+
+// MARK: Clip media (filmstrips and waveforms)
+
+function sourceSeconds(clip, frame) {
+  const known = sourceTimeCache.get(clip.id)?.get(frame);
+  if (known === undefined) {
+    if (!wanted.frames.has(clip.id)) wanted.frames.set(clip.id, new Set());
+    wanted.frames.get(clip.id).add(frame);
+  }
+  return known;
+}
+
+function clipFrameAt(clip, offsetPx) {
+  const f = clip.startFrame + Math.floor(offsetPx / pxPerFrame);
+  return Math.min(Math.max(f, clip.startFrame), clip.startFrame + clip.durationFrames - 1);
+}
+
+function drawFilmstrip(ctx, clip, body, viewportWidth) {
+  const dpr = window.devicePixelRatio || 1;
+  const tileH = body.h, tileW = Math.max(8, Math.round(tileH * (clip.sourceAspect ?? 16 / 9)));
+  const even = (n) => Math.max(2, Math.round(n * dpr / 2) * 2);
+  const size = `${even(tileW)}x${even(tileH)}`;
+  const firstTile = Math.max(0, Math.floor(-body.x / tileW));
+  for (let k = firstTile; body.x + k * tileW < Math.min(viewportWidth, body.x + body.w); k++) {
+    const seconds = clip.mediaType === 'image' ? 0 : sourceSeconds(clip, clipFrameAt(clip, k * tileW));
+    if (seconds == null) continue;
+    const t = Math.round(seconds * 4) / 4;
+    const key = `${clip.mediaPath}|${t}|${size}`;
+    const bitmap = thumbnailCache.get(key);
+    if (bitmap instanceof ImageBitmap) ctx.drawImage(bitmap, body.x + k * tileW, body.y, tileW, tileH);
+    else if (bitmap === undefined) wanted.thumbnails.push({ key, path: clip.mediaPath, t, width: even(tileW), height: even(tileH) });
+  }
+}
+
+function drawWaveform(ctx, clip, body, viewportWidth, foreground) {
+  const peaks = waveformCache.get(clip.mediaPath);
+  if (peaks === undefined) wanted.waveforms.add(clip.mediaPath);
+  if (!(peaks instanceof Float32Array)) return;
+  ctx.fillStyle = foreground;
+  ctx.globalAlpha = 0.7;
+  const bottom = body.y + body.h - 1, maxHeight = body.h - 2;
+  const start = Math.max(0, Math.floor(-body.x)), end = Math.min(body.w, viewportWidth - body.x);
+  for (let px = start; px < end; px++) {
+    const s0 = sourceSeconds(clip, clipFrameAt(clip, px));
+    const s1 = sourceSeconds(clip, clipFrameAt(clip, px + 1));
+    if (s0 == null || s1 == null) continue;
+    let i = Math.floor(s0 * PEAKS_PER_SECOND), j = Math.max(i + 1, Math.ceil(s1 * PEAKS_PER_SECOND));
+    let peak = 0;
+    for (; i < j && i < peaks.length; i++) peak = Math.max(peak, peaks[i]);
+    // Same dB axis as the Mac ClipRenderer: 50 dB tall, shifted by clip gain, 1 px minimum.
+    const db = peak > 0 ? 20 * Math.log10(peak) : -Infinity;
+    const amplitude = Math.min(1, Math.max(0, 1 + (db + clip.volumeDb) / WAVEFORM_DB_RANGE));
+    const barHeight = Math.max(1, Math.round(amplitude * maxHeight));
+    ctx.fillRect(body.x + px, bottom - barHeight, 1, barHeight);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function scheduleRedraw() {
+  if (redrawTimer) return;
+  redrawTimer = setTimeout(() => { redrawTimer = null; drawTimeline(); }, 60);
+}
+
+async function loadWanted(want) {
+  if (want.frames.size) {
+    const clips = [...want.frames].map(([clipId, frames]) => ({ clipId, frames: [...frames] }));
+    for (const { clipId, frames } of clips) {
+      if (!sourceTimeCache.has(clipId)) sourceTimeCache.set(clipId, new Map());
+      for (const f of frames) sourceTimeCache.get(clipId).set(f, null);
+    }
+    const timelineId = timeline.id;
+    engine({ command: 'sourceTimes', timelineId, clips }).then(({ sourceTimes }) => {
+      clips.forEach(({ clipId, frames }, i) => frames.forEach((f, j) => sourceTimeCache.get(clipId)?.set(f, sourceTimes[i][j])));
+      if (timeline?.id === timelineId) scheduleRedraw();
+    }).catch((error) => toast(error.message, true));
+  }
+  for (const path of want.waveforms) {
+    waveformCache.set(path, 'pending');
+    invoke('waveform', { path })
+      .then((bytes) => { waveformCache.set(path, new Float32Array(bytes)); scheduleRedraw(); })
+      .catch(() => waveformCache.set(path, 'failed'));
+  }
+  for (const item of want.thumbnails) {
+    if (thumbnailCache.has(item.key)) continue;
+    thumbnailCache.set(item.key, 'pending');
+    thumbnailQueue.push(item);
+  }
+  pumpThumbnails();
+}
+
+function pumpThumbnails() {
+  while (thumbnailsInFlight < THUMBNAIL_CONCURRENCY && thumbnailQueue.length) {
+    const item = thumbnailQueue.shift();
+    thumbnailsInFlight++;
+    invoke('thumbnail', { path: item.path, t: item.t, width: item.width, height: item.height })
+      .then((pixels) => createImageBitmap(new ImageData(new Uint8ClampedArray(pixels), item.width, item.height)))
+      .then((bitmap) => { thumbnailCache.set(item.key, bitmap); evictThumbnails(); scheduleRedraw(); })
+      .catch(() => thumbnailCache.set(item.key, 'failed'))
+      .finally(() => { thumbnailsInFlight--; pumpThumbnails(); });
+  }
+}
+
+function evictThumbnails() {
+  for (const [key, value] of thumbnailCache) {
+    if (thumbnailCache.size <= MAX_THUMBNAILS) break;
+    if (value instanceof ImageBitmap) value.close();
+    thumbnailCache.delete(key);
+  }
+}
+
+function wrapText(ctx, text, x, y, maxWidth, maxHeight, lineHeight) {
+  const words = (text ?? '').split(/\s+/).filter(Boolean);
+  let line = '', cursorY = y;
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (ctx.measureText(candidate).width > maxWidth && line) {
+      ctx.fillText(line, x, cursorY);
+      cursorY += lineHeight;
+      if (cursorY + lineHeight > y + maxHeight) return;
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) ctx.fillText(line, x, cursorY);
+}
+
+function rulerStep() {
+  const seconds = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+  const minimum = 80 / (pxPerFrame * timeline.fps);
+  const majorSeconds = seconds.find((s) => s >= minimum) ?? 3600;
+  if (majorSeconds === 1 && pxPerFrame * timeline.fps / 10 >= 6) return { major: timeline.fps, minor: Math.max(1, Math.round(timeline.fps / 10)) };
+  return { major: majorSeconds * timeline.fps, minor: majorSeconds * timeline.fps / 10 };
+}
+
+function drawRuler() {
+  const width = tracksViewportWidth();
+  const ctx = sizeCanvas($('ruler'), width, RULER_HEIGHT);
+  ctx.fillStyle = css('--background-surface');
+  ctx.fillRect(0, 0, width, RULER_HEIGHT);
+  const { major, minor } = rulerStep();
+  const first = Math.floor(scrollX / pxPerFrame / minor) * minor;
+  const last = (scrollX + width) / pxPerFrame;
+  const labels = [];
+  for (let f = first; f <= last; f += minor) {
+    const x = Math.round(f * pxPerFrame - scrollX) + 0.5;
+    const isMajor = Math.round(f) % major === 0;
+    const isMid = !isMajor && Math.round(f) % (major / 2) === 0;
+    ctx.strokeStyle = isMajor ? 'rgba(255,255,255,0.46)' : 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = isMajor ? 1 : 0.5;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, isMajor ? 8 : isMid ? 6 : 4); ctx.stroke();
+    if (isMajor) labels.push([Math.round(f), x]);
+  }
+  ctx.font = `400 10px ${css('--font-ui')}`;
+  ctx.textBaseline = 'bottom';
+  ctx.fillStyle = css('--text-tertiary');
+  const missing = [];
+  for (const [f, x] of labels) {
+    const label = timecodeCache.get(`${timeline.fps}:${f}`);
+    if (label) ctx.fillText(label, x + 4, RULER_HEIGHT - 2);
+    else missing.push(f);
+  }
+  if (missing.length) fetchTimecodes(missing);
+  drawRulerPlayhead(ctx);
+}
+
+async function fetchTimecodes(frames) {
+  const fps = timeline.fps;
+  try {
+    const { timecodes } = await engine({ command: 'timecodes', fps, frames });
+    frames.forEach((f, i) => timecodeCache.set(`${fps}:${f}`, timecodes[i]));
+    if (timeline?.fps === fps) drawRuler();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+function playheadX() {
+  return Math.round(frame * pxPerFrame - scrollX) + 0.5;
+}
+
+function drawRulerPlayhead(ctx) {
+  const x = playheadX();
+  ctx.fillStyle = css('--accent-playhead');
+  ctx.strokeStyle = css('--accent-playhead');
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, RULER_HEIGHT); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 4, 0); ctx.lineTo(x + 4, 0); ctx.lineTo(x, 8); ctx.closePath(); ctx.fill();
+}
+
+function drawPlayhead() {
+  if (!timeline) return;
+  const canvas = $('overlay');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+  const x = playheadX();
+  ctx.strokeStyle = css('--accent-playhead');
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height / dpr); ctx.stroke();
+  drawRuler();
+}
+
+// MARK: Input
+
+function frameAtClientX(clientX) {
+  const left = $('ruler').getBoundingClientRect().left;
+  const f = Math.round((clientX - left + scrollX) / pxPerFrame);
+  return Math.min(Math.max(0, f), Math.max(0, timeline.durationFrames - 1));
+}
+
+function clipAt(clientX, clientY) {
+  const rect = $('clips').getBoundingClientRect();
+  const x = clientX - rect.left + scrollX, y = clientY - rect.top;
+  for (const { track, top, height } of trackRows()) {
+    if (y < top || y >= top + height) continue;
+    return track.clips.find((c) => x >= c.startFrame * pxPerFrame && x < (c.startFrame + c.durationFrames) * pxPerFrame) ?? null;
+  }
+  return null;
+}
+
+function scrubWith(element, onDown) {
+  element.addEventListener('pointerdown', (e) => {
+    if (!timeline) return;
+    stop();
+    element.setPointerCapture(e.pointerId);
+    element.classList.add('dragging');
+    onDown(e);
+  });
+  element.addEventListener('pointermove', (e) => { if (element.hasPointerCapture(e.pointerId)) onDown(e); });
+  element.addEventListener('pointerup', () => element.classList.remove('dragging'));
+}
+
+scrubWith($('ruler'), (e) => requestFrame(frameAtClientX(e.clientX)));
+scrubWith($('scrubBar'), (e) => {
+  const rect = $('scrubBar').getBoundingClientRect();
+  const t = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+  const target = Math.round(t * Math.max(0, timeline.durationFrames - 1));
+  keepPlayheadVisible();
+  requestFrame(target);
+});
+
+$('clips').addEventListener('pointerdown', (e) => {
+  if (!timeline) return;
+  selectedClipId = clipAt(e.clientX, e.clientY)?.id ?? null;
+  drawTimeline();
+});
+
+$('timelineScroll').addEventListener('wheel', (e) => {
+  if (!timeline) return;
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    const anchor = e.clientX - $('ruler').getBoundingClientRect().left;
+    const value = Math.min(1000, Math.max(0, Number($('zoom').value) - e.deltaY * 2));
+    $('zoom').value = value;
+    applyZoom(value, anchor);
+    drawTimeline();
+  } else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+    e.preventDefault();
+    scrollX += e.shiftKey ? e.deltaY : e.deltaX;
+    clampScroll();
+    drawTimeline();
+  }
+}, { passive: false });
+
+$('zoom').addEventListener('input', () => {
+  const playheadOnScreen = frame * pxPerFrame - scrollX;
+  applyZoom(Number($('zoom').value), Math.min(Math.max(0, playheadOnScreen), tracksViewportWidth()));
+  drawTimeline();
+});
+
+$('play').onclick = () => (playing ? stop() : play());
+$('homeOpen').onclick = () => browse().catch((error) => { $('homeError').textContent = error.message; });
+$('open').onclick = () => openProject();
+$('path').onkeydown = (e) => { if (e.key === 'Enter') openProject(); };
+$('toggleInspector').onclick = () => {
+  $('workspace').classList.toggle('no-inspector');
+  $('toggleInspector').classList.toggle('dim');
+};
+
+document.addEventListener('keydown', (e) => {
+  if (!timeline || e.target.tagName === 'INPUT') return;
+  const last = Math.max(0, timeline.durationFrames - 1);
+  const step = e.shiftKey ? 10 : 1;
+  const move = (f) => { e.preventDefault(); stop(); requestFrame(f); keepPlayheadVisible(); };
+  if (e.key === ' ') { e.preventDefault(); playing ? stop() : play(); }
+  else if (e.key === 'ArrowLeft') move(Math.max(0, frame - step));
+  else if (e.key === 'ArrowRight') move(Math.min(last, frame + step));
+  else if (e.key === 'Home') move(0);
+  else if (e.key === 'End') move(last);
+});
+
+let resizeTimer = null;
+new ResizeObserver(() => {
+  if (!timeline) return;
+  layoutTimeline();
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (layoutPreview()) requestFrame(frame); }, 150);
+}).observe($('workspace'));
+
+function clockLabel(seconds) {
+  const s = Math.floor(seconds), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+renderIcons();
+setPlayIcon('play');
+renderRecents();
+$('path').value = recents()[0]?.path ?? '';
