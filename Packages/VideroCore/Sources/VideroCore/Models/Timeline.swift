@@ -512,6 +512,13 @@ public struct Clip: Codable, Sendable, Equatable, Identifiable {
         return min(inMul, outMul)
     }
 
+    /// Project-timeline-frame → source-seconds through this clip's placement, trim, and speed; nil outside the clip.
+    public func sourceSeconds(atTimelineFrame frame: Int, fps: Int) -> Double? {
+        guard fps > 0, contains(timelineFrame: frame) else { return nil }
+        let played = sourceFramesPlayed(atTimelineOffset: Double(frame - startFrame))
+        return (Double(trimStartFrame) + played) / Double(fps)
+    }
+
     /// Source-seconds → project-timeline-frame through this clip's placement, trim, and speed.
     public func timelineFrame(sourceSeconds t: Double, fps: Int) -> Int? {
         let sourceFrame = t * Double(fps)
@@ -975,5 +982,26 @@ public enum CropAspectLock: Hashable, Sendable {
             guard let preset = $0.pixelAspect else { return false }
             return abs(preset - ratio.pixelAspect) < 1e-9
         } ?? .fixed(ratio)
+    }
+}
+
+extension Timeline {
+    /// Visual clips on screen at `frame`, top track first.
+    public func visualClips(at frame: Int) -> [Clip] {
+        tracks
+            .filter { $0.type == .video && !$0.hidden }
+            .flatMap { $0.clips.filter { $0.contains(timelineFrame: frame) } }
+    }
+}
+
+extension Timeline {
+    /// "V1", "A1", "I1" for the track at `trackIndex`: visual tracks count up from the audio boundary, audio tracks count down.
+    public func trackDesignation(at trackIndex: Int) -> String {
+        guard tracks.indices.contains(trackIndex) else { return "" }
+        let type = tracks[trackIndex].type
+        let firstAudioIndex = tracks.firstIndex { $0.type == .audio } ?? tracks.count
+        let range = type == .audio ? 0..<(trackIndex + 1) : trackIndex..<max(trackIndex + 1, firstAudioIndex)
+        let n = range.filter { tracks[$0].type == type }.count
+        return "\(type.trackLabelPrefix)\(n)"
     }
 }

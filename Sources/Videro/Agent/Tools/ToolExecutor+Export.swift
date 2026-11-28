@@ -358,7 +358,7 @@ private enum ExportProjectMode: String {
         case .video: format?.fileExtension ?? ExportFormat.h264.fileExtension
         case .xml: "xml"
         case .fcpxml: "fcpxml"
-        case .videro: Project.fileExtension
+        case .videro: ProjectPackage.fileExtension
         }
     }
 

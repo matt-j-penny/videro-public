@@ -17,7 +17,7 @@ final class MediaResolver: @unchecked Sendable {
 
     func expectedURL(for assetId: String) -> URL? {
         guard let entry = entry(for: assetId) else { return nil }
-        return Self.expectedURL(for: entry, projectURL: projectURL())
+        return entry.expectedURL(projectURL: projectURL())
     }
 
     func expectedURLMap() -> [String: URL] {
@@ -39,19 +39,9 @@ final class MediaResolver: @unchecked Sendable {
         var urls: [String: URL] = [:]
         urls.reserveCapacity(entries.count)
         for entry in entries where seenIds.insert(entry.id).inserted {
-            urls[entry.id] = expectedURL(for: entry, projectURL: projectURL)
+            urls[entry.id] = entry.expectedURL(projectURL: projectURL)
         }
         return urls
-    }
-
-    private static func expectedURL(for entry: MediaManifestEntry, projectURL: URL?) -> URL? {
-        switch entry.source {
-        case .external(let absolutePath):
-            return URL(fileURLWithPath: absolutePath, isDirectory: false)
-        case .project(let relativePath):
-            guard let base = projectURL else { return nil }
-            return base.appendingPathComponent(relativePath, isDirectory: false)
-        }
     }
 
     func isMissing(for assetId: String) -> Bool {

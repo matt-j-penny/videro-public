@@ -33,8 +33,8 @@ struct ProjectDocumentIOTests {
 
         #expect(try String(contentsOf: destination.appendingPathComponent("media/clip.mp4"), encoding: .utf8) == "MEDIA")
         #expect(try String(contentsOf: destination.appendingPathComponent(Project.thumbnailFilename), encoding: .utf8) == "THUMB")
-        #expect(fm.fileExists(atPath: destination.appendingPathComponent(Project.timelineFilename).path))
-        #expect(fm.fileExists(atPath: destination.appendingPathComponent(Project.manifestFilename).path))
+        #expect(fm.fileExists(atPath: destination.appendingPathComponent(ProjectPackage.timelineFilename).path))
+        #expect(fm.fileExists(atPath: destination.appendingPathComponent(ProjectPackage.manifestFilename).path))
     }
 
     private func makePackage(at url: URL) throws {

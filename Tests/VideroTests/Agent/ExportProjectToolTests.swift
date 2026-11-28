@@ -49,7 +49,7 @@ struct ExportProjectToolTests {
 
         let downloads = try #require(FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first)
         let base = "export-tool-\(UUID().uuidString)"
-        h.editor.projectURL = URL(fileURLWithPath: "/tmp/\(base).\(Project.fileExtension)")
+        h.editor.projectURL = URL(fileURLWithPath: "/tmp/\(base).\(ProjectPackage.fileExtension)")
         let existingXML = downloads.appendingPathComponent("\(base).xml")
         try Data("existing".utf8).write(to: existingXML)
         defer { try? FileManager.default.removeItem(at: existingXML) }

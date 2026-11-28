@@ -511,7 +511,7 @@ struct ExportView: View {
                     Image(systemName: "shippingbox")
                     Text(verbatim: "~\(ByteCountFormatter.string(fromByteCount: videroSummary.bytes, countStyle: .file))")
                 }
-                Text(verbatim: ".\(Project.fileExtension)")
+                Text(verbatim: ".\(ProjectPackage.fileExtension)")
             }
         }
         .font(.system(size: AppTheme.FontSize.xs))
@@ -698,7 +698,7 @@ struct ExportView: View {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(Project.typeIdentifier) ?? .package]
         let base = editor.projectURL?.deletingPathExtension().lastPathComponent ?? Project.defaultProjectName
-        panel.nameFieldStringValue = "\(base).\(Project.fileExtension)"
+        panel.nameFieldStringValue = "\(base).\(ProjectPackage.fileExtension)"
 
         panel.begin { response in
             Telemetry.endOperation("save_panel")

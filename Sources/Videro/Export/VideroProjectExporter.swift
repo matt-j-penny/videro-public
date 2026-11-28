@@ -48,7 +48,7 @@ enum VideroProjectExporter {
             try Task.checkCancellation()
             defer { progress?(Double(index + 1) / Double(total)) }
 
-            guard let srcURL = sourceURL(for: entry.source, projectURL: sourceProjectURL),
+            guard let srcURL = entry.expectedURL(projectURL: sourceProjectURL),
                   fm.fileExists(atPath: srcURL.path) else {
                 report.missing.append(.init(id: entry.id, name: entry.name))
                 newEntries.append(entry)                    // keep the (dangling) reference as-is
@@ -79,8 +79,8 @@ enum VideroProjectExporter {
 
         let encoder = JSONEncoder()
         try Task.checkCancellation()
-        try encoder.encode(projectFile).write(to: staging.appendingPathComponent(Project.timelineFilename))
-        try encoder.encode(newManifest).write(to: staging.appendingPathComponent(Project.manifestFilename))
+        try encoder.encode(projectFile).write(to: staging.appendingPathComponent(ProjectPackage.timelineFilename))
+        try encoder.encode(newManifest).write(to: staging.appendingPathComponent(ProjectPackage.manifestFilename))
 
         // Carry across non-media bundle contents (thumbnail, chat history) when present.
         if let sourceProjectURL {
@@ -99,13 +99,6 @@ enum VideroProjectExporter {
     }
 
     // MARK: - Helpers
-
-    private static func sourceURL(for source: MediaSource, projectURL: URL?) -> URL? {
-        switch source {
-        case .external(let path): URL(fileURLWithPath: path)
-        case .project(let rel): projectURL?.appendingPathComponent(rel)
-        }
-    }
 
     private static func filename(for entry: MediaManifestEntry, sourceURL: URL) -> String {
         switch entry.source {

@@ -54,13 +54,13 @@ struct VideroProjectExportTests {
         #expect(report.totalBytes > 0)
 
         // Bundle structure written.
-        for name in [Project.timelineFilename, Project.manifestFilename, Project.thumbnailFilename] {
+        for name in [ProjectPackage.timelineFilename, ProjectPackage.manifestFilename, Project.thumbnailFilename] {
             #expect(fm.fileExists(atPath: dest.appendingPathComponent(name).path), "missing \(name)")
         }
 
         // Manifest sources rewritten: resolvable entries internalized, missing one untouched.
         let outManifest = try JSONDecoder().decode(
-            MediaManifest.self, from: Data(contentsOf: dest.appendingPathComponent(Project.manifestFilename))
+            MediaManifest.self, from: Data(contentsOf: dest.appendingPathComponent(ProjectPackage.manifestFilename))
         )
         let byId = Dictionary(uniqueKeysWithValues: outManifest.entries.map { ($0.id, $0.source) })
         if case .project = byId["proj-1"] {} else { Issue.record("proj-1 should stay project") }
@@ -87,7 +87,7 @@ struct VideroProjectExportTests {
         )
 
         let outManifest = try JSONDecoder().decode(
-            MediaManifest.self, from: Data(contentsOf: dest.appendingPathComponent(Project.manifestFilename))
+            MediaManifest.self, from: Data(contentsOf: dest.appendingPathComponent(ProjectPackage.manifestFilename))
         )
         let resolver = MediaResolver(manifest: { outManifest }, projectURL: { dest })
         #expect(resolver.resolveURL(for: "proj-1") != nil)
@@ -160,6 +160,6 @@ struct VideroProjectExportTests {
         )
 
         #expect(!fm.fileExists(atPath: marker.path))
-        #expect(fm.fileExists(atPath: dest.appendingPathComponent(Project.timelineFilename).path))
+        #expect(fm.fileExists(atPath: dest.appendingPathComponent(ProjectPackage.timelineFilename).path))
     }
 }

@@ -164,7 +164,7 @@ final class AppState {
         }
         let directory = Project.storageDirectory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent(base).appendingPathExtension(Project.fileExtension)
+        let url = directory.appendingPathComponent(base).appendingPathExtension(ProjectPackage.fileExtension)
         guard !FileManager.default.fileExists(atPath: url.path) else {
             throw ProjectError.nameTaken(url)
         }
@@ -227,10 +227,10 @@ final class AppState {
         guard pathExtension == Project.palmierFileExtension || pathExtension == Project.legacyFileExtension else { return url }
         let folder = url.deletingLastPathComponent()
         let name = url.deletingPathExtension().lastPathComponent
-        var destination = folder.appendingPathComponent(name).appendingPathExtension(Project.fileExtension)
+        var destination = folder.appendingPathComponent(name).appendingPathExtension(ProjectPackage.fileExtension)
         var suffix = 2
         while FileManager.default.fileExists(atPath: destination.path) {
-            destination = folder.appendingPathComponent("\(name) \(suffix)").appendingPathExtension(Project.fileExtension)
+            destination = folder.appendingPathComponent("\(name) \(suffix)").appendingPathExtension(ProjectPackage.fileExtension)
             suffix += 1
         }
         if pathExtension == Project.palmierFileExtension {
@@ -372,7 +372,7 @@ final class AppState {
 
     private static let projectContentType: UTType = {
         UTType(Project.typeIdentifier)
-            ?? UTType(filenameExtension: Project.fileExtension, conformingTo: .package)
+            ?? UTType(filenameExtension: ProjectPackage.fileExtension, conformingTo: .package)
             ?? .package
     }()
 

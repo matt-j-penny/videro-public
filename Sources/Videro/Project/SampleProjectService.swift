@@ -91,13 +91,13 @@ final class SampleProjectService {
         let fm = FileManager.default
         let slugDir = Self.cacheSlugDir(slug: slug)
         try? fm.removeItem(at: slugDir)   // clear any stale/partial copy before re-downloading
-        let dest = slugDir.appendingPathComponent("\(Self.safeName(title)).\(Project.fileExtension)")
+        let dest = slugDir.appendingPathComponent("\(Self.safeName(title)).\(ProjectPackage.fileExtension)")
         let mediaDir = dest.appendingPathComponent(Project.mediaDirectoryName, isDirectory: true)
 
         do {
             try fm.createDirectory(at: mediaDir, withIntermediateDirectories: true)
-            try projectData.write(to: dest.appendingPathComponent(Project.timelineFilename))
-            try manifestData.write(to: dest.appendingPathComponent(Project.manifestFilename))
+            try projectData.write(to: dest.appendingPathComponent(ProjectPackage.timelineFilename))
+            try manifestData.write(to: dest.appendingPathComponent(ProjectPackage.manifestFilename))
 
             if let posterString = root["posterUrl"] as? String, let posterURL = URL(string: posterString) {
                 try? await Self.downloadFile(from: posterURL, to: dest.appendingPathComponent(Project.thumbnailFilename))
@@ -150,7 +150,7 @@ final class SampleProjectService {
     func cachedURL(slug: String) -> URL? {
         let dir = Self.cacheSlugDir(slug: slug)
         let contents = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
-        return contents?.first { $0.pathExtension == Project.fileExtension }
+        return contents?.first { $0.pathExtension == ProjectPackage.fileExtension }
     }
 
     private static func cacheSlugDir(slug: String) -> URL {

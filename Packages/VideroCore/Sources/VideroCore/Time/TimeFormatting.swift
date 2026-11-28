@@ -12,6 +12,15 @@ public func formatTimecode(frame: Int, fps: Int) -> String {
     return "\(sign)\(twoDigit(hh)):\(twoDigit(mm)):\(twoDigit(ss)):\(twoDigit(ff))"
 }
 
+/// Timecode for clip lengths: drops the hours field under an hour ("MM:SS:FF").
+public func formatClipDuration(frame: Int, fps: Int) -> String {
+    let full = formatTimecode(frame: frame, fps: fps)
+    guard fps > 0, abs(frame) >= fps * 3600 else {
+        return full.hasPrefix("-") ? "-" + String(full.dropFirst(4)) : String(full.dropFirst(3))
+    }
+    return full
+}
+
 public func parseTimecode(_ value: String, fps: Int) -> Int? {
     let fields = value.split(separator: ":", omittingEmptySubsequences: false)
     guard (1...1_000).contains(fps), fields.count == 4,

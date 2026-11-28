@@ -100,7 +100,7 @@ class VideoProject: NSDocument {
     }
 
     nonisolated static func readProjectPackage(at url: URL) throws -> ProjectPackageContents {
-        let data = try requiredData(Project.timelineFilename, in: url)
+        let data = try requiredData(ProjectPackage.timelineFilename, in: url)
         let projectFile: ProjectFile
         do {
             projectFile = try ProjectFile.decode(data)
@@ -111,7 +111,7 @@ class VideoProject: NSDocument {
 
         let manifest: MediaManifest?
         let manifestUnreadable: Bool
-        if let manifestData = try optionalData(Project.manifestFilename, in: url) {
+        if let manifestData = try optionalData(ProjectPackage.manifestFilename, in: url) {
             if let decoded = try? JSONDecoder().decode(MediaManifest.self, from: manifestData) {
                 manifest = decoded
                 manifestUnreadable = false
@@ -304,11 +304,11 @@ class VideoProject: NSDocument {
     nonisolated static func writeProjectPackage(_ snapshot: ProjectPackageSnapshot, to packageURL: URL, sourceURL: URL?) throws {
         let fm = FileManager.default
         try createPackageDirectory(at: packageURL, fm: fm)
-        try snapshot.timeline.write(to: packageURL.appendingPathComponent(Project.timelineFilename), options: .atomic)
+        try snapshot.timeline.write(to: packageURL.appendingPathComponent(ProjectPackage.timelineFilename), options: .atomic)
         if let manifest = snapshot.manifest {
-            try manifest.write(to: packageURL.appendingPathComponent(Project.manifestFilename), options: .atomic)
+            try manifest.write(to: packageURL.appendingPathComponent(ProjectPackage.manifestFilename), options: .atomic)
         } else {
-            try copyPreservedFile(Project.manifestFilename, from: sourceURL, to: packageURL, fm: fm)
+            try copyPreservedFile(ProjectPackage.manifestFilename, from: sourceURL, to: packageURL, fm: fm)
         }
         if let thumbnail = snapshot.thumbnail {
             try thumbnail.write(to: packageURL.appendingPathComponent(Project.thumbnailFilename), options: .atomic)

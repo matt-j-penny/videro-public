@@ -15,21 +15,8 @@ extension EditorViewModel {
         return clamped
     }
 
-    /// "V1", "A1", "I1" label for the track at the given index.
     func timelineTrackDisplayLabel(at trackIndex: Int) -> String {
-        guard timeline.tracks.indices.contains(trackIndex) else { return "" }
-        let type = timeline.tracks[trackIndex].type
-        var n = 0
-        if type == .audio {
-            for i in 0...trackIndex where timeline.tracks[i].type == type {
-                n += 1
-            }
-        } else {
-            for i in trackIndex..<max(trackIndex + 1, zones.firstAudioIndex) where timeline.tracks[i].type == type {
-                n += 1
-            }
-        }
-        return "\(type.trackLabelPrefix)\(n)"
+        timeline.trackDesignation(at: trackIndex)
     }
 
     @discardableResult

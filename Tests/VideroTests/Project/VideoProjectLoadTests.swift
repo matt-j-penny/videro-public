@@ -44,7 +44,7 @@ struct VideoProjectLoadTests {
             tracks: (0..<tracks).map { _ in Fixtures.videoTrack(clips: [Fixtures.clip(start: 0, duration: 30)]) }
         )
         try JSONEncoder().encode(timeline)
-            .write(to: bundle.appendingPathComponent(Project.timelineFilename))
+            .write(to: bundle.appendingPathComponent(ProjectPackage.timelineFilename))
         return bundle
     }
 
@@ -63,7 +63,7 @@ struct VideoProjectLoadTests {
         let bundle = try makeBundle(tracks: 2)
         defer { try? fm.removeItem(at: bundle) }
         try Data("{ this is not valid manifest json ".utf8)
-            .write(to: bundle.appendingPathComponent(Project.manifestFilename))
+            .write(to: bundle.appendingPathComponent(ProjectPackage.manifestFilename))
 
         let contents = try VideoProject.readProjectPackage(at: bundle)   // must NOT throw
 
@@ -86,7 +86,7 @@ struct VideoProjectLoadTests {
         let bundle = try makeBundle()
         defer { try? fm.removeItem(at: bundle) }
         try JSONEncoder().encode(sampleManifest())
-            .write(to: bundle.appendingPathComponent(Project.manifestFilename))
+            .write(to: bundle.appendingPathComponent(ProjectPackage.manifestFilename))
 
         let contents = try VideoProject.readProjectPackage(at: bundle)
 
@@ -283,7 +283,7 @@ struct VideoProjectLoadTests {
         let source = try makeBundle()
         defer { try? fm.removeItem(at: source) }
         let original = Data("ORIGINAL-CORRUPT-MANIFEST-BYTES".utf8)
-        try original.write(to: source.appendingPathComponent(Project.manifestFilename))
+        try original.write(to: source.appendingPathComponent(ProjectPackage.manifestFilename))
 
         let dest = fm.temporaryDirectory
             .appendingPathComponent("vp-dest-\(UUID().uuidString).videro", isDirectory: true)
@@ -298,8 +298,8 @@ struct VideoProjectLoadTests {
 
         try VideoProject.writeProjectPackage(snapshot, to: dest, sourceURL: source)
 
-        #expect(fm.fileExists(atPath: dest.appendingPathComponent(Project.manifestFilename).path))
-        let preserved = try Data(contentsOf: dest.appendingPathComponent(Project.manifestFilename))
+        #expect(fm.fileExists(atPath: dest.appendingPathComponent(ProjectPackage.manifestFilename).path))
+        let preserved = try Data(contentsOf: dest.appendingPathComponent(ProjectPackage.manifestFilename))
         #expect(preserved == original)   // bytes carried over verbatim
     }
 
@@ -309,7 +309,7 @@ struct VideoProjectLoadTests {
         let bundle = try makeBundle()
         defer { try? fm.removeItem(at: bundle) }
         let original = Data("ORIGINAL-CORRUPT-MANIFEST-BYTES".utf8)
-        try original.write(to: bundle.appendingPathComponent(Project.manifestFilename))
+        try original.write(to: bundle.appendingPathComponent(ProjectPackage.manifestFilename))
 
         let snapshot = ProjectPackageSnapshot(
             timeline: try JSONEncoder().encode(Fixtures.timeline()),
@@ -320,7 +320,7 @@ struct VideoProjectLoadTests {
 
         try VideoProject.writeProjectPackage(snapshot, to: bundle, sourceURL: bundle)
 
-        let after = try Data(contentsOf: bundle.appendingPathComponent(Project.manifestFilename))
+        let after = try Data(contentsOf: bundle.appendingPathComponent(ProjectPackage.manifestFilename))
         #expect(after == original)
     }
 
@@ -331,7 +331,7 @@ struct VideoProjectLoadTests {
         // rebuilt entries from the no-longer-relevant load failure.
         let bundle = try makeBundle()
         defer { try? fm.removeItem(at: bundle) }
-        try Data("{ corrupt ".utf8).write(to: bundle.appendingPathComponent(Project.manifestFilename))
+        try Data("{ corrupt ".utf8).write(to: bundle.appendingPathComponent(ProjectPackage.manifestFilename))
 
         let doc = try await VideoProject.load(from: bundle)   // manifestLoadFailed = true
 

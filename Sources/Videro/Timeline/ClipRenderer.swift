@@ -875,14 +875,6 @@ enum ClipRenderer {
         context.restoreGState()
     }
 
-    private static func formatClipDuration(frame: Int, fps: Int) -> String {
-        let full = formatTimecode(frame: frame, fps: fps)
-        guard fps > 0, abs(frame) >= fps * 3600 else {
-            return full.hasPrefix("-") ? "-" + String(full.dropFirst(4)) : String(full.dropFirst(3))
-        }
-        return full
-    }
-
     // MARK: - Out-of-sync offset badge
 
     private static let offsetBadgeColor = AppTheme.MediaOverlay.error

@@ -73,7 +73,6 @@ enum Trim {
 }
 
 enum Project {
-    static let fileExtension = "videro"
     /// Palmier Pro's project package, which Videro's format descends from.
     static let palmierFileExtension = "palmier"
     /// Projects saved before Vidiot was renamed to Videro.
@@ -83,8 +82,6 @@ enum Project {
     static let registryFilename = "project-registry.json"
     static let typeIdentifier = "com.videro.project"
     static let defaultProjectName = "Untitled Project"
-    static let timelineFilename = "project.json"
-    static let manifestFilename = "media.json"
     static let thumbnailFilename = "thumbnail.jpg"
     static let mediaDirectoryName = "media"
 

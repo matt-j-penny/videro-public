@@ -78,3 +78,23 @@ struct TimeFormattingAdversarialTests {
         #expect(result.split(separator: ":").count == 4)
     }
 }
+
+@Suite("formatClipDuration")
+struct FormatClipDurationTests {
+    @Test(arguments: [(90, "00:03:00"), (30 * 3599, "59:59:00"), (30 * 3600, "01:00:00:00"), (-45, "-00:01:15")])
+    func dropsHoursUnderAnHour(frame: Int, expected: String) {
+        #expect(formatClipDuration(frame: frame, fps: 30) == expected)
+    }
+}
+
+@Suite("Track designations")
+struct TrackDesignationTests {
+    @Test func visualTracksCountUpFromAudioAndAudioCountsDown() {
+        let timeline = Timeline(tracks: [
+            Track(type: .video), Track(type: .text), Track(type: .video),
+            Track(type: .audio), Track(type: .audio),
+        ])
+        #expect((0..<5).map(timeline.trackDesignation(at:)) == ["V2", "T1", "V1", "A1", "A2"])
+        #expect(timeline.trackDesignation(at: 9) == "")
+    }
+}
