@@ -1,6 +1,6 @@
 import Foundation
 
-func formatTimecode(frame: Int, fps: Int) -> String {
+public func formatTimecode(frame: Int, fps: Int) -> String {
     guard fps > 0 else { return "00:00:00:00" }
     let absFrame = abs(frame)
     let totalSeconds = absFrame / fps
@@ -12,7 +12,7 @@ func formatTimecode(frame: Int, fps: Int) -> String {
     return "\(sign)\(twoDigit(hh)):\(twoDigit(mm)):\(twoDigit(ss)):\(twoDigit(ff))"
 }
 
-func parseTimecode(_ value: String, fps: Int) -> Int? {
+public func parseTimecode(_ value: String, fps: Int) -> Int? {
     let fields = value.split(separator: ":", omittingEmptySubsequences: false)
     guard (1...1_000).contains(fps), fields.count == 4,
           let hours = Int(fields[0]), let minutes = Int(fields[1]),
@@ -27,12 +27,12 @@ private func twoDigit(_ value: Int) -> String {
     return "0\(value)"
 }
 
-func secondsToFrame(seconds: Double, fps: Int) -> Int {
+public func secondsToFrame(seconds: Double, fps: Int) -> Int {
     Int(seconds * Double(fps))
 }
 
 extension Double {
-    func rounded(toPlaces places: Int) -> Double {
+    public func rounded(toPlaces places: Int) -> Double {
         let factor = Foundation.pow(10.0, Double(places))
         return (self * factor).rounded() / factor
     }

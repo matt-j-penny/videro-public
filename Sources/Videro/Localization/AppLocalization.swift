@@ -133,11 +133,7 @@ extension View {
 }
 
 @MainActor
-enum L10n {
-    nonisolated static func key(_ value: StaticString) -> String {
-        value.description
-    }
-
+extension L10n {
     static func string(_ keyAndValue: String.LocalizationValue) -> String {
         AppLocalization.shared.string(keyAndValue)
     }
@@ -145,5 +141,4 @@ enum L10n {
     static func string(key: String) -> String {
         AppLocalization.shared.string(key: key)
     }
-
 }

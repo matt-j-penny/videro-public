@@ -1,5 +1,5 @@
 import Testing
-@testable import Videro
+@testable import VideroCore
 
 @Suite("formatTimecode")
 struct FormatTimecodeTests {

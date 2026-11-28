@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const scriptPath = fileURLToPath(import.meta.url);
 const root = path.resolve(path.dirname(scriptPath), "../..");
 const sourceRoot = path.join(root, "Sources", "Videro");
+const coreSourceRoot = path.join(root, "Packages", "VideroCore", "Sources");
 
 function filesUnder(directory, suffix) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -28,7 +29,7 @@ export function sourceKeys() {
   const keys = new Set();
   const pattern = /L10n\.key\("((?:\\.|[^"\\])*)"\)/g;
 
-  for (const file of filesUnder(sourceRoot, ".swift")) {
+  for (const file of [...filesUnder(sourceRoot, ".swift"), ...filesUnder(coreSourceRoot, ".swift")]) {
     const source = fs.readFileSync(file, "utf8");
     for (const match of source.matchAll(pattern)) keys.add(decodeSwiftLiteral(match[1]));
   }

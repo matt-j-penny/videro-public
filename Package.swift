@@ -14,6 +14,7 @@ let package = Package(
         .trait(name: "ProductionTelemetry", description: "Include Sentry and PostHog telemetry."),
     ],
     dependencies: [
+        .package(path: "Packages/VideroCore"),
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "0.11.0"),
         .package(url: "https://github.com/getsentry/sentry-cocoa", exact: "9.21.0"),
         .package(url: "https://github.com/PostHog/posthog-ios.git", exact: "3.64.4"),
@@ -27,6 +28,7 @@ let package = Package(
         .executableTarget(
             name: "Videro",
             dependencies: [
+                .product(name: "VideroCore", package: "VideroCore"),
                 .product(name: "MCP", package: "swift-sdk"),
                 .product(
                     name: "Sentry",
