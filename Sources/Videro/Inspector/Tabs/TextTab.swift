@@ -331,7 +331,7 @@ struct TextAnimateTab: View {
     // MARK: - Word styles
 
     private var words: [String] {
-        TextFrameRenderer.wordTokens(in: (clip.textStyle ?? TextStyle()).displayText(clip.textContent ?? ""))
+        WordTokens.tokens(in: (clip.textStyle ?? TextStyle()).displayText(clip.textContent ?? ""))
     }
 
     private var wordStylesGroup: some View {

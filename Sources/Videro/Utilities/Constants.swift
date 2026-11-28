@@ -38,26 +38,14 @@ enum Layout {
     static let previewMinHeight: CGFloat = 320
 }
 
-enum Defaults {
-    static let pixelsPerFrame: Double = 4.0
-    static let imageDurationSeconds: Double = 5.0
-    static let audioTTSDurationSeconds: Double = 10.0
-    static let audioMusicDurationSeconds: Double = 60.0
-    static let textDurationSeconds: Double = 3.0
-    static let aspectTolerance: Double = 0.02
+extension TrackSize {
+    static let resizeHandleZone: CGFloat = 6
 }
 
 enum Snap {
     static let thresholdPixels: Double = 8.0
     static let stickyMultiplier: Double = 1.5
     static let playheadMultiplier: Double = 1.5
-}
-
-enum TrackSize {
-    static let defaultHeight: CGFloat = 44
-    static let minHeight: CGFloat = 32
-    static let maxHeight: CGFloat = 200
-    static let resizeHandleZone: CGFloat = 6
 }
 
 enum Zoom {

@@ -1,36 +1,48 @@
 import Foundation
 
-struct WordTiming: Codable, Sendable, Equatable, Hashable {
-    var text: String
-    var startFrame: Int
-    var endFrame: Int
+public struct WordTiming: Codable, Sendable, Equatable, Hashable {
+    public var text: String
+    public var startFrame: Int
+    public var endFrame: Int
+
+    public init(text: String, startFrame: Int, endFrame: Int) {
+        self.text = text
+        self.startFrame = startFrame
+        self.endFrame = endFrame
+    }
 }
 
 /// Static look of one word, layered over the clip's text style. Keyed by word index on the clip.
-struct WordStyle: Codable, Sendable, Equatable, Hashable {
-    var color: TextStyle.RGBA?
-    var background: TextStyle.RGBA?
-    var opacity: Double?
+public struct WordStyle: Codable, Sendable, Equatable, Hashable {
+    public var color: TextStyle.RGBA?
+    public var background: TextStyle.RGBA?
+    public var opacity: Double?
 
-    var isEmpty: Bool { color == nil && background == nil && opacity == nil }
+    public init(color: TextStyle.RGBA? = nil, background: TextStyle.RGBA? = nil, opacity: Double? = nil) {
+        self.color = color
+        self.background = background
+        self.opacity = opacity
+    }
+
+    public var isEmpty: Bool { color == nil && background == nil && opacity == nil }
 }
 
 extension Clip {
     /// Drops word styles whose word no longer exists after the text changed.
-    mutating func pruneWordStyles() {
+    public mutating func pruneWordStyles() {
         guard let styles = wordStyles else { return }
-        let count = TextFrameRenderer.wordTokens(in: (textStyle ?? TextStyle()).displayText(textContent ?? "")).count
+        let count = WordTokens.tokens(in: (textStyle ?? TextStyle()).displayText(textContent ?? "")).count
         let kept = styles.filter { $0.key >= 0 && $0.key < count && !$0.value.isEmpty }
         wordStyles = kept.isEmpty ? nil : kept
     }
 }
 
 /// How text arrives (`effect`), what it arrives as (`delivery`), and whether the spoken word lights up (`highlight`).
-struct TextAnimation: Codable, Sendable, Equatable {
-    enum Effect: String, Codable, CaseIterable, Sendable {
+public struct TextAnimation: Codable, Sendable, Equatable {
+    public enum Effect: String, Codable, CaseIterable, Sendable {
         case none, fade, pop, rise, typewriter
 
-        var displayName: String {
+        public var displayName: String {
             switch self {
             case .none: L10n.key("Off")
             case .fade: L10n.key("Fade")
@@ -41,10 +53,10 @@ struct TextAnimation: Codable, Sendable, Equatable {
         }
     }
 
-    enum Delivery: String, Codable, CaseIterable, Sendable {
+    public enum Delivery: String, Codable, CaseIterable, Sendable {
         case clip, word
 
-        var displayName: String {
+        public var displayName: String {
             switch self {
             case .clip: L10n.key("Whole Clip")
             case .word: L10n.key("Word by Word")
@@ -52,10 +64,10 @@ struct TextAnimation: Codable, Sendable, Equatable {
         }
     }
 
-    enum HighlightStyle: String, Codable, CaseIterable, Sendable {
+    public enum HighlightStyle: String, Codable, CaseIterable, Sendable {
         case text, block
 
-        var displayName: String {
+        public var displayName: String {
             switch self {
             case .text: L10n.key("Text")
             case .block: L10n.key("Block")
@@ -63,26 +75,26 @@ struct TextAnimation: Codable, Sendable, Equatable {
         }
     }
 
-    var effect: Effect = .none
-    var delivery: Delivery = .clip
+    public var effect: Effect = .none
+    public var delivery: Delivery = .clip
     /// Colour of the word being spoken; nil leaves words in the clip's colour.
-    var highlight: TextStyle.RGBA?
-    var highlightStyle: HighlightStyle = .text
-    var perWordFrames: Int = 6
+    public var highlight: TextStyle.RGBA?
+    public var highlightStyle: HighlightStyle = .text
+    public var perWordFrames: Int = 6
 
-    var isActive: Bool { effect != .none || highlight != nil }
+    public var isActive: Bool { effect != .none || highlight != nil }
 
     /// Words move or light up one at a time, so the clip is drawn word by word.
-    var isPerWord: Bool {
+    public var isPerWord: Bool {
         effect != .typewriter && (highlight != nil || (delivery == .word && effect != .none))
     }
 
     /// The whole clip arrives as one piece.
-    var hasClipEntrance: Bool { delivery == .clip && effect != .none && effect != .typewriter }
+    public var hasClipEntrance: Bool { delivery == .clip && effect != .none && effect != .typewriter }
 
-    static let defaultHighlight = TextStyle.RGBA(r: 1, g: 0.85, b: 0, a: 1)
+    public static let defaultHighlight = TextStyle.RGBA(r: 1, g: 0.85, b: 0, a: 1)
 
-    init(
+    public init(
         effect: Effect = .none,
         delivery: Delivery = .clip,
         highlight: TextStyle.RGBA? = nil,
@@ -99,12 +111,12 @@ struct TextAnimation: Codable, Sendable, Equatable {
     // MARK: - Presets
 
     /// Named starting points for the gallery and the Agent; each is just an effect, delivery, and highlight.
-    enum Preset: String, Codable, CaseIterable, Sendable {
+    public enum Preset: String, Codable, CaseIterable, Sendable {
         case none
         case fadeIn, popIn, slideUp, typewriter
         case wordReveal, wordPop, wordSlide, highlightPop, highlightBlock
 
-        var displayName: String {
+        public var displayName: String {
             switch self {
             case .none: L10n.key("Off")
             case .fadeIn: L10n.key("Fade In")
@@ -119,15 +131,15 @@ struct TextAnimation: Codable, Sendable, Equatable {
             }
         }
 
-        var usesHighlight: Bool { self == .highlightPop || self == .highlightBlock }
+        public var usesHighlight: Bool { self == .highlightPop || self == .highlightBlock }
 
-        static let agentValues: [String] = ["off"] + allCases.filter { $0 != .none }.map(\.rawValue)
+        public static let agentValues: [String] = ["off"] + allCases.filter { $0 != .none }.map(\.rawValue)
 
-        static let perLine: [Preset] = [.fadeIn, .popIn, .slideUp, .typewriter]
-        static let perWord: [Preset] = [.wordReveal, .wordPop, .wordSlide, .highlightPop, .highlightBlock]
+        public static let perLine: [Preset] = [.fadeIn, .popIn, .slideUp, .typewriter]
+        public static let perWord: [Preset] = [.wordReveal, .wordPop, .wordSlide, .highlightPop, .highlightBlock]
     }
 
-    init(preset: Preset, perWordFrames: Int = 6, highlight: TextStyle.RGBA? = nil) {
+    public init(preset: Preset, perWordFrames: Int = 6, highlight: TextStyle.RGBA? = nil) {
         self.init(perWordFrames: perWordFrames)
         self.highlight = highlight
         self.preset = preset
@@ -135,7 +147,7 @@ struct TextAnimation: Codable, Sendable, Equatable {
 
     /// The preset this animation matches. Setting one replaces effect and delivery, and adds or drops
     /// the highlight as that preset needs; an existing highlight colour is kept.
-    var preset: Preset {
+    public var preset: Preset {
         get {
             if highlight != nil, effect == .none {
                 return highlightStyle == .block ? .highlightBlock : .highlightPop
@@ -179,7 +191,7 @@ struct TextAnimation: Codable, Sendable, Equatable {
         case effect, delivery, highlight, highlightStyle, perWordFrames, preset
     }
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(perWordFrames: (try? c.decode(Int.self, forKey: .perWordFrames)) ?? 6)
         // `highlight` is a colour, or the string "none".
@@ -194,7 +206,7 @@ struct TextAnimation: Codable, Sendable, Equatable {
         }
     }
 
-    func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(effect, forKey: .effect)
         try c.encode(delivery, forKey: .delivery)

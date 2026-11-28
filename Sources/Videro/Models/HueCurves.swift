@@ -74,7 +74,7 @@ struct HueCurves: Codable, Sendable, Equatable {
         } else {
             var effect = Effect(type: Self.effectType)
             effect.params["curves"] = EffectParam(string: json)
-            effects.insert(effect, at: EffectRegistry.insertIndex(effects, for: Self.effectType))
+            effects.insert(effect, at: Effect.insertIndex(effects, for: Self.effectType))
         }
     }
 }

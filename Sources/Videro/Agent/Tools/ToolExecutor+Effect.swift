@@ -64,7 +64,7 @@ extension ToolExecutor {
                         }
                     }
                     stack.removeAll { $0.type == e.type }
-                    stack.insert(effect, at: EffectRegistry.insertIndex(stack, for: e.type))
+                    stack.insert(effect, at: Effect.insertIndex(stack, for: e.type))
                 }
                 clip.effects = stack.isEmpty ? nil : stack
             }

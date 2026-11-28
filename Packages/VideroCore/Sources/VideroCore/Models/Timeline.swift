@@ -1,31 +1,66 @@
 import Foundation
 
 /// Clip location inside track storage.
-struct ClipLocation: Equatable, Sendable {
-    let trackIndex: Int
-    let clipIndex: Int
+public struct ClipLocation: Equatable, Sendable {
+    public let trackIndex: Int
+    public let clipIndex: Int
+
+    public init(trackIndex: Int, clipIndex: Int) {
+        self.trackIndex = trackIndex
+        self.clipIndex = clipIndex
+    }
 }
 
 /// Written on tab switch and save, not live — playhead mutates every frame.
-struct TimelineViewState: Codable, Sendable, Equatable {
-    var playheadFrame: Int = 0
-    var zoomScale: Double = Defaults.pixelsPerFrame
-    var scrollOffsetX: Double = 0
+public struct TimelineViewState: Codable, Sendable, Equatable {
+    public var playheadFrame: Int = 0
+    public var zoomScale: Double = Defaults.pixelsPerFrame
+    public var scrollOffsetX: Double = 0
+
+    public init(playheadFrame: Int = 0, zoomScale: Double = Defaults.pixelsPerFrame, scrollOffsetX: Double = 0) {
+        self.playheadFrame = playheadFrame
+        self.zoomScale = zoomScale
+        self.scrollOffsetX = scrollOffsetX
+    }
 }
 
-struct Timeline: Codable, Sendable, Equatable, Identifiable {
-    var id: String = UUID().uuidString
-    var name: String = "Timeline 1"
-    var fps: Int = 30
-    var width: Int = 1920
-    var height: Int = 1080
-    var settingsConfigured: Bool = false
-    var folderId: String?
-    var tracks: [Track] = []
-    var markers: [TimelineMarker] = []
-    var outputColorSpace: OutputColorSpace = .rec709
+public struct Timeline: Codable, Sendable, Equatable, Identifiable {
+    public var id: String = UUID().uuidString
+    public var name: String = "Timeline 1"
+    public var fps: Int = 30
+    public var width: Int = 1920
+    public var height: Int = 1080
+    public var settingsConfigured: Bool = false
+    public var folderId: String?
+    public var tracks: [Track] = []
+    public var markers: [TimelineMarker] = []
+    public var outputColorSpace: OutputColorSpace = .rec709
 
-    var totalFrames: Int {
+    public init(
+        id: String = UUID().uuidString,
+        name: String = "Timeline 1",
+        fps: Int = 30,
+        width: Int = 1920,
+        height: Int = 1080,
+        settingsConfigured: Bool = false,
+        folderId: String? = nil,
+        tracks: [Track] = [],
+        markers: [TimelineMarker] = [],
+        outputColorSpace: OutputColorSpace = .rec709
+    ) {
+        self.id = id
+        self.name = name
+        self.fps = fps
+        self.width = width
+        self.height = height
+        self.settingsConfigured = settingsConfigured
+        self.folderId = folderId
+        self.tracks = tracks
+        self.markers = markers
+        self.outputColorSpace = outputColorSpace
+    }
+
+    public var totalFrames: Int {
         var maxFrame = 0
         for track in tracks {
             maxFrame = max(maxFrame, track.endFrame)
@@ -33,18 +68,18 @@ struct Timeline: Codable, Sendable, Equatable, Identifiable {
         return maxFrame
     }
 
-    var displayFrames: Int {
+    public var displayFrames: Int {
         markers.reduce(totalFrames) { result, marker in
             max(result, marker.startFrame + max(1, marker.durationFrames))
         }
     }
 
-    var hasAudioClips: Bool {
+    public var hasAudioClips: Bool {
         tracks.contains { $0.type == .audio && !$0.clips.isEmpty }
     }
 
     /// Reachable nested timelines, breadth-first, deduped, excluding self and filtered by `include`.
-    func reachableTimelines(
+    public func reachableTimelines(
         resolve: (String) -> Timeline?,
         maxDepth: Int = Int.max,
         include: (Timeline) -> Bool = { _ in true }
@@ -73,7 +108,7 @@ struct Timeline: Codable, Sendable, Equatable, Identifiable {
 }
 
 extension Timeline {
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             id: (try? c.decode(String.self, forKey: .id)) ?? UUID().uuidString,
@@ -90,10 +125,10 @@ extension Timeline {
     }
 }
 
-enum TrackName {
-    static let maximumLength = 80
+public enum TrackName {
+    public static let maximumLength = 80
 
-    static func normalized(_ rawValue: String?) throws -> String? {
+    public static func normalized(_ rawValue: String?) throws -> String? {
         guard let rawValue else { return nil }
         let value = rawValue.trimmingCharacters(in: .whitespaces)
         guard rawValue.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil,
@@ -104,22 +139,42 @@ enum TrackName {
     }
 }
 
-enum TrackNameValidationError: Error, Equatable {
+public enum TrackNameValidationError: Error, Equatable {
     case invalid
 }
 
-struct Track: Codable, Sendable, Equatable, Identifiable {
-    var id: String = UUID().uuidString
-    var type: ClipType
-    var name: String?
-    var muted: Bool = false
-    var hidden: Bool = false
-    var syncLocked: Bool = true
-    var clips: [Clip] = []
+public struct Track: Codable, Sendable, Equatable, Identifiable {
+    public var id: String = UUID().uuidString
+    public var type: ClipType
+    public var name: String?
+    public var muted: Bool = false
+    public var hidden: Bool = false
+    public var syncLocked: Bool = true
+    public var clips: [Clip] = []
 
-    var displayHeight: CGFloat = TrackSize.defaultHeight
+    public var displayHeight: CGFloat = TrackSize.defaultHeight
 
-    var endFrame: Int {
+    public init(
+        id: String = UUID().uuidString,
+        type: ClipType,
+        name: String? = nil,
+        muted: Bool = false,
+        hidden: Bool = false,
+        syncLocked: Bool = true,
+        clips: [Clip] = [],
+        displayHeight: CGFloat = TrackSize.defaultHeight
+    ) {
+        self.id = id
+        self.type = type
+        self.name = name
+        self.muted = muted
+        self.hidden = hidden
+        self.syncLocked = syncLocked
+        self.clips = clips
+        self.displayHeight = displayHeight
+    }
+
+    public var endFrame: Int {
         var maxFrame = 0
         for clip in clips {
             maxFrame = max(maxFrame, clip.endFrame)
@@ -128,7 +183,7 @@ struct Track: Codable, Sendable, Equatable, Identifiable {
     }
 
     /// Returns IDs of clips forming a contiguous chain starting at `fromEnd`, excluding `excludeId`.
-    func contiguousClipIds(fromEnd: Int, excludeId: String) -> Set<String> {
+    public func contiguousClipIds(fromEnd: Int, excludeId: String) -> Set<String> {
         var ids = Set<String>()
         var chainEnd = fromEnd
         for c in clips.sorted(by: { $0.startFrame < $1.startFrame }) where c.id != excludeId && c.startFrame >= fromEnd {
@@ -145,7 +200,7 @@ struct Track: Codable, Sendable, Equatable, Identifiable {
 }
 
 extension Track {
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let decodedName = try? c.decode(String.self, forKey: .name)
         self.init(
@@ -162,58 +217,138 @@ extension Track {
     }
 }
 
-struct Clip: Codable, Sendable, Equatable, Identifiable {
-    var id: String = UUID().uuidString
-    var mediaRef: String
-    var mediaType: ClipType = .video
+public struct Clip: Codable, Sendable, Equatable, Identifiable {
+    public var id: String = UUID().uuidString
+    public var mediaRef: String
+    public var mediaType: ClipType = .video
     // Original media type for derived clips; used for color-coding.
-    var sourceClipType: ClipType = .video
-    var startFrame: Int
-    var durationFrames: Int
-    var trimStartFrame: Int = 0
-    var trimEndFrame: Int = 0
-    var speed: Double = 1.0
-    var volume: Double = 1.0
-    var fadeInFrames: Int = 0
-    var fadeOutFrames: Int = 0
-    var fadeInInterpolation: Interpolation = .linear
-    var fadeOutInterpolation: Interpolation = .linear
-    var opacity: Double = 1.0
-    var transform: Transform = Transform()
-    var crop: Crop = Crop()
-    var edgeRounding: Double = 0
-    var edgeSoftness: Double = 0
-    var linkGroupId: String?
-    var captionGroupId: String?
-    var multicamGroupId: String?
+    public var sourceClipType: ClipType = .video
+    public var startFrame: Int
+    public var durationFrames: Int
+    public var trimStartFrame: Int = 0
+    public var trimEndFrame: Int = 0
+    public var speed: Double = 1.0
+    public var volume: Double = 1.0
+    public var fadeInFrames: Int = 0
+    public var fadeOutFrames: Int = 0
+    public var fadeInInterpolation: Interpolation = .linear
+    public var fadeOutInterpolation: Interpolation = .linear
+    public var opacity: Double = 1.0
+    public var transform: Transform = Transform()
+    public var crop: Crop = Crop()
+    public var edgeRounding: Double = 0
+    public var edgeSoftness: Double = 0
+    public var linkGroupId: String?
+    public var captionGroupId: String?
+    public var multicamGroupId: String?
 
     // Text clips only.
-    var textContent: String?
-    var textStyle: TextStyle?
-    var textAnimation: TextAnimation?
-    var wordTimings: [WordTiming]?
+    public var textContent: String?
+    public var textStyle: TextStyle?
+    public var textAnimation: TextAnimation?
+    public var wordTimings: [WordTiming]?
     /// Per-word looks keyed by word index in `textContent`; absent words use the clip's style.
-    var wordStyles: [Int: WordStyle]?
-    var textFillMode: TextFillMode?
+    public var wordStyles: [Int: WordStyle]?
+    public var textFillMode: TextFillMode?
 
     // Keyframe tracks for each animatable property. Nil when no animation exists.
-    var opacityTrack: KeyframeTrack<Double>?
-    var positionTrack: KeyframeTrack<AnimPair>?
-    var scaleTrack: KeyframeTrack<AnimPair>?
-    var rotationTrack: KeyframeTrack<Double>?
-    var cropTrack: KeyframeTrack<Crop>?
-    var volumeTrack: KeyframeTrack<Double>?
+    public var opacityTrack: KeyframeTrack<Double>?
+    public var positionTrack: KeyframeTrack<AnimPair>?
+    public var scaleTrack: KeyframeTrack<AnimPair>?
+    public var rotationTrack: KeyframeTrack<Double>?
+    public var cropTrack: KeyframeTrack<Crop>?
+    public var volumeTrack: KeyframeTrack<Double>?
 
-    var effects: [Effect]?
+    public var effects: [Effect]?
 
     /// How this clip composites over the tracks below it. nil = normal (source-over).
-    var blendMode: BlendMode?
+    public var blendMode: BlendMode?
 
     /// Shapes that scope effects to part of the frame or cut the clip out; applied after the clip's own effects.
-    var masks: [ClipMask]?
+    public var masks: [ClipMask]?
 
     /// Speed ramp: how the speed varies along the clip around its average, `speed`. nil = constant.
-    var speedCurve: SpeedCurve?
+    public var speedCurve: SpeedCurve?
+
+    public init(
+        id: String = UUID().uuidString,
+        mediaRef: String,
+        mediaType: ClipType = .video,
+        sourceClipType: ClipType = .video,
+        startFrame: Int,
+        durationFrames: Int,
+        trimStartFrame: Int = 0,
+        trimEndFrame: Int = 0,
+        speed: Double = 1.0,
+        volume: Double = 1.0,
+        fadeInFrames: Int = 0,
+        fadeOutFrames: Int = 0,
+        fadeInInterpolation: Interpolation = .linear,
+        fadeOutInterpolation: Interpolation = .linear,
+        opacity: Double = 1.0,
+        transform: Transform = Transform(),
+        crop: Crop = Crop(),
+        edgeRounding: Double = 0,
+        edgeSoftness: Double = 0,
+        linkGroupId: String? = nil,
+        captionGroupId: String? = nil,
+        multicamGroupId: String? = nil,
+        textContent: String? = nil,
+        textStyle: TextStyle? = nil,
+        textAnimation: TextAnimation? = nil,
+        wordTimings: [WordTiming]? = nil,
+        wordStyles: [Int: WordStyle]? = nil,
+        textFillMode: TextFillMode? = nil,
+        opacityTrack: KeyframeTrack<Double>? = nil,
+        positionTrack: KeyframeTrack<AnimPair>? = nil,
+        scaleTrack: KeyframeTrack<AnimPair>? = nil,
+        rotationTrack: KeyframeTrack<Double>? = nil,
+        cropTrack: KeyframeTrack<Crop>? = nil,
+        volumeTrack: KeyframeTrack<Double>? = nil,
+        effects: [Effect]? = nil,
+        blendMode: BlendMode? = nil,
+        masks: [ClipMask]? = nil,
+        speedCurve: SpeedCurve? = nil
+    ) {
+        self.id = id
+        self.mediaRef = mediaRef
+        self.mediaType = mediaType
+        self.sourceClipType = sourceClipType
+        self.startFrame = startFrame
+        self.durationFrames = durationFrames
+        self.trimStartFrame = trimStartFrame
+        self.trimEndFrame = trimEndFrame
+        self.speed = speed
+        self.volume = volume
+        self.fadeInFrames = fadeInFrames
+        self.fadeOutFrames = fadeOutFrames
+        self.fadeInInterpolation = fadeInInterpolation
+        self.fadeOutInterpolation = fadeOutInterpolation
+        self.opacity = opacity
+        self.transform = transform
+        self.crop = crop
+        self.edgeRounding = edgeRounding
+        self.edgeSoftness = edgeSoftness
+        self.linkGroupId = linkGroupId
+        self.captionGroupId = captionGroupId
+        self.multicamGroupId = multicamGroupId
+        self.textContent = textContent
+        self.textStyle = textStyle
+        self.textAnimation = textAnimation
+        self.wordTimings = wordTimings
+        self.wordStyles = wordStyles
+        self.textFillMode = textFillMode
+        self.opacityTrack = opacityTrack
+        self.positionTrack = positionTrack
+        self.scaleTrack = scaleTrack
+        self.rotationTrack = rotationTrack
+        self.cropTrack = cropTrack
+        self.volumeTrack = volumeTrack
+        self.effects = effects
+        self.blendMode = blendMode
+        self.masks = masks
+        self.speedCurve = speedCurve
+    }
 
     private enum CodingKeys: String, CodingKey {
         case id, mediaRef, mediaType, sourceClipType, startFrame, durationFrames
@@ -227,36 +362,36 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     }
 
     /// Frame where this clip ends on the timeline
-    var endFrame: Int { startFrame + durationFrames }
+    public var endFrame: Int { startFrame + durationFrames }
 
-    var supportsRetiming: Bool { sourceClipType != .sequence }
+    public var supportsRetiming: Bool { sourceClipType != .sequence }
 
     /// Source frames consumed by the visible portion
-    var sourceFramesConsumed: Int { Int((Double(durationFrames) * speed).rounded()) }
+    public var sourceFramesConsumed: Int { Int((Double(durationFrames) * speed).rounded()) }
 
     /// Total source frames the clip references, including both trims.
-    var sourceDurationFrames: Int { sourceFramesConsumed + trimStartFrame + trimEndFrame }
+    public var sourceDurationFrames: Int { sourceFramesConsumed + trimStartFrame + trimEndFrame }
 
     /// Convert an absolute timeline frame to the clip-relative offset used by track storage.
     private func keyframeOffset(forFrame frame: Int) -> Int { frame - startFrame }
 
-    func opacityAt(frame: Int) -> Double {
+    public func opacityAt(frame: Int) -> Double {
         let base = rawOpacityAt(frame: frame)
         guard mediaType != .audio, fadeInFrames > 0 || fadeOutFrames > 0 else { return base }
         return base * fadeMultiplier(at: frame)
     }
 
     /// Authored opacity without the fade envelope
-    func rawOpacityAt(frame: Int) -> Double {
+    public func rawOpacityAt(frame: Int) -> Double {
         opacityTrack?.sample(at: keyframeOffset(forFrame: frame), fallback: opacity) ?? opacity
     }
 
-    func rotationAt(frame: Int) -> Double {
+    public func rotationAt(frame: Int) -> Double {
         rotationTrack?.sample(at: keyframeOffset(forFrame: frame), fallback: transform.rotation) ?? transform.rotation
     }
 
     /// Sampled topLeft (normalized canvas space) at `frame`
-    func topLeftAt(frame: Int) -> (x: Double, y: Double) {
+    public func topLeftAt(frame: Int) -> (x: Double, y: Double) {
         if let track = positionTrack, track.isActive {
             let p = track.sample(at: keyframeOffset(forFrame: frame), fallback: AnimPair(a: 0, b: 0))
             return (p.a, p.b)
@@ -267,13 +402,13 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     }
 
     /// Sampled (width, height) at `frame`
-    func sizeAt(frame: Int) -> (width: Double, height: Double) {
+    public func sizeAt(frame: Int) -> (width: Double, height: Double) {
         let fallback = AnimPair(a: transform.width, b: transform.height)
         let s = scaleTrack?.sample(at: keyframeOffset(forFrame: frame), fallback: fallback) ?? fallback
         return (s.a, s.b)
     }
 
-    func textScaleAt(frame: Int) -> Double {
+    public func textScaleAt(frame: Int) -> Double {
         let baseScale = textStyle?.fontScale ?? TextStyle().fontScale
         guard mediaType == .text else { return baseScale }
         guard baseScale.isFinite, baseScale > 0,
@@ -291,14 +426,14 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         return baseScale * min(widthRatio, heightRatio)
     }
 
-    func textStyleAt(frame: Int) -> TextStyle {
+    public func textStyleAt(frame: Int) -> TextStyle {
         var style = textStyle ?? TextStyle()
         style.fontScale = textScaleAt(frame: frame)
         return style
     }
 
     /// Resolve the full Transform at `frame`
-    func transformAt(frame: Int) -> Transform {
+    public func transformAt(frame: Int) -> Transform {
         let tl = topLeftAt(frame: frame)
         let sz = sizeAt(frame: frame)
         var t = transform
@@ -310,24 +445,24 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         return t
     }
 
-    var hasTransformAnimation: Bool {
+    public var hasTransformAnimation: Bool {
         (positionTrack?.isActive ?? false)
             || (scaleTrack?.isActive ?? false)
             || (rotationTrack?.isActive ?? false)
     }
 
-    func cropAt(frame: Int) -> Crop {
+    public func cropAt(frame: Int) -> Crop {
         cropTrack?.sample(at: keyframeOffset(forFrame: frame), fallback: crop) ?? crop
     }
 
-    func liveVolumeKfDb(at frame: Int) -> Double? {
+    public func liveVolumeKfDb(at frame: Int) -> Double? {
         guard contains(timelineFrame: frame),
               let track = volumeTrack, track.isActive else { return nil }
         return track.sample(at: frame - startFrame, fallback: 0)
     }
 
     /// Effective linear volume at `frame`: keyframe envelope first, fade ramp on top, static volume as outer gain.
-    func volumeAt(frame: Int) -> Double {
+    public func volumeAt(frame: Int) -> Double {
         let kfGain: Double
         if let track = volumeTrack, track.isActive {
             let dB = track.sample(at: keyframeOffset(forFrame: frame), fallback: 0)
@@ -338,18 +473,18 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         return volume * kfGain * fadeMultiplier(at: frame)
     }
 
-    var hasDenoiseEnabled: Bool {
+    public var hasDenoiseEnabled: Bool {
         effects?.contains { $0.type == Clip.denoiseEffectType && $0.enabled } ?? false
     }
 
-    var denoiseAmount: Double {
+    public var denoiseAmount: Double {
         effects?.first { $0.type == Clip.denoiseEffectType }?.params["amount"]?.value ?? Clip.defaultDenoiseAmount
     }
 
-    static let denoiseEffectType = "audio.denoise"
-    static let defaultDenoiseAmount: Double = 0.6
+    public static let denoiseEffectType = "audio.denoise"
+    public static let defaultDenoiseAmount: Double = 0.6
 
-    func rawVolumeAt(frame: Int) -> Double {
+    public func rawVolumeAt(frame: Int) -> Double {
         let kfGain: Double
         if let track = volumeTrack, track.isActive {
             kfGain = VolumeScale.linearFromDb(track.sample(at: keyframeOffset(forFrame: frame), fallback: 0))
@@ -360,7 +495,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     }
 
     /// 0…1 envelope from the fade head/tail ramps.
-    func fadeMultiplier(at frame: Int) -> Double {
+    public func fadeMultiplier(at frame: Int) -> Double {
         let rel = frame - startFrame
         guard rel >= 0, rel <= durationFrames else { return 0 }
         let inMul: Double = {
@@ -378,7 +513,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     }
 
     /// Source-seconds → project-timeline-frame through this clip's placement, trim, and speed.
-    func timelineFrame(sourceSeconds t: Double, fps: Int) -> Int? {
+    public func timelineFrame(sourceSeconds t: Double, fps: Int) -> Int? {
         let sourceFrame = t * Double(fps)
         let offsetFromTrim = sourceFrame - Double(trimStartFrame)
         guard offsetFromTrim >= 0 else { return nil }
@@ -391,11 +526,11 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-enum FadeEdge { case left, right }
+public enum FadeEdge { case left, right }
 
 extension Clip {
     /// Fresh clip id; link/caption group ids remapped consistently via `groups`.
-    mutating func freshenIds(groups: inout [String: String]) {
+    public mutating func freshenIds(groups: inout [String: String]) {
         func remap(_ old: String?) -> String? {
             guard let old else { return nil }
             if let new = groups[old] { return new }
@@ -409,7 +544,7 @@ extension Clip {
     }
 
     /// Normalizes the boundary keyframe and drops keyframes beyond the clip.
-    mutating func clampKeyframesToDuration() {
+    public mutating func clampKeyframesToDuration() {
         opacityTrack = clampedKeyframeTrack(opacityTrack)
         positionTrack = clampedKeyframeTrack(positionTrack)
         scaleTrack = clampedKeyframeTrack(scaleTrack)
@@ -419,7 +554,7 @@ extension Clip {
         setBlurKeyframeTrack(clampedKeyframeTrack(blurKeyframeTrack))
     }
 
-    mutating func rescaleKeyframes(by scale: Double) {
+    public mutating func rescaleKeyframes(by scale: Double) {
         opacityTrack = rescaledKeyframeTrack(opacityTrack, by: scale)
         positionTrack = rescaledKeyframeTrack(positionTrack, by: scale)
         scaleTrack = rescaledKeyframeTrack(scaleTrack, by: scale)
@@ -462,12 +597,12 @@ extension Clip {
     }
 
     /// Clamp fade ramps so head + tail can't exceed the clip's duration.
-    mutating func clampFadesToDuration() {
+    public mutating func clampFadesToDuration() {
         fadeInFrames = max(0, min(fadeInFrames, durationFrames))
         fadeOutFrames = max(0, min(fadeOutFrames, durationFrames - fadeInFrames))
     }
 
-    mutating func rescaleWordTimings(from oldDuration: Int) {
+    public mutating func rescaleWordTimings(from oldDuration: Int) {
         guard mediaType == .text, let timings = wordTimings, oldDuration > 0, durationFrames > 0 else { return }
         let scale = Double(durationFrames) / Double(oldDuration)
         wordTimings = timings.map { timing in
@@ -478,7 +613,7 @@ extension Clip {
     }
 
     /// Set the fade length for one edge and clamp to fit.
-    mutating func setFade(_ edge: FadeEdge, frames: Int) {
+    public mutating func setFade(_ edge: FadeEdge, frames: Int) {
         let v = max(0, frames)
         switch edge {
         case .left:  fadeInFrames  = v
@@ -487,22 +622,22 @@ extension Clip {
         clampFadesToDuration()
     }
 
-    mutating func setFadeInterpolation(_ edge: FadeEdge, _ interpolation: Interpolation) {
+    public mutating func setFadeInterpolation(_ edge: FadeEdge, _ interpolation: Interpolation) {
         switch edge {
         case .left:  fadeInInterpolation  = interpolation
         case .right: fadeOutInterpolation = interpolation
         }
     }
 
-    func fadeFrames(_ edge: FadeEdge) -> Int {
+    public func fadeFrames(_ edge: FadeEdge) -> Int {
         edge == .left ? fadeInFrames : fadeOutFrames
     }
 
-    func fadeInterpolation(_ edge: FadeEdge) -> Interpolation {
+    public func fadeInterpolation(_ edge: FadeEdge) -> Interpolation {
         edge == .left ? fadeInInterpolation : fadeOutInterpolation
     }
 
-    mutating func setDuration(_ newDuration: Int) {
+    public mutating func setDuration(_ newDuration: Int) {
         let oldDuration = durationFrames
         durationFrames = newDuration
         rescaleWordTimings(from: oldDuration)
@@ -510,7 +645,7 @@ extension Clip {
         clampFadesToDuration()
     }
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func normalizedValue(forKey key: CodingKeys) -> Double {
             let value = (try? c.decode(Double.self, forKey: key)) ?? 0
@@ -559,30 +694,30 @@ extension Clip {
     }
 }
 
-struct Transform: Codable, Sendable, Equatable, Hashable {
-    static let tiltRotationRange = -89.0...89.0
+public struct Transform: Codable, Sendable, Equatable, Hashable {
+    public static let tiltRotationRange = -89.0...89.0
 
-    var centerX: Double = 0.5
-    var centerY: Double = 0.5
-    var width: Double = 1
-    var height: Double = 1
-    var rotation: Double = 0 // degrees, positive = clockwise
-    var rotationX: Double = 0
-    var rotationY: Double = 0
-    var flipHorizontal: Bool = false
-    var flipVertical: Bool = false
+    public var centerX: Double = 0.5
+    public var centerY: Double = 0.5
+    public var width: Double = 1
+    public var height: Double = 1
+    public var rotation: Double = 0 // degrees, positive = clockwise
+    public var rotationX: Double = 0
+    public var rotationY: Double = 0
+    public var flipHorizontal: Bool = false
+    public var flipVertical: Bool = false
 
-    var hasTiltRotation: Bool { rotationX != 0 || rotationY != 0 }
+    public var hasTiltRotation: Bool { rotationX != 0 || rotationY != 0 }
 
-    var topLeft: (x: Double, y: Double) {
+    public var topLeft: (x: Double, y: Double) {
         (centerX - width / 2, centerY - height / 2)
     }
 
-    var center: (x: Double, y: Double) {
+    public var center: (x: Double, y: Double) {
         (centerX, centerY)
     }
 
-    init(
+    public init(
         centerX: Double = 0.5,
         centerY: Double = 0.5,
         width: Double = 1,
@@ -604,14 +739,14 @@ struct Transform: Codable, Sendable, Equatable, Hashable {
         self.flipVertical = flipVertical
     }
 
-    init(topLeft tl: (x: Double, y: Double), width w: Double, height h: Double) {
+    public init(topLeft tl: (x: Double, y: Double), width w: Double, height h: Double) {
         self.centerX = tl.x + w / 2
         self.centerY = tl.y + h / 2
         self.width = w
         self.height = h
     }
 
-    init(center c: (x: Double, y: Double), width w: Double, height h: Double) {
+    public init(center c: (x: Double, y: Double), width w: Double, height h: Double) {
         self.centerX = c.x
         self.centerY = c.y
         self.width = w
@@ -625,7 +760,7 @@ struct Transform: Codable, Sendable, Equatable, Hashable {
         case x, y
     }
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let w = try c.decodeIfPresent(Double.self, forKey: .width) ?? 1
         let h = try c.decodeIfPresent(Double.self, forKey: .height) ?? 1
@@ -652,7 +787,7 @@ struct Transform: Codable, Sendable, Equatable, Hashable {
         self.flipVertical = try c.decodeIfPresent(Bool.self, forKey: .flipVertical) ?? false
     }
 
-    func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(centerX, forKey: .centerX)
         try c.encode(centerY, forKey: .centerY)
@@ -666,14 +801,14 @@ struct Transform: Codable, Sendable, Equatable, Hashable {
     }
 
     /// Snap a value to canvas boundaries (0 or 1) within threshold.
-    static func snapToBoundary(_ value: Double, threshold: Double) -> Double {
+    public static func snapToBoundary(_ value: Double, threshold: Double) -> Double {
         if abs(value) < threshold { return 0 }
         if abs(value - 1) < threshold { return 1 }
         return value
     }
 
     /// Snap clip edges to canvas boundaries (0 or 1).
-    mutating func snapToCanvasEdges(threshold: Double) {
+    public mutating func snapToCanvasEdges(threshold: Double) {
         let tl = topLeft
         let snappedLeft = Self.snapToBoundary(tl.x, threshold: threshold)
         let snappedRight = Self.snapToBoundary(tl.x + width, threshold: threshold)
@@ -695,7 +830,7 @@ struct Transform: Codable, Sendable, Equatable, Hashable {
 
     /// Snap per-axis within threshold. Return tuple lets callers draw guide indicators.
     @discardableResult
-    mutating func snapCenterToCanvasCenter(thresholdH: Double, thresholdV: Double) -> (x: Bool, y: Bool) {
+    public mutating func snapCenterToCanvasCenter(thresholdH: Double, thresholdV: Double) -> (x: Bool, y: Bool) {
         var snappedX = false
         var snappedY = false
         if abs(centerX - 0.5) < thresholdH {
@@ -711,19 +846,26 @@ struct Transform: Codable, Sendable, Equatable, Hashable {
 }
 
 /// Per-clip crop as edge insets in normalized (0–1) source coordinates.
-struct Crop: Codable, Sendable, Equatable {
-    static let minimumVisibleFraction = 0.05
+public struct Crop: Codable, Sendable, Equatable {
+    public static let minimumVisibleFraction = 0.05
 
-    var left: Double = 0
-    var top: Double = 0
-    var right: Double = 0
-    var bottom: Double = 0
+    public var left: Double = 0
+    public var top: Double = 0
+    public var right: Double = 0
+    public var bottom: Double = 0
 
-    var isIdentity: Bool { left == 0 && top == 0 && right == 0 && bottom == 0 }
-    var visibleWidthFraction: Double { max(0, 1 - left - right) }
-    var visibleHeightFraction: Double { max(0, 1 - top - bottom) }
+    public init(left: Double = 0, top: Double = 0, right: Double = 0, bottom: Double = 0) {
+        self.left = left
+        self.top = top
+        self.right = right
+        self.bottom = bottom
+    }
 
-    mutating func setInset(_ value: Double, edge: Edge) {
+    public var isIdentity: Bool { left == 0 && top == 0 && right == 0 && bottom == 0 }
+    public var visibleWidthFraction: Double { max(0, 1 - left - right) }
+    public var visibleHeightFraction: Double { max(0, 1 - top - bottom) }
+
+    public mutating func setInset(_ value: Double, edge: Edge) {
         guard value.isFinite else { return }
         let inset = min(max(0, value), maximumInset(for: edge))
         switch edge {
@@ -734,7 +876,7 @@ struct Crop: Codable, Sendable, Equatable {
         }
     }
 
-    func inset(for edge: Edge) -> Double {
+    public func inset(for edge: Edge) -> Double {
         switch edge {
         case .left: left
         case .top: top
@@ -743,7 +885,7 @@ struct Crop: Codable, Sendable, Equatable {
         }
     }
 
-    func maximumInset(for edge: Edge) -> Double {
+    public func maximumInset(for edge: Edge) -> Double {
         let maximum = switch edge {
         case .left: 1 - Self.minimumVisibleFraction - right
         case .top: 1 - Self.minimumVisibleFraction - bottom
@@ -753,16 +895,16 @@ struct Crop: Codable, Sendable, Equatable {
         return min(1, max(0, maximum))
     }
 
-    enum Edge: Sendable {
+    public enum Edge: Sendable {
         case left, top, right, bottom
     }
 }
 
-struct CropAspectRatio: Hashable, Sendable {
-    let horizontal: Double
-    let vertical: Double
+public struct CropAspectRatio: Hashable, Sendable {
+    public let horizontal: Double
+    public let vertical: Double
 
-    init?(horizontal: Double, vertical: Double) {
+    public init?(horizontal: Double, vertical: Double) {
         guard horizontal.isFinite, vertical.isFinite,
               horizontal > 0, vertical > 0,
               (horizontal / vertical).isFinite else { return nil }
@@ -770,7 +912,7 @@ struct CropAspectRatio: Hashable, Sendable {
         self.vertical = vertical
     }
 
-    init?(pixelWidth: Int, pixelHeight: Int) {
+    public init?(pixelWidth: Int, pixelHeight: Int) {
         guard pixelWidth > 0, pixelHeight > 0 else { return nil }
         var a = pixelWidth
         var b = pixelHeight
@@ -778,21 +920,21 @@ struct CropAspectRatio: Hashable, Sendable {
         self.init(horizontal: Double(pixelWidth / a), vertical: Double(pixelHeight / a))
     }
 
-    init?(pixelAspect: Double) {
+    public init?(pixelAspect: Double) {
         guard pixelAspect.isFinite, pixelAspect > 0 else { return nil }
         self.init(horizontal: max(pixelAspect, 1), vertical: max(1 / pixelAspect, 1))
     }
 
-    var pixelAspect: Double { horizontal / vertical }
-    var horizontalText: String { Self.format(horizontal) }
-    var verticalText: String { Self.format(vertical) }
-    var label: String { "\(horizontalText):\(verticalText)" }
+    public var pixelAspect: Double { horizontal / vertical }
+    public var horizontalText: String { Self.format(horizontal) }
+    public var verticalText: String { Self.format(vertical) }
+    public var label: String { "\(horizontalText):\(verticalText)" }
 
     private static func format(_ value: Double) -> String {
         String(format: "%.6g", locale: Locale(identifier: "en_US_POSIX"), value)
     }
 
-    static func preset(_ horizontal: Double, _ vertical: Double) -> CropAspectRatio {
+    public static func preset(_ horizontal: Double, _ vertical: Double) -> CropAspectRatio {
         CropAspectRatio(validatedHorizontal: horizontal, vertical: vertical)
     }
 
@@ -802,18 +944,18 @@ struct CropAspectRatio: Hashable, Sendable {
     }
 }
 
-enum CropAspectLock: Hashable, Sendable {
+public enum CropAspectLock: Hashable, Sendable {
     case free, original, fixed(CropAspectRatio)
 
-    static let r16x9 = fixed(CropAspectRatio.preset(16, 9))
-    static let r9x16 = fixed(CropAspectRatio.preset(9, 16))
-    static let r1x1 = fixed(CropAspectRatio.preset(1, 1))
-    static let r4x3 = fixed(CropAspectRatio.preset(4, 3))
-    static let r3x4 = fixed(CropAspectRatio.preset(3, 4))
-    static let r21x9 = fixed(CropAspectRatio.preset(21, 9))
-    static let presets = [free, original, r16x9, r9x16, r1x1, r4x3, r3x4, r21x9]
+    public static let r16x9 = fixed(CropAspectRatio.preset(16, 9))
+    public static let r9x16 = fixed(CropAspectRatio.preset(9, 16))
+    public static let r1x1 = fixed(CropAspectRatio.preset(1, 1))
+    public static let r4x3 = fixed(CropAspectRatio.preset(4, 3))
+    public static let r3x4 = fixed(CropAspectRatio.preset(3, 4))
+    public static let r21x9 = fixed(CropAspectRatio.preset(21, 9))
+    public static let presets = [free, original, r16x9, r9x16, r1x1, r4x3, r3x4, r21x9]
 
-    var label: String {
+    public var label: String {
         switch self {
         case .free: "Freeform"
         case .original: "Original"
@@ -821,14 +963,14 @@ enum CropAspectLock: Hashable, Sendable {
         }
     }
 
-    var aspectRatio: CropAspectRatio? {
+    public var aspectRatio: CropAspectRatio? {
         guard case let .fixed(ratio) = self else { return nil }
         return ratio
     }
 
-    var pixelAspect: Double? { aspectRatio?.pixelAspect }
+    public var pixelAspect: Double? { aspectRatio?.pixelAspect }
 
-    static func locked(to ratio: CropAspectRatio) -> CropAspectLock {
+    public static func locked(to ratio: CropAspectRatio) -> CropAspectLock {
         presets.first {
             guard let preset = $0.pixelAspect else { return false }
             return abs(preset - ratio.pixelAspect) < 1e-9

@@ -2,32 +2,47 @@ import Foundation
 
 /// A proposed new start frame for a single clip, produced by the ripple engine
 /// and applied by the caller.
-struct ClipShift: Equatable, Sendable {
-    let clipId: String
-    let newStartFrame: Int
+public struct ClipShift: Equatable, Sendable {
+    public let clipId: String
+    public let newStartFrame: Int
+
+    public init(clipId: String, newStartFrame: Int) {
+        self.clipId = clipId
+        self.newStartFrame = newStartFrame
+    }
 }
 
 /// A half-open `[start, end)` frame interval on a single track. Used to describe
 /// the gaps that a ripple edit needs to close.
-struct FrameRange: Equatable, Sendable {
-    let start: Int
-    let end: Int
-    var length: Int { end - start }
+public struct FrameRange: Equatable, Sendable {
+    public let start: Int
+    public let end: Int
+
+    public init(start: Int, end: Int) {
+        self.start = start
+        self.end = end
+    }
+    public var length: Int { end - start }
 }
 
 /// A user-selected empty gap on a single track
-struct GapSelection: Equatable, Sendable {
-    let trackIndex: Int
-    let range: FrameRange
+public struct GapSelection: Equatable, Sendable {
+    public let trackIndex: Int
+    public let range: FrameRange
+
+    public init(trackIndex: Int, range: FrameRange) {
+        self.trackIndex = trackIndex
+        self.range = range
+    }
 }
 
 /// Pure functions for ripple editing: computing how clips shift after
 /// insertions or deletions.
-enum RippleEngine {
+public enum RippleEngine {
 
     /// After removing clips from a track, compute new start frames for
     /// remaining clips that should shift backward to close the gap.
-    static func computeRippleShifts(clips: [Clip], removedIds: Set<String>) -> [ClipShift] {
+    public static func computeRippleShifts(clips: [Clip], removedIds: Set<String>) -> [ClipShift] {
         let removedRanges = clips
             .filter { removedIds.contains($0.id) }
             .map { FrameRange(start: $0.startFrame, end: $0.endFrame) }
@@ -39,7 +54,7 @@ enum RippleEngine {
 
     /// Shift clips leftward to close the gaps defined by `removedRanges`.
     /// Used when ranges come from a different track (sync-locked ripple).
-    static func computeRippleShiftsForRanges(clips: [Clip], removedRanges: [FrameRange]) -> [ClipShift] {
+    public static func computeRippleShiftsForRanges(clips: [Clip], removedRanges: [FrameRange]) -> [ClipShift] {
         let merged = mergeRanges(removedRanges)
         guard !merged.isEmpty else { return [] }
 
@@ -56,7 +71,7 @@ enum RippleEngine {
     }
 
     /// Push all clips at or after `insertFrame` forward by `pushAmount` frames.
-    static func computeRipplePush(
+    public static func computeRipplePush(
         clips: [Clip],
         insertFrame: Int,
         pushAmount: Int,
@@ -68,7 +83,7 @@ enum RippleEngine {
     }
 
     /// Close removed spans. One range list per shifting track; remap only tracks that still hold the marker.
-    static func rippleMarkers(_ markers: [TimelineMarker], closing trackRanges: [[FrameRange]]) -> [TimelineMarker] {
+    public static func rippleMarkers(_ markers: [TimelineMarker], closing trackRanges: [[FrameRange]]) -> [TimelineMarker] {
         let mergedTracks = trackRanges.map { mergeRanges($0.filter { $0.length > 0 }) }.filter { !$0.isEmpty }
         guard !mergedTracks.isEmpty else { return markers }
         return markers.compactMap { marker in
@@ -94,7 +109,7 @@ enum RippleEngine {
     }
 
     /// Open a gap at `insertFrame`. Negative `pushAmount` closes `[insertFrame + pushAmount, insertFrame)`.
-    static func rippleMarkers(
+    public static func rippleMarkers(
         _ markers: [TimelineMarker],
         openingAt insertFrame: Int,
         by pushAmount: Int
@@ -131,7 +146,7 @@ enum RippleEngine {
         return max(0, mapped)
     }
 
-    static func mergeRanges(_ ranges: [FrameRange]) -> [FrameRange] {
+    public static func mergeRanges(_ ranges: [FrameRange]) -> [FrameRange] {
         let sorted = ranges.sorted { $0.start < $1.start }
         var merged: [FrameRange] = []
         for range in sorted {

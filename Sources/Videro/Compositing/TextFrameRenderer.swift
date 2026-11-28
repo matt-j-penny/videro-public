@@ -254,7 +254,7 @@ enum TextFrameRenderer {
             in: boxes.text
         )
 
-        let tokens = words(in: content)
+        let tokens = WordTokens.ranges(in: content)
         let timings = tokenTimings(tokens, clip.wordTimings, duration: clip.durationFrames)
         var pens = [PerWordLayout.TokenPen?](repeating: nil, count: tokens.count)
         for (line, origin) in positionedLines(in: ctFrame) {
@@ -414,7 +414,7 @@ enum TextFrameRenderer {
         let rel = frame - clip.startFrame
         let ns = content as NSString
 
-        let tokens = words(in: content)
+        let tokens = WordTokens.ranges(in: content)
         let timings = tokenTimings(tokens, clip.wordTimings, duration: clip.durationFrames)
         var visLen = 0
         for (i, tok) in tokens.enumerated() {
@@ -625,27 +625,6 @@ enum TextFrameRenderer {
     }
 
     /// The words the renderer draws for `content`, in order; word styles are keyed by index into this list.
-    static func wordTokens(in content: String) -> [String] {
-        words(in: content).map(\.text)
-    }
-
-    private static func words(in content: String) -> [(range: NSRange, text: String)] {
-        let ns = content as NSString
-        let ws = CharacterSet.whitespacesAndNewlines
-        // A surrogate half (emoji etc.) maps to no scalar — treat it as part of a word, not whitespace.
-        func isSpace(_ u: unichar) -> Bool { Unicode.Scalar(u).map(ws.contains) ?? false }
-        var result: [(NSRange, String)] = []
-        var i = 0
-        while i < ns.length {
-            while i < ns.length, isSpace(ns.character(at: i)) { i += 1 }
-            guard i < ns.length else { break }
-            let start = i
-            while i < ns.length, !isSpace(ns.character(at: i)) { i += 1 }
-            let r = NSRange(location: start, length: i - start)
-            result.append((r, ns.substring(with: r)))
-        }
-        return result
-    }
 
     // MARK: - Shared drawing
 

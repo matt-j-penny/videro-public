@@ -2,20 +2,25 @@ import Foundation
 
 /// How a clip's speed varies along its length. The curve only shapes the speed: its average is always 1,
 /// so `Clip.speed` stays the clip's average speed and every duration and trim calculation is unchanged.
-struct SpeedCurve: Codable, Sendable, Equatable {
-    struct Point: Codable, Sendable, Equatable {
+public struct SpeedCurve: Codable, Sendable, Equatable {
+    public struct Point: Codable, Sendable, Equatable {
         /// Where along the clip, 0 (start) through 1 (end).
-        var position: Double
+        public var position: Double
         /// Speed relative to the clip's other points; only ratios between points matter.
-        var factor: Double
+        public var factor: Double
+
+        public init(position: Double, factor: Double) {
+            self.position = position
+            self.factor = factor
+        }
     }
 
-    static let factorRange = 0.1...10.0
+    public static let factorRange = 0.1...10.0
 
-    private(set) var points: [Point]
+    public private(set) var points: [Point]
 
     /// Nil when the points describe a constant speed, which needs no curve.
-    init?(points: [Point]) {
+    public init?(points: [Point]) {
         let cleaned = points
             .filter { $0.position.isFinite && $0.factor.isFinite }
             .map { Point(position: min(1, max(0, $0.position)),
@@ -27,7 +32,7 @@ struct SpeedCurve: Codable, Sendable, Equatable {
         self.points = cleaned
     }
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let raw = try decoder.container(keyedBy: CodingKeys.self).decode([Point].self, forKey: .points)
         guard let curve = SpeedCurve(points: raw) else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "constant speed curve"))
@@ -69,19 +74,19 @@ struct SpeedCurve: Codable, Sendable, Equatable {
     private var totalArea: Double { max(rawArea(to: 1), .leastNonzeroMagnitude) }
 
     /// Speed multiplier at `u`, scaled so the average over the clip is 1.
-    func multiplier(at u: Double) -> Double {
+    public func multiplier(at u: Double) -> Double {
         rawFactor(at: min(1, max(0, u))) / totalArea
     }
 
     /// Fraction of the clip's source that has played by the time fraction `u` of the clip has.
-    func sourceFraction(at u: Double) -> Double {
+    public func sourceFraction(at u: Double) -> Double {
         if u <= 0 { return 0 }
         if u >= 1 { return 1 }
         return rawArea(to: u) / totalArea
     }
 
     /// Inverse of `sourceFraction(at:)`: how far through the clip a given fraction of its source plays.
-    func clipFraction(atSourceFraction s: Double) -> Double {
+    public func clipFraction(atSourceFraction s: Double) -> Double {
         if s <= 0 { return 0 }
         if s >= 1 { return 1 }
         var low = 0.0, high = 1.0
@@ -93,7 +98,7 @@ struct SpeedCurve: Codable, Sendable, Equatable {
     }
 
     /// The part of this curve between clip fractions `start` and `end`, as its own curve.
-    func slice(from start: Double, to end: Double) -> SpeedCurve? {
+    public func slice(from start: Double, to end: Double) -> SpeedCurve? {
         guard end > start else { return nil }
         let inner = points.filter { $0.position > start && $0.position < end }
         let stops = [start] + inner.map(\.position) + [end]
@@ -104,10 +109,10 @@ struct SpeedCurve: Codable, Sendable, Equatable {
 
     // MARK: - Presets
 
-    enum Preset: String, CaseIterable, Sendable {
+    public enum Preset: String, CaseIterable, Sendable {
         case rampUp, rampDown, slowMiddle, fastMiddle
 
-        var displayName: String {
+        public var displayName: String {
             switch self {
             case .rampUp: L10n.key("Ramp Up")
             case .rampDown: L10n.key("Ramp Down")
@@ -116,7 +121,7 @@ struct SpeedCurve: Codable, Sendable, Equatable {
             }
         }
 
-        var curve: SpeedCurve {
+        public var curve: SpeedCurve {
             let points: [Point] = switch self {
             case .rampUp: [.init(position: 0, factor: 0.5), .init(position: 1, factor: 2)]
             case .rampDown: [.init(position: 0, factor: 2), .init(position: 1, factor: 0.5)]
@@ -132,7 +137,7 @@ struct SpeedCurve: Codable, Sendable, Equatable {
 
 extension Clip {
     /// Source frames played, from the clip's first frame, by `offset` timeline frames into the clip.
-    func sourceFramesPlayed(atTimelineOffset offset: Double) -> Double {
+    public func sourceFramesPlayed(atTimelineOffset offset: Double) -> Double {
         let total = Double(durationFrames) * speed
         guard durationFrames > 0 else { return 0 }
         let u = min(1, max(0, offset / Double(durationFrames)))
@@ -140,7 +145,7 @@ extension Clip {
     }
 
     /// Timeline frames into the clip at which `sourceFrames` of its source have played.
-    func timelineOffset(atSourceFramesPlayed sourceFrames: Double) -> Double {
+    public func timelineOffset(atSourceFramesPlayed sourceFrames: Double) -> Double {
         let total = Double(durationFrames) * speed
         guard total > 0 else { return 0 }
         let s = min(1, max(0, sourceFrames / total))

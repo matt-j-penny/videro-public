@@ -655,7 +655,7 @@ extension InspectorView {
     }
 
     private func alwaysOnInsertIndex(_ effects: [Effect], for effectId: String) -> Int {
-        EffectRegistry.insertIndex(effects, for: effectId)
+        Effect.insertIndex(effects, for: effectId)
     }
 
     private func resetEffects(_ ids: Set<String>, clips: [Clip], actionName: String) {

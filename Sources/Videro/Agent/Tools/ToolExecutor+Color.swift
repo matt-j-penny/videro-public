@@ -456,7 +456,7 @@ private struct GradeState {
         }
     }
 
-    /// Emits effects in EffectRegistry.canonicalOrder so an agent grade renders identically to the UI's.
+    /// Emits effects in Effect.canonicalOrder so an agent grade renders identically to the UI's.
     func buildStack() -> [Effect] {
         var stack: [Effect] = []
         if let v = exposure { stack.append(.make("color.exposure", ["ev": clamp3(v)])) }

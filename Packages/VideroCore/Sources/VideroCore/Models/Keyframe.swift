@@ -1,21 +1,31 @@
 import Foundation
 
-enum Interpolation: String, Codable, CaseIterable, Sendable {
+public enum Interpolation: String, Codable, CaseIterable, Sendable {
     case linear, hold, smooth
 }
 
-struct Keyframe<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
-    var frame: Int
-    var value: Value
-    var interpolationOut: Interpolation = .smooth
+public struct Keyframe<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
+    public var frame: Int
+    public var value: Value
+    public var interpolationOut: Interpolation = .smooth
+
+    public init(frame: Int, value: Value, interpolationOut: Interpolation = .smooth) {
+        self.frame = frame
+        self.value = value
+        self.interpolationOut = interpolationOut
+    }
 }
 
-struct KeyframeTrack<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
-    var keyframes: [Keyframe<Value>] = []
+public struct KeyframeTrack<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
+    public var keyframes: [Keyframe<Value>] = []
 
-    var isActive: Bool { !keyframes.isEmpty }
+    public init(keyframes: [Keyframe<Value>] = []) {
+        self.keyframes = keyframes
+    }
 
-    mutating func upsert(_ kf: Keyframe<Value>) {
+    public var isActive: Bool { !keyframes.isEmpty }
+
+    public mutating func upsert(_ kf: Keyframe<Value>) {
         if let i = keyframes.firstIndex(where: { $0.frame == kf.frame }) {
             keyframes[i] = kf
         } else {
@@ -24,11 +34,11 @@ struct KeyframeTrack<Value: Codable & Sendable & Equatable>: Codable, Sendable, 
         }
     }
 
-    mutating func remove(at frame: Int) {
+    public mutating func remove(at frame: Int) {
         keyframes.removeAll { $0.frame == frame }
     }
 
-    mutating func move(from oldFrame: Int, to newFrame: Int) {
+    public mutating func move(from oldFrame: Int, to newFrame: Int) {
         guard let i = keyframes.firstIndex(where: { $0.frame == oldFrame }) else { return }
         if newFrame != oldFrame, keyframes.contains(where: { $0.frame == newFrame }) { return }
         var kf = keyframes.remove(at: i)
@@ -36,7 +46,7 @@ struct KeyframeTrack<Value: Codable & Sendable & Equatable>: Codable, Sendable, 
         upsert(kf)
     }
 
-    func frames(in range: ClosedRange<Int>) -> [Int] {
+    public func frames(in range: ClosedRange<Int>) -> [Int] {
         var lower = 0
         var upper = keyframes.count
         while lower < upper {
@@ -62,7 +72,7 @@ struct KeyframeTrack<Value: Codable & Sendable & Equatable>: Codable, Sendable, 
 }
 
 extension KeyframeTrack where Value: KeyframeInterpolatable {
-    func rebased(by offset: Int, fallback: Value) -> KeyframeTrack? {
+    public func rebased(by offset: Int, fallback: Value) -> KeyframeTrack? {
         guard isActive else { return nil }
         let boundary = sample(at: offset, fallback: fallback)
         var kfs = keyframes
@@ -76,24 +86,29 @@ extension KeyframeTrack where Value: KeyframeInterpolatable {
     }
 }
 
-@inlinable func smoothstep(_ t: Double) -> Double { t * t * (3 - 2 * t) }
+@inlinable public func smoothstep(_ t: Double) -> Double { t * t * (3 - 2 * t) }
 
-protocol KeyframeInterpolatable {
+public protocol KeyframeInterpolatable {
     static func keyframeInterpolate(_ a: Self, _ b: Self, t: Double) -> Self
 }
 
 extension Double: KeyframeInterpolatable {
-    static func keyframeInterpolate(_ a: Double, _ b: Double, t: Double) -> Double {
+    public static func keyframeInterpolate(_ a: Double, _ b: Double, t: Double) -> Double {
         a + (b - a) * t
     }
 }
 
 /// Two-component keyframe value used for position (x, y) and scale (width, height).
-struct AnimPair: Codable, Sendable, Equatable, KeyframeInterpolatable {
-    var a: Double
-    var b: Double
+public struct AnimPair: Codable, Sendable, Equatable, KeyframeInterpolatable {
+    public var a: Double
+    public var b: Double
 
-    static func keyframeInterpolate(_ from: AnimPair, _ to: AnimPair, t: Double) -> AnimPair {
+    public init(a: Double, b: Double) {
+        self.a = a
+        self.b = b
+    }
+
+    public static func keyframeInterpolate(_ from: AnimPair, _ to: AnimPair, t: Double) -> AnimPair {
         AnimPair(
             a: Double.keyframeInterpolate(from.a, to.a, t: t),
             b: Double.keyframeInterpolate(from.b, to.b, t: t)
@@ -102,7 +117,7 @@ struct AnimPair: Codable, Sendable, Equatable, KeyframeInterpolatable {
 }
 
 extension Crop: KeyframeInterpolatable {
-    static func keyframeInterpolate(_ a: Crop, _ b: Crop, t: Double) -> Crop {
+    public static func keyframeInterpolate(_ a: Crop, _ b: Crop, t: Double) -> Crop {
         Crop(
             left: Double.keyframeInterpolate(a.left, b.left, t: t),
             top: Double.keyframeInterpolate(a.top, b.top, t: t),
@@ -113,10 +128,10 @@ extension Crop: KeyframeInterpolatable {
 }
 
 /// Identifies which clip property an inspector lane / stamp button drives.
-enum AnimatableProperty: String, CaseIterable, Sendable {
+public enum AnimatableProperty: String, CaseIterable, Sendable {
     case opacity, position, scale, rotation, crop, blur, volume
 
-    var displayName: String {
+    public var displayName: String {
         switch self {
         case .opacity:  "Opacity"
         case .position: "Position"
@@ -128,11 +143,11 @@ enum AnimatableProperty: String, CaseIterable, Sendable {
         }
     }
 
-    static let visualLaneOrder: [AnimatableProperty] = [
+    public static let visualLaneOrder: [AnimatableProperty] = [
         .position, .scale, .rotation, .opacity, .blur, .crop,
     ]
 
-    static func lanes(for track: Track) -> [AnimatableProperty] {
+    public static func lanes(for track: Track) -> [AnimatableProperty] {
         guard track.type != .audio else { return [] }
         return visualLaneOrder.filter { property in
             track.clips.contains { $0.supportsKeyframes(for: property) }
@@ -143,7 +158,7 @@ enum AnimatableProperty: String, CaseIterable, Sendable {
 // MARK: - Clip keyframe helpers
 
 extension Clip {
-    func supportsKeyframes(for property: AnimatableProperty) -> Bool {
+    public func supportsKeyframes(for property: AnimatableProperty) -> Bool {
         switch property {
         case .volume:
             return mediaType == .audio
@@ -166,7 +181,7 @@ extension Clip {
         }
     }
 
-    func hasActiveKeyframes(for property: AnimatableProperty) -> Bool {
+    public func hasActiveKeyframes(for property: AnimatableProperty) -> Bool {
         switch property {
         case .opacity: opacityTrack?.isActive == true
         case .position: positionTrack?.isActive == true
@@ -178,7 +193,7 @@ extension Clip {
         }
     }
 
-    func contains(timelineFrame frame: Int) -> Bool {
+    public func contains(timelineFrame frame: Int) -> Bool {
         frame >= startFrame && frame < endFrame
     }
 
@@ -187,7 +202,7 @@ extension Clip {
     /// Clip-relative offset → absolute timeline frame (used in public API)
     private func toAbs(_ offset: Int) -> Int { startFrame + offset }
 
-    func keyframeFrames(for property: AnimatableProperty) -> [Int] {
+    public func keyframeFrames(for property: AnimatableProperty) -> [Int] {
         let offsets: [Int]
         switch property {
         case .opacity:  offsets = opacityTrack?.keyframes.map(\.frame) ?? []
@@ -201,7 +216,7 @@ extension Clip {
         return offsets.map(toAbs)
     }
 
-    func keyframeFrames(
+    public func keyframeFrames(
         for property: AnimatableProperty,
         intersecting timelineRange: ClosedRange<Int>
     ) -> [Int] {
@@ -219,7 +234,7 @@ extension Clip {
         return frames.map(toAbs)
     }
 
-    func interpolation(for property: AnimatableProperty, atFrame frame: Int) -> Interpolation? {
+    public func interpolation(for property: AnimatableProperty, atFrame frame: Int) -> Interpolation? {
         let o = toOffset(frame)
         switch property {
         case .opacity:  return opacityTrack?.keyframes.first(where: { $0.frame == o })?.interpolationOut
@@ -232,7 +247,7 @@ extension Clip {
         }
     }
 
-    mutating func upsertKeyframe<V>(
+    public mutating func upsertKeyframe<V>(
         in keyPath: WritableKeyPath<Clip, KeyframeTrack<V>?>,
         frame: Int,
         value: V
@@ -243,7 +258,7 @@ extension Clip {
         self[keyPath: keyPath] = t
     }
 
-    mutating func removeKeyframe(for property: AnimatableProperty, at frame: Int) {
+    public mutating func removeKeyframe(for property: AnimatableProperty, at frame: Int) {
         let o = toOffset(frame)
         switch property {
         case .opacity:
@@ -271,7 +286,7 @@ extension Clip {
         }
     }
 
-    mutating func setInterpolation(for property: AnimatableProperty, atFrame frame: Int, _ interpolation: Interpolation) {
+    public mutating func setInterpolation(for property: AnimatableProperty, atFrame frame: Int, _ interpolation: Interpolation) {
         let o = toOffset(frame)
         switch property {
         case .opacity:
@@ -307,7 +322,7 @@ extension Clip {
         }
     }
 
-    mutating func moveKeyframe(for property: AnimatableProperty, from: Int, to: Int) {
+    public mutating func moveKeyframe(for property: AnimatableProperty, from: Int, to: Int) {
         let fromO = toOffset(from), toO = toOffset(to)
         switch property {
         case .opacity:  opacityTrack?.move(from: fromO, to: toO)
@@ -325,7 +340,7 @@ extension Clip {
 }
 
 extension KeyframeTrack where Value: KeyframeInterpolatable {
-    func sample(at frame: Int, fallback: Value) -> Value {
+    public func sample(at frame: Int, fallback: Value) -> Value {
         guard !keyframes.isEmpty else { return fallback }
         if keyframes.count == 1 { return keyframes[0].value }
         if frame <= keyframes[0].frame { return keyframes[0].value }

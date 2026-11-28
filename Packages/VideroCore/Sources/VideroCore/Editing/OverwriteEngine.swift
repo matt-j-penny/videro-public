@@ -2,9 +2,9 @@ import Foundation
 
 /// Pure functions for overwrite editing: computing how to clear a region
 /// of the timeline by removing, trimming, or splitting existing clips.
-enum OverwriteEngine {
+public enum OverwriteEngine {
 
-    enum Action {
+    public enum Action {
         case remove(clipId: String)
 
         case trimEnd(clipId: String, newDuration: Int)
@@ -23,7 +23,7 @@ enum OverwriteEngine {
 
     /// Given a region [regionStart, regionEnd) on a track, returns the actions
     /// needed to clear that region so a new clip can be placed there.
-    static func computeOverwrite(
+    public static func computeOverwrite(
         clips: [Clip],
         regionStart: Int,
         regionEnd: Int

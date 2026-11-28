@@ -33,7 +33,7 @@ extension EditorViewModel {
             effect.params["tolerance"] = EffectParam(value: 0.15)
             effect.params["softness"] = EffectParam(value: 0.1)
             effects.removeAll { $0.type == descriptor.id }
-            effects.insert(effect, at: EffectRegistry.insertIndex(effects, for: descriptor.id))
+            effects.insert(effect, at: Effect.insertIndex(effects, for: descriptor.id))
             clip.effects = effects
         }
     }
