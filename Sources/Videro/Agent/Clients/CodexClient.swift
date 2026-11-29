@@ -117,9 +117,9 @@ struct CodexClient: AgentClient {
             "--skip-git-repo-check",
             "-m", settings.model.codexModelID,
             "-c", "sandbox_mode=\"read-only\"",
-            "-c", "mcp_servers.\(ClaudeCodeClient.mcpServerName).url=\"http://127.0.0.1:\(MCPService.port)/mcp\"",
+            "-c", "mcp_servers.\(ClaudeCode.mcpServerName).url=\"http://127.0.0.1:\(MCPService.port)/mcp\"",
             // Codex refuses tool calls nobody is there to approve; the user asked for these edits by chatting.
-            "-c", "mcp_servers.\(ClaudeCodeClient.mcpServerName).default_tools_approval_mode=\"approve\"",
+            "-c", "mcp_servers.\(ClaudeCode.mcpServerName).default_tools_approval_mode=\"approve\"",
             "-c", "developer_instructions=\(tomlString(system))",
         ]
         if settings.model.supportedReasoningEfforts.contains(settings.reasoningEffort) {

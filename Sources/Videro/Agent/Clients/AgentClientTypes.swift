@@ -316,29 +316,6 @@ enum AgentCLISignIn {
 }
 
 /// The line a subscription chat writes for each tool call; the chat dims it and folds a run of them into one.
-enum AgentToolLine {
-    private static let prefix = "_Using ", suffix = "…_"
-
-    static func markdown(tool: String) -> String { prefix + tool + suffix }
-
-    static func tool(in line: String) -> String? {
-        guard line.hasPrefix(prefix), line.hasSuffix(suffix), line.count > prefix.count + suffix.count else { return nil }
-        return String(line.dropFirst(prefix.count).dropLast(suffix.count))
-    }
-
-    /// One line for a run of calls, in first-use order: "_Using Bash ×3, Read…_".
-    static func markdown(tools: [String]) -> String {
-        var order: [String] = []
-        var counts: [String: Int] = [:]
-        for tool in tools {
-            if counts[tool] == nil { order.append(tool) }
-            counts[tool, default: 0] += 1
-        }
-        let names = order.map { counts[$0] == 1 ? $0 : "\($0) ×\(counts[$0]!)" }
-        return markdown(tool: names.joined(separator: ", "))
-    }
-}
-
 enum AgentStopReason: String, Sendable {
     case endTurn = "end_turn"
     case toolUse = "tool_use"

@@ -65,11 +65,6 @@ actor AgentCLISessions {
 struct ClaudeCodeClient: AgentClient {
     let settings: AgentRunSettings
 
-    static let mcpServerName = "videro"
-    static let toolPrefix = "mcp__\(mcpServerName)__"
-    /// Claude Code's own tools the chat may use without asking: the web, files, and the shell.
-    static let builtInTools = ["WebFetch", "WebSearch", "Read", "Glob", "Grep", "Edit", "Write", "Bash"]
-
     func stream(
         system: String,
         tools: [AgentToolSchema],
@@ -120,7 +115,7 @@ struct ClaudeCodeClient: AgentClient {
         var parser = ClaudeCodeStreamParser()
         try await withTaskCancellationHandler {
             for try await line in stdout.fileHandleForReading.bytes.lines {
-                for event in parser.consume(line: line) { continuation.yield(event) }
+                for text in parser.consume(line: line) { continuation.yield(.textDelta(text)) }
             }
         } onCancel: {
             process.terminate()
@@ -149,39 +144,20 @@ struct ClaudeCodeClient: AgentClient {
     }
 
     private static func error(for message: String) -> AgentServiceError {
-        let lowered = message.lowercased()
-        if lowered.contains("/login") || lowered.contains("not logged in") || lowered.contains("invalid api key") {
+        if ClaudeCode.isSignedOut(message) {
             return .upstream("Claude Code isn't signed in. Connect your Claude subscription in Settings, Agent, then try again.")
         }
         return .upstream(String(message.prefix(600)))
     }
 
     static func arguments(system: String, settings: AgentRunSettings, resumeID: String?) -> [String] {
-        let mcpConfig: [String: Any] = [
-            "mcpServers": [mcpServerName: ["type": "http", "url": "http://127.0.0.1:\(MCPService.port)/mcp"]],
-        ]
-        let mcpJSON = (try? JSONSerialization.data(withJSONObject: mcpConfig)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
-        var arguments = [
-            "--print",
-            "--output-format", "stream-json",
-            "--input-format", "stream-json",
-            "--verbose",
-            "--include-partial-messages",
-            // Every built-in tool, pre-approved because nothing can answer a prompt here. Still none of the
-            // user's own Claude Code setup: no settings, hooks, or other tool servers.
-            "--tools", "default",
-            "--strict-mcp-config",
-            "--mcp-config", mcpJSON,
-            "--allowedTools", (["mcp__\(mcpServerName)"] + builtInTools).joined(separator: ","),
-            "--setting-sources", "",
-            "--system-prompt", system + "\n\nVidero's tools are available to you with the prefix \(toolPrefix), for example \(toolPrefix)get_timeline.",
-            "--model", settings.model.claudeCodeModelAlias,
-        ]
-        if settings.model.supportedReasoningEfforts.contains(settings.reasoningEffort) {
-            arguments += ["--effort", settings.reasoningEffort.rawValue]
-        }
-        if let resumeID { arguments += ["--resume", resumeID] }
-        return arguments
+        ClaudeCode.arguments(
+            system: system,
+            modelAlias: settings.model.claudeCodeModelAlias,
+            effort: settings.model.supportedReasoningEfforts.contains(settings.reasoningEffort) ? settings.reasoningEffort.rawValue : nil,
+            resumeID: resumeID,
+            mcpURL: "http://127.0.0.1:\(MCPService.port)/mcp"
+        )
     }
 
     /// A fixed, empty folder: Claude Code keeps this app's sessions together and finds no project files or instructions.
@@ -218,8 +194,7 @@ struct ClaudeCodeClient: AgentClient {
                 break
             }
         }
-        let line: [String: Any] = ["type": "user", "message": ["role": "user", "content": content]]
-        return try JSONSerialization.data(withJSONObject: line) + Data("\n".utf8)
+        return try ClaudeCode.userLine(content: content)
     }
 
     static func text(of message: AgentRequestMessage) -> String {
@@ -227,67 +202,5 @@ struct ClaudeCodeClient: AgentClient {
             if case .content(.text(let text)) = block { return text }
             return nil
         }.joined(separator: "\n")
-    }
-}
-
-/// Turns Claude Code's stream-json lines into chat events.
-struct ClaudeCodeStreamParser {
-    private(set) var sessionID: String?
-    /// The exact model Claude Code says it is running.
-    private(set) var modelID: String?
-    private(set) var failure: String?
-    private(set) var sawResult = false
-    private var wroteText = false
-    /// A tool line is its own paragraph; the break after it is owed by whatever comes next.
-    private var owesBreakAfterToolLine = false
-
-    mutating func consume(line: String) -> [AgentStreamEvent] {
-        guard let data = line.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let type = object["type"] as? String else { return [] }
-        if let id = object["session_id"] as? String { sessionID = id }
-
-        switch type {
-        case "system":
-            if object["subtype"] as? String == "init", let model = object["model"] as? String { modelID = model }
-            return []
-        case "stream_event":
-            guard let event = object["event"] as? [String: Any], let kind = event["type"] as? String else { return [] }
-            if kind == "content_block_delta",
-               let delta = event["delta"] as? [String: Any],
-               delta["type"] as? String == "text_delta",
-               var text = delta["text"] as? String, !text.isEmpty {
-                if owesBreakAfterToolLine {
-                    text = String(text.drop(while: \.isNewline))
-                    guard !text.isEmpty else { return [] }
-                    text = "\n\n" + text
-                    owesBreakAfterToolLine = false
-                }
-                wroteText = true
-                return [.textDelta(text)]
-            }
-            if kind == "content_block_start",
-               let block = event["content_block"] as? [String: Any],
-               block["type"] as? String == "tool_use",
-               let name = block["name"] as? String {
-                let tool = name.hasPrefix(ClaudeCodeClient.toolPrefix)
-                    ? String(name.dropFirst(ClaudeCodeClient.toolPrefix.count))
-                    : name
-                let lead = wroteText ? "\n\n" : ""
-                wroteText = true
-                owesBreakAfterToolLine = true
-                return [.textDelta(lead + AgentToolLine.markdown(tool: tool))]
-            }
-            return []
-        case "result":
-            sawResult = true
-            if object["is_error"] as? Bool == true {
-                failure = (object["result"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-                    ?? "Claude Code reported an error (\(object["subtype"] as? String ?? "unknown"))."
-            }
-            return []
-        default:
-            return []
-        }
     }
 }

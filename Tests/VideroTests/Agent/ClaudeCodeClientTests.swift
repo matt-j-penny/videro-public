@@ -6,7 +6,7 @@ import Testing
 struct ClaudeCodeClientTests {
     private func events(_ lines: [String]) -> (events: [AgentStreamEvent], parser: ClaudeCodeStreamParser) {
         var parser = ClaudeCodeStreamParser()
-        let events = lines.flatMap { parser.consume(line: $0) }
+        let events = lines.flatMap { parser.consume(line: $0) }.map(AgentStreamEvent.textDelta)
         return (events, parser)
     }
 
