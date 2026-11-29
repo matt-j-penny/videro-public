@@ -30,6 +30,15 @@ public struct HostLink {
         return TextSize(width: width, height: height)
     }
 
+    /// What the host's media probe reads from each file, in order; unreadable files come back with no duration.
+    func probeMedia(_ paths: [String], requestId: Int) throws -> [ImportItem] {
+        let reply: ProbeMediaReply = try call(ProbeMediaCallback(id: requestId, paths: paths))
+        guard reply.probes.map(\.path) == paths else {
+            throw ToolError("Videro couldn't read the media: the app answered for different files.")
+        }
+        return reply.probes
+    }
+
     private func call<Reply: Decodable>(_ callback: some Encodable) throws -> Reply {
         guard var line = try? JSONEncoder().encode(callback) else {
             throw ToolError("Videro couldn't encode a request to the app.")
@@ -83,4 +92,15 @@ struct MeasureTextReply: Decodable {
     var width: Double?
     var height: Double?
     var error: String?
+}
+
+/// `{"callback":"probeMedia",…}`: each file's duration, size, frame rate and sound, read the way the Import button reads them.
+struct ProbeMediaCallback: Encodable, Equatable {
+    var callback = "probeMedia"
+    var id: Int
+    var paths: [String]
+}
+
+struct ProbeMediaReply: Decodable {
+    var probes: [ImportItem]
 }

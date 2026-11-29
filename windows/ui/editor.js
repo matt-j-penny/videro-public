@@ -1156,7 +1156,10 @@ function updateEditState(state) {
 }
 
 function applyEdit(response) {
+  const mediaIds = (p) => p?.media.map((m) => m.id).join('\n');
+  const mediaChanged = mediaIds(project) !== mediaIds(response.project);
   project = response.project;
+  if (mediaChanged) renderMedia();
   if (!timeline) return;
   updateEditState(response.editState);
   if (!response.changed) return;

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EngineKit
+import VideroCore
 
 @Suite("Engine chat turn")
 struct ChatTurnTests {
@@ -38,6 +39,21 @@ struct ChatTurnTests {
         let system = ChatTurn.system(skillDirectories: [directory])
         #expect(system.contains("- rough-cut: Cut a talking head"))
         #expect(system.contains("Videro for Windows"))
+    }
+
+    @Test func referencedTemplatesSendTheSharedMentionContext() throws {
+        var turn = request(resumeId: "s1")
+        turn.text = "Use @lower-third for the intro"
+        turn.templateMentions = [
+            AgentMotionTemplateMention(id: "lower-third", name: "Lower Third", htmlPath: "/T/lower-third.html"),
+            AgentMotionTemplateMention(id: "removed", name: "Removed", htmlPath: "/T/removed.html"),
+        ]
+        let blocks = try content(ChatTurn.input(turn))
+        let expected = MentionContext.hint(
+            entries: [MentionContext.entry(for: turn.templateMentions![0])],
+            notes: MentionContext.notes(referencesClips: false, referencesRanges: false, referencesTemplates: true)
+        )
+        #expect(blocks.map { $0["text"] as? String } == [expected, "Use @lower-third for the intro"])
     }
 
     #if !os(Windows)

@@ -16,6 +16,8 @@ public struct ChatTurnRequest: Decodable, Sendable {
     public var history: [Message]
     public var text: String
     public var skillDirectories: [String]
+    /// Templates attached to the draft; only those whose @token is still in the text are sent.
+    public var templateMentions: [AgentMotionTemplateMention]?
 }
 
 /// Lines a chat turn reports back, one JSON object each.
@@ -71,6 +73,14 @@ public enum ChatTurn {
         var content: [[String: Any]] = []
         if request.resumeId == nil, let history = ClaudeCode.historyBlock(request.history.map { ($0.role == "user", $0.text) }) {
             content.append(history)
+        }
+        let templates = (request.templateMentions ?? []).filter { MentionContext.isReferenced($0.displayName, in: request.text) }
+        if !templates.isEmpty {
+            let hint = MentionContext.hint(
+                entries: templates.map(MentionContext.entry(for:)),
+                notes: MentionContext.notes(referencesClips: false, referencesRanges: false, referencesTemplates: true)
+            )
+            content.append(["type": "text", "text": hint])
         }
         content.append(["type": "text", "text": request.text])
         return try ClaudeCode.userLine(content: content)

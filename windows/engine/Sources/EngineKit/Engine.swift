@@ -557,35 +557,47 @@ public struct Engine {
     /// Adds files to the media library, referenced where they are, as the Mac does.
     private mutating func importMedia(_ items: [ImportItem], requestId: Int) throws -> EngineResponse {
         guard file != nil, let projectURL else { throw EngineError(code: "no_project", message: "Open a project first") }
-        let packagePath = projectURL.standardizedFileURL.path
         var skipped: [SkippedPath] = []
         for item in items {
-            let url = URL(fileURLWithPath: item.path).standardizedFileURL
-            // ponytail: Lottie and subtitle import need their own parsers; video, image and audio only for now.
-            guard let type = ClipType(fileExtension: url.pathExtension.lowercased()), type != .lottie, type != .subtitle else {
-                skipped.append(SkippedPath(path: item.path, reason: "unsupported_type")); continue
+            switch Self.libraryEntry(for: item, projectURL: projectURL) {
+            case .entry(let entry):
+                manifest.entries.append(entry)
+                edited = true
+            case .skipped(let reason):
+                skipped.append(SkippedPath(path: item.path, reason: reason.rawValue))
             }
-            guard FileManager.default.fileExists(atPath: url.path) else {
-                skipped.append(SkippedPath(path: item.path, reason: "missing")); continue
-            }
-            let duration = type == .image ? Defaults.imageDurationSeconds : (item.durationSeconds ?? 0)
-            guard duration.isFinite, duration > 0 else {
-                skipped.append(SkippedPath(path: item.path, reason: "unreadable")); continue
-            }
-            let source: MediaSource = url.path.hasPrefix(packagePath + "/")
-                ? .project(relativePath: String(url.path.dropFirst(packagePath.count + 1)))
-                : .external(absolutePath: url.path)
-            manifest.entries.append(MediaManifestEntry(
-                id: UUID().uuidString, name: url.lastPathComponent, type: type, source: source, duration: duration,
-                sourceWidth: item.width, sourceHeight: item.height, sourceFPS: item.fps,
-                hasAudio: type == .audio ? true : (item.hasAudio ?? false)
-            ))
-            edited = true
         }
         var response = EngineResponse(id: requestId, ok: true, changed: skipped.count < items.count,
                                       project: projectSummary(), editState: editState)
         response.skippedPaths = skipped
         return response
+    }
+
+    enum LibraryImport {
+        enum SkipReason: String { case unsupportedType = "unsupported_type", missing, unreadable }
+        case entry(MediaManifestEntry)
+        case skipped(SkipReason)
+    }
+
+    /// The library entry for a probed file, referencing it where it is, or why it can't be imported.
+    static func libraryEntry(for item: ImportItem, projectURL: URL) -> LibraryImport {
+        let url = URL(fileURLWithPath: item.path).standardizedFileURL
+        // ponytail: Lottie and subtitle import need their own parsers; video, image and audio only for now.
+        guard let type = ClipType(fileExtension: url.pathExtension.lowercased()), type != .lottie, type != .subtitle else {
+            return .skipped(.unsupportedType)
+        }
+        guard FileManager.default.fileExists(atPath: url.path) else { return .skipped(.missing) }
+        let duration = type == .image ? Defaults.imageDurationSeconds : (item.durationSeconds ?? 0)
+        guard duration.isFinite, duration > 0 else { return .skipped(.unreadable) }
+        let packagePath = projectURL.standardizedFileURL.path
+        let source: MediaSource = url.path.hasPrefix(packagePath + "/")
+            ? .project(relativePath: String(url.path.dropFirst(packagePath.count + 1)))
+            : .external(absolutePath: url.path)
+        return .entry(MediaManifestEntry(
+            id: UUID().uuidString, name: url.lastPathComponent, type: type, source: source, duration: duration,
+            sourceWidth: item.width, sourceHeight: item.height, sourceFPS: item.fps,
+            hasAudio: type == .audio ? true : (item.hasAudio ?? false)
+        ))
     }
 
     /// Places media one after another from `frame`, overwriting what is there, as one undoable edit.

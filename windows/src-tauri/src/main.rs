@@ -176,6 +176,12 @@ fn probe_media(paths: Vec<String>) -> Vec<Probe> {
         .collect()
 }
 
+/// The engine's answer to a probeMedia callback: what import needs to know about each file.
+fn probe_reply(callback: &Value) -> Value {
+    let paths: Vec<String> = callback["paths"].as_array().into_iter().flatten().filter_map(|p| p.as_str().map(str::to_owned)).collect();
+    serde_json::json!({ "probes": probe_media(paths) })
+}
+
 /// A project path passed on the command line, as "Open with" and file associations do.
 #[tauri::command]
 fn launch_project() -> Option<String> {
@@ -273,7 +279,10 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             let fonts = text_measure::Fonts::new(move || bundled_fonts(&handle));
-            app.manage(engine::Engine::new(Box::new(move |callback| fonts.answer(callback))));
+            app.manage(engine::Engine::new(Box::new(move |callback| match callback["callback"].as_str() {
+                Some("probeMedia") => probe_reply(callback),
+                _ => fonts.answer(callback),
+            })));
             agent::start_mcp_server(app.handle().clone());
             Ok(())
         })
@@ -316,5 +325,14 @@ mod tests {
         assert!((probes[0].fps.unwrap() - 25.0).abs() < 0.01);
         assert!(!probes[1].has_audio);
         assert!(probes[2].duration_seconds.is_none());
+    }
+
+    #[test]
+    fn probe_callbacks_answer_each_path_in_order() {
+        ffmpeg::init().unwrap();
+        let reply = probe_reply(&serde_json::json!({"callback": "probeMedia", "id": 3, "paths": ["/nonexistent/b.mp4", "/nonexistent/a.png"]}));
+        let probes = reply["probes"].as_array().unwrap();
+        assert_eq!(probes.iter().map(|p| p["path"].as_str().unwrap()).collect::<Vec<_>>(), ["/nonexistent/b.mp4", "/nonexistent/a.png"]);
+        assert!(probes[0]["durationSeconds"].is_null() && probes[0]["hasAudio"] == false);
     }
 }

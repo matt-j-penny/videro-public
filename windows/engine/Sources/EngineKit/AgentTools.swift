@@ -166,6 +166,8 @@ extension Engine {
                 let transcript = TranscriptTools.timelineTranscript(project, session: session, transcripts: set)
                 return try commit(try TranscriptTools.removeWords(project, request, transcript: transcript, loudness: [:]), project: project, requestId: requestId)
             }
+        case .importMedia:
+            return try importMedia(try ImportTools.request(args), requestId: requestId)
         default:
             return reply(requestId, .error("Unknown tool: \(tool.rawValue)"))
         }

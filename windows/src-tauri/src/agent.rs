@@ -1,5 +1,5 @@
 use crate::{engine, transcribe};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -258,6 +258,15 @@ pub struct ChatMessage {
     text: String,
 }
 
+/// A template the draft mentions; the engine sends its context when the message still carries its @token.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TemplateMention {
+    id: String,
+    name: String,
+    html_path: String,
+}
+
 /// Starts one chat turn; its text arrives as `agent-chat` events ending in `done` or `failed`.
 #[tauri::command]
 pub fn agent_send(
@@ -267,6 +276,7 @@ pub fn agent_send(
     text: String,
     history: Vec<ChatMessage>,
     model: String,
+    template_mentions: Option<Vec<TemplateMention>>,
 ) -> Result<(), String> {
     if !["sonnet", "opus", "fable"].contains(&model.as_str()) {
         return Err(format!("unknown_model: {model}"));
@@ -287,6 +297,7 @@ pub fn agent_send(
         "mcpURL": format!("http://127.0.0.1:{}/mcp", mcp_port()), "modelAlias": model, "resumeId": resume,
         "history": history.iter().map(|m| json!({"role": m.role, "text": m.text})).collect::<Vec<_>>(), "text": text,
         "skillDirectories": skill_directories(&app),
+        "templateMentions": template_mentions.unwrap_or_default(),
     });
     let mut cmd = Command::new(engine::engine_path());
     #[cfg(windows)]
