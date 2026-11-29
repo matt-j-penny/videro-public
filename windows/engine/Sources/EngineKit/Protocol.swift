@@ -26,6 +26,17 @@ public struct EngineRequest: Decodable, Sendable {
     public var items: [ImportItem]?
     public var mediaIds: [String]?
     public var trackIndex: Int?
+    /// setClipProperty: opacity, volume or position.
+    public var property: ClipProperty?
+    /// setClipProperty: opacity (0...1) or volume in dB.
+    public var value: Double?
+    /// setClipProperty position: top-left in canvas fractions; a missing axis keeps its value.
+    public var x: Double?
+    public var y: Double?
+}
+
+public enum ClipProperty: String, Decodable, Sendable {
+    case opacity, volume, position
 }
 
 /// A file to import with what probing found; numbers the probe could not read stay nil.
@@ -68,6 +79,9 @@ public struct EngineResponse: Encodable, Sendable {
     public var frame: FrameLayers?
     public var timecodes: [String]?
     public var sourceTimes: [[Double?]]?
+    public var clipProperties: [ClipPropertyValues]?
+    /// clipProperties: the accepted range of each value, as [min, max].
+    public var propertyRanges: [String: [Double]]?
 
     static func failure(_ id: Int?, _ error: EngineError) -> EngineResponse {
         EngineResponse(id: id, ok: false, error: error.code, message: error.message)
@@ -233,4 +247,15 @@ public struct SnapReply: Encodable, Sendable, Equatable {
 public struct SkippedPath: Encodable, Sendable {
     public var path: String
     public var reason: String
+}
+
+/// Inspector values of one clip at a frame; nil where the property doesn't apply to the clip.
+public struct ClipPropertyValues: Encodable, Sendable {
+    public var clipId: String
+    public var opacity: Double?
+    public var volumeDb: Double?
+    public var x: Double?
+    public var y: Double?
+    /// Properties with keyframes, where an edit sets a keyframe at the frame.
+    public var animated: [String]
 }

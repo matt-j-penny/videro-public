@@ -62,6 +62,25 @@ public struct Engine {
                 return try move(timelineId: timelineId, clipIds: clipIds, leadClipId: lead, frameDelta: delta,
                                 trackDelta: request.trackDelta ?? 0, preview: request.preview ?? false, snap: request.snap,
                                 requestId: request.id)
+            case "clipProperties":
+                guard let timelineId = request.timelineId, let clipIds = request.clipIds, let frame = request.frame else {
+                    throw EngineError(code: "invalid_request", message: "clipProperties requires timelineId, clipIds and frame")
+                }
+                var response = EngineResponse(id: request.id, ok: true)
+                response.clipProperties = try clipProperties(timelineId: timelineId, clipIds: clipIds, frame: frame)
+                let bounds = { (range: ClosedRange<Double>) in [range.lowerBound, range.upperBound] }
+                response.propertyRanges = [
+                    "opacity": bounds(Clip.opacityRange), "volumeDb": bounds(Clip.volumeDbRange), "position": bounds(Clip.positionRange),
+                ]
+                return response
+            case "setClipProperty":
+                guard let timelineId = request.timelineId, let clipIds = request.clipIds, !clipIds.isEmpty,
+                      let frame = request.frame, let property = request.property else {
+                    throw EngineError(code: "invalid_request", message: "setClipProperty requires timelineId, clipIds, frame and property")
+                }
+                return try setClipProperty(timelineId: timelineId, clipIds: clipIds, frame: frame, property: property,
+                                           value: request.value, x: request.x, y: request.y,
+                                           preview: request.preview ?? false, requestId: request.id)
             case "undo":
                 return try restore(history.undo().map { ($0.before, $0.actionName) }, requestId: request.id)
             case "redo":
@@ -347,6 +366,75 @@ public struct Engine {
         response.deltaFrames = frameDelta
         response.snap = snapReply
         return response
+    }
+
+    private func clipProperties(timelineId: String, clipIds: [String], frame: Int) throws -> [ClipPropertyValues] {
+        let timeline = try timeline(timelineId)
+        return try clipIds.map { id in
+            guard let location = timeline.location(ofClip: id) else {
+                throw EngineError(code: "clip_not_found", message: "No clip \(id)")
+            }
+            let clip = timeline.tracks[location.trackIndex].clips[location.clipIndex]
+            let topLeft = clip.supportsKeyframes(for: .position) ? clip.topLeftAt(frame: frame) : nil
+            return ClipPropertyValues(
+                clipId: id,
+                opacity: clip.supportsKeyframes(for: .opacity) ? clip.rawOpacityAt(frame: frame) : nil,
+                volumeDb: clip.supportsKeyframes(for: .volume) ? clip.inspectorVolumeDb(at: frame) : nil,
+                x: topLeft?.x,
+                y: topLeft?.y,
+                animated: [AnimatableProperty.opacity, .volume, .position]
+                    .filter { clip.hasActiveKeyframes(for: $0) }.map(\.rawValue)
+            )
+        }
+    }
+
+    /// Sets one inspector property on every clip, as one undo step; animated clips get a keyframe at `frame`.
+    private mutating func setClipProperty(
+        timelineId: String, clipIds: [String], frame: Int, property: ClipProperty,
+        value: Double?, x: Double?, y: Double?, preview: Bool, requestId: Int
+    ) throws -> EngineResponse {
+        let timeline = try timeline(timelineId)
+        let animatable: AnimatableProperty
+        let actionName: String
+        let write: (inout Clip) -> Void
+        switch property {
+        case .opacity:
+            guard let value, value.isFinite, Clip.opacityRange.contains(value) else {
+                throw EngineError(code: "invalid_value", message: "opacity must be between 0 and 1")
+            }
+            (animatable, actionName, write) = (.opacity, "Change Opacity", { $0.setOpacity(value, at: frame) })
+        case .volume:
+            guard let value, value.isFinite, Clip.volumeDbRange.contains(value) else {
+                throw EngineError(code: "invalid_value", message: "volume must be between \(VolumeScale.floorDb) and \(VolumeScale.ceilingDb) dB")
+            }
+            (animatable, actionName, write) = (.volume, "Change Volume", { $0.setVolume(db: value, at: frame) })
+        case .position:
+            guard x != nil || y != nil, [x, y].allSatisfy({ $0.map { $0.isFinite && Clip.positionRange.contains($0) } ?? true }) else {
+                throw EngineError(code: "invalid_value", message: "position needs x or y between -10 and 10")
+            }
+            (animatable, actionName, write) = (.position, "Change Position", { $0.setPosition(x: x, y: y, at: frame) })
+        }
+        var locations: [ClipLocation] = []
+        for id in clipIds {
+            guard let location = timeline.location(ofClip: id) else {
+                throw EngineError(code: "clip_not_found", message: "No clip \(id)")
+            }
+            guard timeline.tracks[location.trackIndex].clips[location.clipIndex].supportsKeyframes(for: animatable) else {
+                throw EngineError(code: "property_unsupported", message: "Clip \(id) has no \(property.rawValue)")
+            }
+            locations.append(location)
+        }
+        return try edit(timelineId: timelineId, actionName: actionName, requestId: requestId, preview: preview) { timeline in
+            for location in locations { write(&timeline.tracks[location.trackIndex].clips[location.clipIndex]) }
+        }
+    }
+
+    private func timeline(_ id: String) throws -> Timeline {
+        guard let file else { throw EngineError(code: "no_project", message: "Open a project first") }
+        guard let timeline = file.timelines.first(where: { $0.id == id }) else {
+            throw EngineError(code: "timeline_not_found", message: "No timeline \(id)")
+        }
+        return timeline
     }
 
     private mutating func restore(_ snapshot: (timeline: Timeline, actionName: String)?, requestId: Int) throws -> EngineResponse {

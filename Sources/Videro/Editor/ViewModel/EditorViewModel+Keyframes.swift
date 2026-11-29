@@ -194,13 +194,7 @@ extension EditorViewModel {
     }
 
     private func writeOpacity(into clip: inout Clip, value: Double) {
-        let frame = activeFrame
-        if clip.opacityTrack?.isActive == true {
-            guard clip.contains(timelineFrame: frame) else { return }
-            clip.upsertKeyframe(in: \.opacityTrack, frame: frame, value: value)
-        } else {
-            clip.opacity = value
-        }
+        clip.setOpacity(value, at: activeFrame)
     }
 
     func applyBlur(clipIds: [String], radius: Double) {
@@ -251,12 +245,7 @@ extension EditorViewModel {
     }
 
     private func writeVolume(into clip: inout Clip, valueDb: Double) {
-        if clip.volumeTrack?.isActive == true {
-            guard clip.contains(timelineFrame: activeFrame) else { return }
-            clip.upsertKeyframe(in: \.volumeTrack, frame: activeFrame, value: valueDb)
-        } else {
-            clip.volume = VolumeScale.linearFromDb(valueDb)
-        }
+        clip.setVolume(db: valueDb, at: activeFrame)
     }
 
     // MARK: - Fades
@@ -288,18 +277,7 @@ extension EditorViewModel {
     }
 
     private func writePosition(into clip: inout Clip, setX: Double?, setY: Double?) {
-        let frame = activeFrame
-        let tl = clip.topLeftAt(frame: frame)
-        let newX = setX ?? tl.x
-        let newY = setY ?? tl.y
-        let sz = clip.sizeAt(frame: frame)
-        if clip.positionTrack?.isActive == true {
-            guard clip.contains(timelineFrame: frame) else { return }
-            clip.upsertKeyframe(in: \.positionTrack, frame: frame, value: AnimPair(a: newX, b: newY))
-        } else {
-            clip.transform.centerX = newX + sz.width / 2
-            clip.transform.centerY = newY + sz.height / 2
-        }
+        clip.setPosition(x: setX, y: setY, at: activeFrame)
     }
 
     func applyScale(clipId: String, newScale: Double) {

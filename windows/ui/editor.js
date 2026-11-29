@@ -219,6 +219,76 @@ $('timelineScroll').addEventListener('drop', (e) => {
   addMedia([id], dropFrame, overTracks ? rowAtClientY(e.clientY) : undefined);
 });
 
+// MARK: Inspector
+
+// One field per inspector value: the engine value times `scale` is what the field shows.
+const INSPECTOR_FIELDS = {
+  propX: { property: 'position', key: 'x', param: 'x', range: 'position', scale: () => timeline.width, digits: 0 },
+  propY: { property: 'position', key: 'y', param: 'y', range: 'position', scale: () => timeline.height, digits: 0 },
+  propOpacity: { property: 'opacity', key: 'opacity', param: 'value', range: 'opacity', scale: () => 100, digits: 0 },
+  propVolume: { property: 'volume', key: 'volumeDb', param: 'value', range: 'volumeDb', scale: () => 1, digits: 1 },
+};
+let inspectorKey = '', inspectorValues = [], propertyRanges = {}, editGeneration = 0;
+
+function syncInspector() {
+  if (!timeline || playing) return;
+  const ids = [...selection];
+  const key = `${timeline.id}|${ids.join(',')}|${frame}|${editGeneration}`;
+  if (key === inspectorKey) return;
+  inspectorKey = key;
+  if (ids.length === 0) { showInspector([]); return; }
+  engine({ command: 'clipProperties', timelineId: timeline.id, clipIds: ids, frame })
+    .then((response) => {
+      propertyRanges = response.propertyRanges;
+      if (inspectorKey === key) showInspector(response.clipProperties);
+    })
+    .catch((error) => toast(error.message, true));
+}
+
+function showInspector(values) {
+  inspectorValues = values;
+  const clips = timeline.tracks.flatMap((t) => t.clips).filter((c) => selection.has(c.id));
+  $('clipInspector').hidden = values.length === 0;
+  $('canvasGroup').hidden = values.length > 0;
+  $('inspectorTitle').textContent = values.length === 0 ? 'Project Settings'
+    : clips.length === 1 ? clips[0].name : `${clips.length} Clips`;
+  for (const [id, field] of Object.entries(INSPECTOR_FIELDS)) {
+    const own = values.filter((v) => v[field.key] != null);
+    const input = $(id);
+    input.closest('.group').hidden = own.length === 0;
+    const shown = own.map((v) => (v[field.key] * field.scale()).toFixed(field.digits));
+    input.dataset.shown = shown.every((v) => v === shown[0]) ? (shown[0] ?? '') : '—';
+    if (document.activeElement !== input) input.value = input.dataset.shown;
+    input.closest('.number-field').classList.toggle('animated', own.some((v) => v.animated.includes(field.property)));
+  }
+}
+
+async function commitInspectorField(id) {
+  const field = INSPECTOR_FIELDS[id], input = $(id);
+  const typed = Number(input.value.trim());
+  if (input.value.trim() === '' || !Number.isFinite(typed)) { inspectorKey = ''; syncInspector(); return; }
+  const [min, max] = propertyRanges[field.range].map((bound) => bound * field.scale());
+  const number = Math.min(max, Math.max(min, typed));
+  const clipIds = inspectorValues.filter((v) => v[field.key] != null).map((v) => v.clipId);
+  await runEdit({ command: 'setClipProperty', clipIds, frame,
+    property: field.property, [field.param]: number / field.scale() });
+  inspectorKey = '';
+  syncInspector();
+}
+
+for (const id of Object.keys(INSPECTOR_FIELDS)) {
+  const input = $(id);
+  input.addEventListener('change', () => commitInspectorField(id));
+  // Select on focus, and keep the mouse-up that focused the field from collapsing the selection.
+  input.addEventListener('focus', () => { input.select(); input.dataset.selecting = 'true'; });
+  input.addEventListener('mouseup', (e) => { if (input.dataset.selecting) { e.preventDefault(); delete input.dataset.selecting; } });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') input.blur();
+    // Restoring the value first keeps the blur from committing it.
+    if (e.key === 'Escape') { input.value = input.dataset.shown; input.blur(); }
+  });
+}
+
 // MARK: Timeline selection
 
 function selectTimeline(id) {
@@ -351,6 +421,7 @@ function stop() {
   if (playing) invoke('audio_stop');
   playing = false;
   setPlayIcon('play');
+  syncInspector();
 }
 
 let audioPlanCache = null;
@@ -466,6 +537,7 @@ function layoutTimeline() {
 
 function drawTimeline() {
   if (!timeline) return;
+  syncInspector();
   committedSpans = previewTimeline
     ? new Map(timeline.tracks.flatMap((t) => t.clips.map((c) => [c.id, `${c.startFrame}:${c.durationFrames}`])))
     : null;
@@ -785,6 +857,7 @@ function drawRulerPlayhead(ctx) {
 
 function drawPlayhead() {
   if (!timeline) return;
+  syncInspector();
   const canvas = $('overlay');
   const ctx = canvas.getContext('2d');
   const dpr = window.devicePixelRatio || 1;
@@ -1057,6 +1130,7 @@ function applyEdit(response) {
   if (!timeline) return;
   updateEditState(response.editState);
   if (!response.changed) return;
+  editGeneration++;
   const targetId = response.timelineId ?? timeline.id;
   if (targetId !== timeline.id) { selectTimeline(targetId); return; }
   const wasEmpty = timeline.durationFrames === 0;

@@ -151,6 +151,18 @@ svg { display: block; }
   border-radius: var(--radius-xs-sm); background: var(--background-base); border: 1px solid var(--border-subtle);
   font-size: var(--font-sm); color: var(--text-primary); white-space: nowrap;
 }
+.number-field {
+  min-height: 22px; display: inline-flex; align-items: center; gap: var(--spacing-xs); padding: 0 var(--spacing-sm);
+  border-radius: var(--radius-xs-sm); background: var(--background-base); border: 1px solid var(--border-subtle);
+  font-size: var(--font-sm); color: var(--text-tertiary);
+}
+.row .number-field:first-of-type { margin-left: auto; }
+.number-field:focus-within { border-color: var(--accent-brand); }
+.number-field input {
+  width: 48px; border: 0; padding: 0; background: none; outline: none; text-align: right;
+  font: inherit; color: var(--text-primary); font-variant-numeric: tabular-nums;
+}
+.number-field.animated input { color: var(--accent-timecode); }
 
 /* Timeline */
 .timeline-tabs {

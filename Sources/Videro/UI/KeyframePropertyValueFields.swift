@@ -91,7 +91,7 @@ struct KeyframePropertyValueFields: View {
     ) -> some View {
         ScrubbableNumberField(
             value: value,
-            range: -10...10,
+            range: Clip.positionRange,
             displayMultiplier: multiplier,
             format: "%.0f",
             fieldWidth: style.positionWidth,
@@ -241,8 +241,7 @@ struct KeyframePropertyValueFields: View {
         case .blur:
             clip.blurRadius(at: editor.activeFrame)
         case .volume:
-            clip.liveVolumeKfDb(at: editor.activeFrame)
-                ?? VolumeScale.dbFromLinear(clip.volume)
+            clip.inspectorVolumeDb(at: editor.activeFrame)
         case .position, .crop:
             0
         }
@@ -251,7 +250,7 @@ struct KeyframePropertyValueFields: View {
     private var scalarConfiguration: ScalarConfiguration {
         switch property {
         case .opacity:
-            (0...1, 100, "%.0f", "%", 1, "Change Opacity")
+            (Clip.opacityRange, 100, "%.0f", "%", 1, "Change Opacity")
         case .rotation:
             (-3600...3600, 1, "%.0f", "°", 1, "Change Rotation")
         case .scale:
@@ -262,7 +261,7 @@ struct KeyframePropertyValueFields: View {
             (0...100, 1, "%.0f", " px", 1, "Change Blur")
         case .volume:
             (
-                VolumeScale.floorDb...VolumeScale.ceilingDb,
+                Clip.volumeDbRange,
                 1, "%.1f", style.volumeSuffix, 0.3, "Change Volume"
             )
         case .position, .crop:

@@ -78,11 +78,38 @@
   <section class="card" id="inspectorCard">
     <div class="panel-header inspector-header">
       <span class="icon-glyph tertiary" data-icon="clapper"></span>
-      <span class="inspector-title">Project Settings</span>
+      <span class="inspector-title" id="inspectorTitle">Project Settings</span>
       <span class="spacer"></span>
       <span class="inspector-duration" id="inspectorDuration"></span>
     </div>
-    <div class="group">
+    <div id="clipInspector" hidden>
+      <div class="group" id="transformGroup">
+        <div class="group-header"><span class="chevron" data-icon="chevronDown"></span>Transform</div>
+        <div class="group-body">
+          <div class="row"><span class="row-label">Position</span>
+            <label class="number-field"><input id="propX" inputmode="decimal" spellcheck="false"><span>X</span></label>
+            <label class="number-field"><input id="propY" inputmode="decimal" spellcheck="false"><span>Y</span></label>
+          </div>
+        </div>
+      </div>
+      <div class="group" id="compositingGroup">
+        <div class="group-header"><span class="chevron" data-icon="chevronDown"></span>Compositing</div>
+        <div class="group-body">
+          <div class="row"><span class="row-label">Opacity</span>
+            <label class="number-field"><input id="propOpacity" inputmode="decimal" spellcheck="false"><span>%</span></label>
+          </div>
+        </div>
+      </div>
+      <div class="group" id="levelsGroup">
+        <div class="group-header"><span class="chevron" data-icon="chevronDown"></span>Levels</div>
+        <div class="group-body">
+          <div class="row"><span class="row-label">Volume</span>
+            <label class="number-field"><input id="propVolume" inputmode="decimal" spellcheck="false"><span>dB</span></label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="group" id="canvasGroup">
       <div class="group-header"><span class="chevron" data-icon="chevronDown"></span>Canvas</div>
       <div class="group-body">
         <div class="row"><span class="row-label">Resolution</span><span class="value-field" id="settingResolution"></span></div>

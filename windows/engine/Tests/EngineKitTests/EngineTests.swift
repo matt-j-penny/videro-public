@@ -493,3 +493,96 @@ struct EngineTextTests {
         #expect(layer.text?.style.fontSize == 100 && layer.text?.style.fontScale == 1)
     }
 }
+
+@Suite("Engine clip properties")
+struct EngineClipPropertyTests {
+    private struct Project {
+        let url: URL
+        let timelineId: String
+        var engine = Engine()
+
+        init() throws {
+            url = FileManager.default.temporaryDirectory.appendingPathComponent("props-\(UUID().uuidString).videro", isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            let still = Clip(id: "v", mediaRef: "m", startFrame: 0, durationFrames: 100,
+                             transform: Transform(centerX: 0.5, centerY: 0.5, width: 0.5, height: 0.5))
+            var animated = Clip(id: "k", mediaRef: "m", startFrame: 100, durationFrames: 100)
+            animated.upsertKeyframe(in: \.opacityTrack, frame: 100, value: 1.0)
+            let audio = Clip(id: "a", mediaRef: "m", mediaType: .audio, startFrame: 0, durationFrames: 100)
+            let timeline = Timeline(tracks: [Track(type: .video, clips: [still, animated]), Track(type: .audio, clips: [audio])])
+            timelineId = timeline.id
+            try JSONEncoder().encode(ProjectFile(timelines: [timeline], activeTimelineId: timeline.id))
+                .write(to: url.appendingPathComponent(ProjectPackage.timelineFilename))
+            _ = engine.handle(line: #"{"id":1,"command":"open","path":"\#(url.path)"}"#)
+        }
+
+        mutating func send(_ fields: String) -> EngineResponse {
+            engine.handle(line: #"{"id":2,"timelineId":"\#(timelineId)",\#(fields)}"#)
+        }
+        mutating func values(_ id: String, frame: Int = 50) -> ClipPropertyValues? {
+            send(#""command":"clipProperties","clipIds":["\#(id)"],"frame":\#(frame)"#).clipProperties?.first
+        }
+        func remove() { try? FileManager.default.removeItem(at: url) }
+    }
+
+    @Test func staticOpacityChangesAsOneUndoStep() throws {
+        var p = try Project()
+        defer { p.remove() }
+        let response = p.send(#""command":"setClipProperty","clipIds":["v"],"frame":50,"property":"opacity","value":0.25"#)
+        #expect(response.changed == true && response.editState?.undoActionName == "Change Opacity")
+        #expect(p.values("v")?.opacity == 0.25)
+        _ = p.send(#""command":"undo""#)
+        #expect(p.values("v")?.opacity == 1)
+    }
+
+    @Test func animatedOpacitySetsAKeyframeAtTheFrameOnlyInsideTheClip() throws {
+        var p = try Project()
+        defer { p.remove() }
+        #expect(p.values("k", frame: 150)?.animated == ["opacity"])
+        _ = p.send(#""command":"setClipProperty","clipIds":["k"],"frame":200,"property":"opacity","value":0"#)
+        #expect(p.values("k", frame: 199)?.opacity == 1)
+        let outside = p.send(#""command":"setClipProperty","clipIds":["k"],"frame":50,"property":"opacity","value":0"#)
+        #expect(outside.changed == false && outside.editState?.undoActionName == nil)
+    }
+
+    @Test func volumeIsSetInDecibelsOnAudioClipsOnly() throws {
+        var p = try Project()
+        defer { p.remove() }
+        _ = p.send(#""command":"setClipProperty","clipIds":["a"],"frame":50,"property":"volume","value":-6"#)
+        #expect(abs((p.values("a")?.volumeDb ?? 0) + 6) < 1e-9)
+        #expect(p.values("v")?.volumeDb == nil)
+        let refused = p.send(#""command":"setClipProperty","clipIds":["v","a"],"frame":50,"property":"volume","value":-6"#)
+        #expect(refused.error == "property_unsupported")
+        #expect(abs((p.values("a")?.volumeDb ?? 0) + 6) < 1e-9)
+    }
+
+    @Test func positionMovesOneAxisAndKeepsTheOther() throws {
+        var p = try Project()
+        defer { p.remove() }
+        _ = p.send(#""command":"setClipProperty","clipIds":["v"],"frame":50,"property":"position","x":0"#)
+        let values = p.values("v")
+        #expect(values?.x == 0 && values?.y == 0.25)
+    }
+
+    @Test(arguments: [
+        #""property":"opacity","value":1.5"#,
+        #""property":"opacity""#,
+        #""property":"volume","value":20"#,
+        #""property":"position""#,
+        #""property":"position","y":11"#,
+    ])
+    func outOfRangeValuesAreRejectedWithoutChanges(fields: String) throws {
+        var p = try Project()
+        defer { p.remove() }
+        let response = p.send(#""command":"setClipProperty","clipIds":["v"],"frame":50,\#(fields)"#)
+        #expect(response.error == "invalid_value" && response.editState == nil)
+        #expect(p.values("v")?.opacity == 1 && p.values("v")?.x == 0.25)
+    }
+
+    @Test func settingTheCurrentValueIsANoOp() throws {
+        var p = try Project()
+        defer { p.remove() }
+        let response = p.send(#""command":"setClipProperty","clipIds":["v"],"frame":50,"property":"opacity","value":1"#)
+        #expect(response.changed == false && response.editState?.undoActionName == nil)
+    }
+}
