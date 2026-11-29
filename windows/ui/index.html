@@ -11,7 +11,7 @@
 <div id="titlebar">
   <div class="titlebar-leading">
     <button class="icon-button dim" title="Agent" disabled data-icon="bubble"></button>
-    <button class="icon-button dim" title="Media" disabled data-icon="sidebarLeft"></button>
+    <button class="icon-button" title="Media" id="toggleMedia" data-icon="sidebarLeft"></button>
     <button class="icon-button" title="Inspector" id="toggleInspector" data-icon="sidebarRight"></button>
   </div>
   <div class="titlebar-title"><span id="projectTitle">Videro</span><span class="edited-badge" id="editedBadge" hidden>Edited</span></div>
@@ -22,6 +22,7 @@
 
 <main id="home">
   <aside class="home-sidebar">
+    <button class="sidebar-row" id="homeNew"><span data-icon="plus"></span>New Project</button>
     <button class="sidebar-row" id="homeOpen"><span data-icon="folder"></span>Open Project</button>
   </aside>
   <section class="home-main">
@@ -37,6 +38,20 @@
 </main>
 
 <main id="workspace" hidden>
+  <section class="card" id="mediaCard">
+    <div class="panel-header title-tabs"><span class="title-tab active">Media</span></div>
+    <div class="media-toolbar">
+      <button class="import-capsule" id="importMedia">Import</button>
+      <span class="spacer"></span>
+      <span class="media-count" id="mediaCount"></span>
+    </div>
+    <div class="media-grid" id="mediaGrid"></div>
+    <div class="media-empty" id="mediaEmpty">
+      <span class="empty-icon" data-icon="folder"></span>
+      <strong>No media yet</strong>
+      <span>Import files to start editing</span>
+    </div>
+  </section>
   <section class="card" id="previewCard">
     <div class="panel-header">
       <button class="icon-button small dim" disabled data-icon="chevronLeft"></button>

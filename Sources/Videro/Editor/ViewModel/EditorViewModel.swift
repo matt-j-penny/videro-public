@@ -523,53 +523,17 @@ final class EditorViewModel {
     ) -> [String] {
         guard timeline.tracks.indices.contains(trackIndex) else { return [] }
         prepareMediaVisuals(for: asset)
-        let targetIsVideo = timeline.tracks[trackIndex].type == .video
-        let shouldLink = addLinkedAudio && targetIsVideo && asset.hasAudio
-            && (asset.type == .video || asset.type == .sequence)
-        let linkGroupId: String? = shouldLink ? UUID().uuidString : nil
-        let trimStart = sourceSegment.map { secondsToFrame(seconds: $0.lowerBound, fps: timeline.fps) } ?? 0
-        let totalSourceFrames = secondsToFrame(seconds: asset.duration, fps: timeline.fps)
-
-        // sourceSegment (source seconds) and explicit trim frames are mutually exclusive; callers pass one.
-        let applyTrim: (inout Clip) -> Void = { clip in
-            if sourceSegment != nil {
-                // tail trim is what's left after head trim and visible span
-                let consumed = Int((Double(durationFrames) * clip.speed).rounded())
-                clip.trimStartFrame = trimStart
-                clip.trimEndFrame = max(0, totalSourceFrames - trimStart - consumed)
-            } else {
-                let start = max(0, trimStartFrame ?? 0)
-                clip.trimStartFrame = start
-                if totalSourceFrames > 0 {
-                    // Use actual remaining source for tail trim if not set; clamp to available.
-                    let consumed = Int((Double(durationFrames) * clip.speed).rounded())
-                    let remainingTail = max(0, totalSourceFrames - start - consumed)
-                    clip.trimEndFrame = min(trimEndFrame ?? remainingTail, remainingTail)
-                } else if let t = trimEndFrame {
-                    clip.trimEndFrame = t
-                }
-            }
-        }
-
-        var clip = Clip(mediaRef: asset.id, mediaType: asset.type, sourceClipType: asset.type, startFrame: startFrame, durationFrames: durationFrames, transform: fitTransform(for: asset))
-        clip.linkGroupId = linkGroupId
-        applyTrim(&clip)
-        timeline.tracks[trackIndex].clips.append(clip)
-        sortClips(trackIndex: trackIndex)
-        var ids = [clip.id]
-
-        if let gid = linkGroupId {
-            let audioTrackIdx = linkedAudioTrackIndex.flatMap { timeline.tracks.indices.contains($0) ? $0 : nil }
-                ?? resolveOrCreateAudioTrack(startFrame: startFrame, duration: durationFrames)
-            guard timeline.tracks.indices.contains(audioTrackIdx) else { return ids }
-            var audioClip = Clip(mediaRef: asset.id, mediaType: .audio, sourceClipType: asset.type, startFrame: startFrame, durationFrames: durationFrames)
-            audioClip.linkGroupId = gid
-            applyTrim(&audioClip)
-            timeline.tracks[audioTrackIdx].clips.append(audioClip)
-            sortClips(trackIndex: audioTrackIdx)
-            ids.append(audioClip.id)
-        }
-        return ids
+        return timeline.placeClip(
+            media: MediaInfo(asset: asset),
+            trackIndex: trackIndex,
+            startFrame: startFrame,
+            durationFrames: durationFrames,
+            addLinkedAudio: addLinkedAudio,
+            linkedAudioTrackIndex: linkedAudioTrackIndex,
+            sourceSegment: sourceSegment,
+            trimStartFrame: trimStartFrame,
+            trimEndFrame: trimEndFrame
+        )
     }
 
     /// Creates clips sequentially; callers clear the target range first.
@@ -602,8 +566,7 @@ final class EditorViewModel {
     }
 
     func clipDurationFrames(for asset: MediaAsset, segment: ClosedRange<Double>?) -> Int {
-        let seconds = segment.map { $0.upperBound - $0.lowerBound } ?? asset.duration
-        return max(1, secondsToFrame(seconds: seconds, fps: timeline.fps))
+        timeline.clipDurationFrames(for: MediaInfo(asset: asset), segment: segment)
     }
 
     func findClip(id: String) -> ClipLocation? {
@@ -657,17 +620,7 @@ final class EditorViewModel {
     }
 
     func fitTransform(sourceWidth: Int, sourceHeight: Int, canvasWidth: Int, canvasHeight: Int) -> Transform {
-        guard sourceWidth > 0, sourceHeight > 0, canvasWidth > 0, canvasHeight > 0 else { return Transform() }
-        let canvasAspect = Double(canvasWidth) / Double(canvasHeight)
-        let relativeAspect = (Double(sourceWidth) / Double(sourceHeight)) / canvasAspect
-        let sourceAspect = relativeAspect * canvasAspect
-        if abs(canvasAspect - sourceAspect) < Defaults.aspectTolerance {
-            return Transform()
-        }
-        if relativeAspect > 1 {
-            return Transform(width: 1.0, height: 1.0 / relativeAspect)
-        }
-        return Transform(width: relativeAspect, height: 1.0)
+        Transform.fitting(sourceWidth: sourceWidth, sourceHeight: sourceHeight, canvasWidth: canvasWidth, canvasHeight: canvasHeight)
     }
 
     func mediaCanvasAspect(for asset: MediaAsset, canvasWidth: Int, canvasHeight: Int) -> Double? {

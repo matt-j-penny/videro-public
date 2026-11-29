@@ -121,3 +121,49 @@ struct MovingTests {
         #expect(withClips.clampedTrackDelta(movers: [(clipId: "v", originalTrack: 1)], proposed: -3) == -1)
     }
 }
+
+@Suite("Placing media")
+struct PlacingTests {
+    private let video = MediaInfo(id: "m", type: .video, durationSeconds: 10, hasAudio: true, sourceWidth: 1080, sourceHeight: 1920)
+
+    @Test func videoWithSoundGetsALinkedAudioClipOnAFreeAudioTrack() {
+        var timeline = Timeline(tracks: [Track(type: .video)])
+        let ids = timeline.placeClip(media: video, trackIndex: 0, startFrame: 30, durationFrames: 90)
+        #expect(ids.count == 2)
+        #expect(timeline.tracks.map(\.type) == [.video, .audio])
+        let (picture, sound) = (timeline.tracks[0].clips[0], timeline.tracks[1].clips[0])
+        #expect(picture.linkGroupId != nil && picture.linkGroupId == sound.linkGroupId)
+        #expect(sound.mediaType == .audio && sound.sourceClipType == .video)
+        #expect(picture.trimEndFrame == 300 - 90 && sound.trimEndFrame == 300 - 90)
+    }
+
+    @Test func portraitMediaIsFittedIntoALandscapeCanvas() {
+        let fit = Transform.fitting(sourceWidth: 1080, sourceHeight: 1920, canvasWidth: 1920, canvasHeight: 1080)
+        #expect(fit.height == 1 && abs(fit.width - (1080.0 / 1920.0) / (1920.0 / 1080.0)) < 1e-12)
+        #expect(Transform.fitting(sourceWidth: 3840, sourceHeight: 2160, canvasWidth: 1920, canvasHeight: 1080) == Transform())
+    }
+
+    @Test func tracksKeepVisualAboveAudio() {
+        var timeline = Timeline(tracks: [Track(type: .video), Track(type: .audio)])
+        #expect(timeline.insertTrack(Track(type: .video), at: 2) == 1)
+        #expect(timeline.insertTrack(Track(type: .audio), at: 0) == 2)
+        #expect(timeline.tracks.map(\.type) == [.video, .video, .audio, .audio])
+    }
+
+    @Test func busyAudioTracksAreSkippedAndANewOneAdded() {
+        var timeline = Timeline(tracks: [
+            Track(type: .video),
+            Track(type: .audio, clips: [Clip(mediaRef: "x", mediaType: .audio, startFrame: 0, durationFrames: 100)]),
+        ])
+        #expect(timeline.availableAudioTrackIndex(startFrame: 50, duration: 10) == nil)
+        #expect(timeline.availableAudioTrackIndex(startFrame: 100, duration: 10) == 1)
+        #expect(timeline.resolveOrCreateAudioTrack(startFrame: 50, duration: 10) == 2)
+    }
+
+    @Test func imagesAndSilentVideoGetNoAudioPartner() {
+        var timeline = Timeline(tracks: [Track(type: .video)])
+        let image = MediaInfo(id: "i", type: .image, durationSeconds: 5, hasAudio: false)
+        #expect(timeline.placeClip(media: image, trackIndex: 0, startFrame: 0, durationFrames: timeline.clipDurationFrames(for: image)).count == 1)
+        #expect(timeline.tracks.count == 1 && timeline.tracks[0].clips[0].durationFrames == 150)
+    }
+}

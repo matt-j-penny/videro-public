@@ -22,6 +22,19 @@ public struct EngineRequest: Decodable, Sendable {
     public var fps: Int?
     public var frames: [Int]?
     public var clips: [ClipFrames]?
+    public var items: [ImportItem]?
+    public var mediaIds: [String]?
+    public var trackIndex: Int?
+}
+
+/// A file to import with what probing found; numbers the probe could not read stay nil.
+public struct ImportItem: Decodable, Sendable {
+    public var path: String
+    public var durationSeconds: Double?
+    public var hasAudio: Bool?
+    public var width: Int?
+    public var height: Int?
+    public var fps: Double?
 }
 
 public struct ClipFrames: Decodable, Sendable {
@@ -49,6 +62,8 @@ public struct EngineResponse: Encodable, Sendable {
     /// Trim and move: the delta actually used after snapping, and where it snapped.
     public var deltaFrames: Int?
     public var snap: SnapReply?
+    /// importMedia: files that could not be imported, with why.
+    public var skippedPaths: [SkippedPath]?
     public var frame: FrameLayers?
     public var timecodes: [String]?
     public var sourceTimes: [[Double?]]?
@@ -67,7 +82,18 @@ public struct ProjectSummary: Encodable, Sendable {
     public var path: String
     public var activeTimelineId: String
     public var timelines: [TimelineSummary]
+    public var media: [MediaSummary]
     public var editState: EditState
+}
+
+public struct MediaSummary: Encodable, Sendable {
+    public var id: String
+    public var name: String
+    public var type: String
+    public var durationSeconds: Double
+    /// The file when it exists on disk.
+    public var path: String?
+    public var sourceAspect: Double?
 }
 
 public struct EditState: Encodable, Sendable, Equatable {
@@ -192,4 +218,9 @@ public struct SnapReply: Encodable, Sendable, Equatable {
     public var frame: Int?
     public var snappedTo: Int?
     public var probeOffset: Int
+}
+
+public struct SkippedPath: Encodable, Sendable {
+    public var path: String
+    public var reason: String
 }

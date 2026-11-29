@@ -66,6 +66,23 @@ public struct Engine {
                 return try restore(history.undo().map { ($0.before, $0.actionName) }, requestId: request.id)
             case "redo":
                 return try restore(history.redo().map { ($0.after, $0.actionName) }, requestId: request.id)
+            case "newProject":
+                guard let path = request.path, !path.isEmpty else {
+                    throw EngineError(code: "invalid_request", message: "newProject requires path")
+                }
+                return EngineResponse(id: request.id, ok: true, project: try newProject(path: path))
+            case "importMedia":
+                guard let items = request.items, !items.isEmpty else {
+                    throw EngineError(code: "invalid_request", message: "importMedia requires items")
+                }
+                return try importMedia(items, requestId: request.id)
+            case "addToTimeline":
+                guard let timelineId = request.timelineId, let mediaIds = request.mediaIds, !mediaIds.isEmpty,
+                      let frame = request.frame, frame >= 0 else {
+                    throw EngineError(code: "invalid_request", message: "addToTimeline requires timelineId, mediaIds and frame >= 0")
+                }
+                return try addToTimeline(timelineId: timelineId, mediaIds: mediaIds, frame: frame,
+                                         trackIndex: request.trackIndex, requestId: request.id)
             case "save":
                 try save()
                 return EngineResponse(id: request.id, ok: true, editState: editState)
@@ -131,6 +148,16 @@ public struct Engine {
             path: url.path,
             activeTimelineId: active.id,
             timelines: file.timelines.map(timelineSummary),
+            media: manifest.entries.map { entry in
+                let path = entry.expectedURL(projectURL: url).map(\.path).flatMap {
+                    FileManager.default.fileExists(atPath: $0) ? $0 : nil
+                }
+                let aspect: Double? = entry.sourceWidth.flatMap { w in
+                    entry.sourceHeight.flatMap { h in w > 0 && h > 0 ? Double(w) / Double(h) : nil }
+                }
+                return MediaSummary(id: entry.id, name: entry.name, type: entry.type.rawValue,
+                                    durationSeconds: entry.duration, path: path, sourceAspect: aspect)
+            },
             editState: editState
         )
     }
@@ -335,16 +362,122 @@ public struct Engine {
         return response
     }
 
-    /// Writes project.json atomically, encoded the way the Mac app saves it.
+    /// Writes project.json and media.json atomically, encoded the way the Mac app saves them.
     private mutating func save() throws {
         guard let file, let projectURL else { throw EngineError(code: "no_project", message: "Open a project first") }
-        let destination = projectURL.appendingPathComponent(ProjectPackage.timelineFilename)
-        do {
-            try JSONEncoder().encode(file).write(to: destination, options: .atomic)
-        } catch {
-            throw EngineError(code: "save_failed", message: "Cannot write \(ProjectPackage.timelineFilename): \(error.localizedDescription)")
+        let files: [(String, () throws -> Data)] = [
+            (ProjectPackage.timelineFilename, { try JSONEncoder().encode(file) }),
+            (ProjectPackage.manifestFilename, { [manifest] in try JSONEncoder().encode(manifest) }),
+        ]
+        for (name, encode) in files {
+            do {
+                try encode().write(to: projectURL.appendingPathComponent(name), options: .atomic)
+            } catch {
+                throw EngineError(code: "save_failed", message: "Cannot write \(name): \(error.localizedDescription)")
+            }
         }
         edited = false
+    }
+
+    // MARK: Projects and media
+
+    /// Creates an empty package with one timeline at Core's defaults and opens it. Never overwrites.
+    private mutating func newProject(path: String) throws -> ProjectSummary {
+        let url = URL(fileURLWithPath: path, isDirectory: true)
+        guard url.pathExtension.lowercased() == ProjectPackage.fileExtension else {
+            throw EngineError(code: "invalid_request", message: "A project path must end in .\(ProjectPackage.fileExtension)")
+        }
+        guard !FileManager.default.fileExists(atPath: url.path) else {
+            throw EngineError(code: "project_exists", message: "\(url.lastPathComponent) already exists")
+        }
+        let timeline = Timeline()
+        do {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+            try JSONEncoder().encode(ProjectFile(timelines: [timeline], activeTimelineId: timeline.id))
+                .write(to: url.appendingPathComponent(ProjectPackage.timelineFilename), options: .atomic)
+            try JSONEncoder().encode(MediaManifest())
+                .write(to: url.appendingPathComponent(ProjectPackage.manifestFilename), options: .atomic)
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            throw EngineError(code: "project_create_failed", message: error.localizedDescription)
+        }
+        return try open(path: url.path)
+    }
+
+    /// Adds files to the media library, referenced where they are, as the Mac does.
+    private mutating func importMedia(_ items: [ImportItem], requestId: Int) throws -> EngineResponse {
+        guard file != nil, let projectURL else { throw EngineError(code: "no_project", message: "Open a project first") }
+        let packagePath = projectURL.standardizedFileURL.path
+        var skipped: [SkippedPath] = []
+        for item in items {
+            let url = URL(fileURLWithPath: item.path).standardizedFileURL
+            // ponytail: Lottie and subtitle import need their own parsers; video, image and audio only for now.
+            guard let type = ClipType(fileExtension: url.pathExtension.lowercased()), type != .lottie, type != .subtitle else {
+                skipped.append(SkippedPath(path: item.path, reason: "unsupported_type")); continue
+            }
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                skipped.append(SkippedPath(path: item.path, reason: "missing")); continue
+            }
+            let duration = type == .image ? Defaults.imageDurationSeconds : (item.durationSeconds ?? 0)
+            guard duration.isFinite, duration > 0 else {
+                skipped.append(SkippedPath(path: item.path, reason: "unreadable")); continue
+            }
+            let source: MediaSource = url.path.hasPrefix(packagePath + "/")
+                ? .project(relativePath: String(url.path.dropFirst(packagePath.count + 1)))
+                : .external(absolutePath: url.path)
+            manifest.entries.append(MediaManifestEntry(
+                id: UUID().uuidString, name: url.lastPathComponent, type: type, source: source, duration: duration,
+                sourceWidth: item.width, sourceHeight: item.height, sourceFPS: item.fps,
+                hasAudio: type == .audio ? true : (item.hasAudio ?? false)
+            ))
+            edited = true
+        }
+        var response = EngineResponse(id: requestId, ok: true, changed: skipped.count < items.count,
+                                      project: projectSummary(), editState: editState)
+        response.skippedPaths = skipped
+        return response
+    }
+
+    /// Places media one after another from `frame`, overwriting what is there, as one undoable edit.
+    private mutating func addToTimeline(
+        timelineId: String, mediaIds: [String], frame: Int, trackIndex: Int?, requestId: Int
+    ) throws -> EngineResponse {
+        let entries = Dictionary(manifest.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let media = mediaIds.compactMap { entries[$0].map(MediaInfo.init(entry:)) }
+        guard media.count == mediaIds.count else {
+            throw EngineError(code: "media_not_found", message: "Unknown media id")
+        }
+        var placed: [String] = []
+        var response = try edit(timelineId: timelineId, actionName: media.count > 1 ? "Add Clips" : "Add Clip",
+                                requestId: requestId) { timeline in
+            var cursor = frame
+            for item in media {
+                let duration = timeline.clipDurationFrames(for: item)
+                let index = Self.targetTrack(for: item, requested: trackIndex, in: &timeline, startFrame: cursor, duration: duration)
+                timeline.clearRegion(trackIndex: index, start: cursor, end: cursor + duration, pruning: false)
+                placed += timeline.placeClip(media: item, trackIndex: index, startFrame: cursor, durationFrames: duration)
+                cursor += duration
+            }
+        }
+        response.clipIds = placed
+        return response
+    }
+
+    /// The requested track when it takes the media; otherwise the top visual track or a free audio track, created if needed.
+    private static func targetTrack(
+        for media: MediaInfo, requested: Int?, in timeline: inout Timeline, startFrame: Int, duration: Int
+    ) -> Int {
+        let wanted: ClipType = media.type == .audio ? .audio : .video
+        if let requested, timeline.tracks.indices.contains(requested), timeline.tracks[requested].type.isCompatible(with: wanted) {
+            return requested
+        }
+        if wanted == .audio {
+            return timeline.resolveOrCreateAudioTrack(startFrame: startFrame, duration: duration)
+        }
+        if let first = timeline.tracks.first, first.type != .audio {
+            return 0
+        }
+        return timeline.insertTrack(Track(type: .video), at: 0)
     }
 
     func layers(timelineId: String, frame: Int) throws -> FrameLayers {

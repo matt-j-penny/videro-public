@@ -414,3 +414,60 @@ struct EngineSnapTests {
         #expect(response.deltaFrames == -60 && response.snap?.frame == nil)
     }
 }
+
+@Suite("Engine projects and media")
+struct EngineMediaTests {
+    private func folder() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("media-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    @Test func newProjectsOpenEmptyAndNeverOverwrite() throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let path = dir.appendingPathComponent("Fresh.videro").path
+        var engine = Engine()
+        let created = engine.handle(line: #"{"id":1,"command":"newProject","path":"\#(path)"}"#)
+        let project = try #require(created.project)
+        #expect(project.timelines.count == 1 && project.timelines[0].tracks.isEmpty && project.media.isEmpty)
+        #expect(engine.handle(line: #"{"id":2,"command":"newProject","path":"\#(path)"}"#).error == "project_exists")
+        #expect(engine.handle(line: #"{"id":3,"command":"newProject","path":"\#(dir.appendingPathComponent("x").path)"}"#).error == "invalid_request")
+    }
+
+    @Test func importingThenAddingPlacesLinkedClipsAndSavesTheManifest() throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let video = dir.appendingPathComponent("clip.mp4"), still = dir.appendingPathComponent("still.png")
+        let notes = dir.appendingPathComponent("notes.txt")
+        for url in [video, still, notes] { try Data().write(to: url) }
+        var engine = Engine()
+        let project = try #require(engine.handle(line: #"{"id":1,"command":"newProject","path":"\#(dir.appendingPathComponent("P.videro").path)"}"#).project)
+
+        let imported = engine.handle(line: #"{"id":2,"command":"importMedia","items":[{"path":"\#(video.path)","durationSeconds":4,"hasAudio":true,"width":1920,"height":1080,"fps":30},{"path":"\#(still.path)"},{"path":"\#(notes.path)","durationSeconds":1},{"path":"\#(dir.path)/gone.mp4","durationSeconds":1}]}"#)
+        let media = try #require(imported.project?.media)
+        #expect(media.map(\.type) == ["video", "image"])
+        #expect(media[1].durationSeconds == Defaults.imageDurationSeconds)
+        #expect(imported.skippedPaths?.map(\.reason) == ["unsupported_type", "missing"])
+
+        let added = engine.handle(line: #"{"id":3,"command":"addToTimeline","timelineId":"\#(project.activeTimelineId)","mediaIds":["\#(media[0].id)","\#(media[1].id)"],"frame":30}"#)
+        let tracks = try #require(added.project?.timelines[0].tracks)
+        #expect(tracks.map(\.type) == ["video", "audio"])
+        #expect(tracks[0].clips.map { [$0.startFrame, $0.durationFrames] } == [[30, 120], [150, 150]])
+        #expect(tracks[1].clips.count == 1 && tracks[0].clips[0].linkedClipIds == [tracks[1].clips[0].id])
+        #expect(added.editState?.undoActionName == "Add Clips")
+
+        _ = engine.handle(line: #"{"id":4,"command":"save"}"#)
+        let manifest = try JSONDecoder().decode(MediaManifest.self, from: Data(contentsOf: dir.appendingPathComponent("P.videro/\(ProjectPackage.manifestFilename)")))
+        #expect(manifest.entries.map(\.name) == ["clip.mp4", "still.png"])
+        #expect(manifest.entries[0].source == .external(absolutePath: video.standardizedFileURL.path))
+    }
+
+    @Test func addingRequiresKnownMedia() throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var engine = Engine()
+        let project = try #require(engine.handle(line: #"{"id":1,"command":"newProject","path":"\#(dir.appendingPathComponent("P.videro").path)"}"#).project)
+        #expect(engine.handle(line: #"{"id":2,"command":"addToTimeline","timelineId":"\#(project.activeTimelineId)","mediaIds":["nope"],"frame":0}"#).error == "media_not_found")
+    }
+}

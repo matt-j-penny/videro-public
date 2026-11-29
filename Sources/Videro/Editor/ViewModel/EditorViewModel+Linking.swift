@@ -230,19 +230,6 @@ extension EditorViewModel {
         return z.videoTrackCount > 0 ? 0 : nil
     }
 
-    /// First audio track with no overlap at [startFrame, startFrame+duration), else nil.
-    func availableAudioTrackIndex(startFrame: Int, duration: Int) -> Int? {
-        let z = zones
-        for i in z.firstAudioIndex..<z.trackCount {
-            let track = timeline.tracks[i]
-            let conflicts = track.clips.contains { c in
-                !(c.endFrame <= startFrame || c.startFrame >= startFrame + duration)
-            }
-            if !conflicts { return i }
-        }
-        return nil
-    }
-
     /// Where the visual half of a drop lands. Cursor in the audio zone mirrors
     /// around the divider so moving the cursor down there pushes the ghost up.
     func resolveVisualDropTarget(cursor: TrackDropTarget) -> TrackDropTarget {
@@ -426,7 +413,7 @@ extension EditorViewModel {
     }
 
     func resolveOrCreateAudioTrack(startFrame: Int, duration: Int) -> Int {
-        if let i = availableAudioTrackIndex(startFrame: startFrame, duration: duration) {
+        if let i = timeline.availableAudioTrackIndex(startFrame: startFrame, duration: duration) {
             return i
         }
         return insertTrack(at: timeline.tracks.count, type: .audio)

@@ -281,3 +281,11 @@ final class MediaAsset: Identifiable {
         Task { await Self.thumbnailLoadGate.signal() }
     }
 }
+
+extension MediaInfo {
+    @MainActor
+    init(asset: MediaAsset) {
+        self.init(id: asset.id, type: asset.type, durationSeconds: asset.duration, hasAudio: asset.hasAudio,
+                  sourceWidth: asset.sourceWidth, sourceHeight: asset.sourceHeight)
+    }
+}

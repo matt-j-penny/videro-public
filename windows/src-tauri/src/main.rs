@@ -69,6 +69,45 @@ fn audio_position(audio: State<'_, audio::Audio>) -> Option<f64> {
     audio.position()
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Probe {
+    path: String,
+    duration_seconds: Option<f64>,
+    has_audio: bool,
+    width: Option<u32>,
+    height: Option<u32>,
+    fps: Option<f64>,
+}
+
+/// What import needs to know about each file; unreadable files come back with no duration.
+// ponytail: ignores rotation metadata, so portrait phone video reports landscape size; read the display matrix when that matters.
+#[tauri::command(async)]
+fn probe_media(paths: Vec<String>) -> Vec<Probe> {
+    paths
+        .into_iter()
+        .map(|path| {
+            let Ok(input) = ffmpeg::format::input(&path) else {
+                return Probe { path, duration_seconds: None, has_audio: false, width: None, height: None, fps: None };
+            };
+            let duration = input.duration();
+            let video = input.streams().best(ffmpeg::media::Type::Video).and_then(|stream| {
+                let decoder = ffmpeg::codec::context::Context::from_parameters(stream.parameters()).ok()?.decoder().video().ok()?;
+                let rate = f64::from(stream.avg_frame_rate());
+                Some((decoder.width(), decoder.height(), (rate.is_finite() && rate > 0.0).then_some(rate)))
+            });
+            Probe {
+                duration_seconds: (duration > 0).then(|| duration as f64 / 1_000_000.0),
+                has_audio: input.streams().best(ffmpeg::media::Type::Audio).is_some(),
+                width: video.map(|v| v.0).filter(|w| *w > 0),
+                height: video.map(|v| v.1).filter(|h| *h > 0),
+                fps: video.and_then(|v| v.2),
+                path,
+            }
+        })
+        .collect()
+}
+
 /// A project path passed on the command line, as "Open with" and file associations do.
 #[tauri::command]
 fn launch_project() -> Option<String> {
@@ -85,8 +124,41 @@ fn main() {
         .manage(waveform::Waveforms::default())
         .manage(audio::Audio::default())
         .invoke_handler(tauri::generate_handler![
-            engine_request, media_frame, thumbnail, waveform, launch_project, audio_play, audio_stop, audio_position
+            engine_request, media_frame, thumbnail, waveform, launch_project, audio_play, audio_stop, audio_position,
+            probe_media
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Videro");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn probe_reads_length_size_rate_and_sound() {
+        ffmpeg::init().unwrap();
+        let dir = std::env::temp_dir();
+        let video = dir.join(format!("videro-probe-{}.mp4", std::process::id()));
+        let silent = dir.join(format!("videro-probe-silent-{}.mp4", std::process::id()));
+        let make = |path: &std::path::Path, audio: bool| {
+            let mut cmd = std::process::Command::new("ffmpeg");
+            cmd.args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25:duration=2"]);
+            if audio {
+                cmd.args(["-f", "lavfi", "-i", "sine=duration=2"]);
+            }
+            assert!(cmd.args(["-shortest", "-pix_fmt", "yuv420p"]).arg(path).status().expect("ffmpeg CLI is needed").success());
+        };
+        make(&video, true);
+        make(&silent, false);
+        let probes = probe_media(vec![
+            video.to_string_lossy().into(), silent.to_string_lossy().into(), "/nonexistent/x.mp4".into(),
+        ]);
+        let _ = (std::fs::remove_file(&video), std::fs::remove_file(&silent));
+        assert!((probes[0].duration_seconds.unwrap() - 2.0).abs() < 0.1);
+        assert_eq!((probes[0].width, probes[0].height, probes[0].has_audio), (Some(640), Some(360), true));
+        assert!((probes[0].fps.unwrap() - 25.0).abs() < 0.01);
+        assert!(!probes[1].has_audio);
+        assert!(probes[2].duration_seconds.is_none());
+    }
 }

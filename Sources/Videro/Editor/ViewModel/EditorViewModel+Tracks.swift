@@ -7,7 +7,7 @@ extension EditorViewModel {
 
     @discardableResult
     func insertTrack(at index: Int, type: ClipType) -> Int {
-        let clamped = partitionedInsertionIndex(for: type, requested: index)
+        let clamped = timeline.partitionedInsertionIndex(for: type, requested: index)
         let track = Track(type: type)
         withTimelineSwap(actionName: "Add Track") {
             timeline.tracks.insert(track, at: clamped)
@@ -48,19 +48,6 @@ extension EditorViewModel {
     }
 
     /// Clamp `requested` so that visual (video/image) tracks always sit above every audio track.
-    private func partitionedInsertionIndex(for type: ClipType, requested: Int) -> Int {
-        let z = zones
-        let bounded = max(0, min(requested, z.trackCount))
-        switch type {
-        case .video, .image, .text, .lottie, .sequence, .subtitle:
-            // Visual tracks must come at or before the first audio track.
-            return min(bounded, z.firstAudioIndex)
-        case .audio:
-            // Audio tracks must come at or after the first audio track
-            return max(bounded, z.firstAudioIndex)
-        }
-    }
-
     func removeTrack(id: String) {
         removeTracks(ids: [id])
     }

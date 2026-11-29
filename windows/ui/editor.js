@@ -83,14 +83,29 @@ async function browse() {
 async function openProject(path) {
   path = (path ?? $('path').value).trim();
   if (!path || !(await confirmDiscard())) return;
+  await loadProject({ command: 'open', path });
+}
+
+async function newProject() {
+  if (!(await confirmDiscard())) return;
+  const path = await window.__TAURI__.dialog.save({
+    title: 'New Project', defaultPath: 'Untitled Project.videro',
+    filters: [{ name: 'Videro Project', extensions: ['videro'] }],
+  });
+  if (!path) return;
+  await loadProject({ command: 'newProject', path: path.toLowerCase().endsWith('.videro') ? path : `${path}.videro` });
+}
+
+async function loadProject(request) {
   stop();
   $('homeError').textContent = '';
   try {
-    project = (await engine({ command: 'open', path })).project;
+    project = (await engine(request)).project;
   } catch (error) {
     $('homeError').textContent = error.message;
     return;
   }
+  const path = project.path;
   sourceTimeCache.clear();
   thumbnailQueue = [];
   localStorage.setItem(RECENTS_KEY, JSON.stringify([{ path }, ...recents().filter((r) => r.path !== path)].slice(0, 12)));
@@ -99,8 +114,110 @@ async function openProject(path) {
   updateEditState(project.editState);
   $('home').hidden = true;
   $('workspace').hidden = false;
+  renderMedia();
   selectTimeline(project.activeTimelineId);
 }
+
+// MARK: Media panel
+
+const MEDIA_DRAG_TYPE = 'application/x-videro-media';
+let selectedMediaId = null;
+
+function renderMedia() {
+  const media = project.media;
+  $('mediaCount').textContent = media.length ? `${media.length} item${media.length > 1 ? 's' : ''}` : '';
+  $('mediaEmpty').hidden = media.length > 0;
+  $('mediaGrid').hidden = media.length === 0;
+  $('mediaGrid').replaceChildren(...media.map((item) => {
+    const tile = document.createElement('div');
+    tile.className = `media-tile${item.id === selectedMediaId ? ' selected' : ''}${item.path ? '' : ' missing'}`;
+    tile.draggable = Boolean(item.path);
+    tile.innerHTML = '<div class="media-thumb"></div><div class="media-name"></div>';
+    tile.querySelector('.media-name').textContent = item.name;
+    const thumb = tile.querySelector('.media-thumb');
+    if (item.type !== 'image') {
+      const badge = document.createElement('span');
+      badge.className = 'media-duration';
+      badge.textContent = clockLabel(item.durationSeconds);
+      thumb.append(badge);
+    }
+    if (item.type === 'audio' || !item.path) {
+      thumb.insertAdjacentHTML('afterbegin', iconSVG(item.type === 'audio' ? 'speaker' : 'eyeSlash', 18));
+    } else {
+      loadMediaThumbnail(item, thumb);
+    }
+    tile.onclick = () => { selectedMediaId = item.id; renderMedia(); };
+    tile.ondblclick = () => addMedia([item.id], frame);
+    tile.ondragstart = (e) => {
+      e.dataTransfer.setData(MEDIA_DRAG_TYPE, item.id);
+      e.dataTransfer.effectAllowed = 'copy';
+    };
+    return tile;
+  }));
+}
+
+async function loadMediaThumbnail(item, thumb) {
+  const width = 160, height = Math.max(2, Math.round(width / (item.sourceAspect ?? 16 / 9) / 2) * 2);
+  try {
+    const t = item.type === 'image' ? 0 : Math.min(1, item.durationSeconds / 2);
+    const pixels = await invoke('thumbnail', { path: item.path, t, width, height });
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0);
+    const img = document.createElement('img');
+    img.src = canvas.toDataURL('image/jpeg', 0.8);
+    thumb.prepend(img);
+  } catch {
+    thumb.insertAdjacentHTML('afterbegin', iconSVG('eyeSlash', 18));
+  }
+}
+
+const IMPORT_EXTENSIONS = ['mov', 'mp4', 'm4v', 'mp3', 'wav', 'aac', 'm4a', 'aiff', 'aif', 'aifc', 'caf', 'flac',
+  'png', 'jpg', 'jpeg', 'tiff', 'heic', 'webp'];
+const SKIP_REASONS = { unsupported_type: 'unsupported type', missing: 'not found', unreadable: 'unreadable' };
+
+async function importMedia() {
+  if (!project) return;
+  const picked = await window.__TAURI__.dialog.open({
+    multiple: true, title: 'Import Media', filters: [{ name: 'Media', extensions: IMPORT_EXTENSIONS }],
+  });
+  const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
+  if (!paths.length) return;
+  try {
+    const items = await invoke('probe_media', { paths });
+    const response = await engine({ command: 'importMedia', items });
+    project = response.project;
+    updateEditState(response.editState);
+    renderMedia();
+    if (response.skippedPaths?.length) {
+      const first = response.skippedPaths[0];
+      toast(`${response.skippedPaths.length} not imported: ${projectName(first.path)} (${SKIP_REASONS[first.reason] ?? first.reason})`, true);
+    }
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+function addMedia(mediaIds, atFrame, trackIndex) {
+  return runEdit({ command: 'addToTimeline', mediaIds, frame: Math.max(0, atFrame), trackIndex });
+}
+
+$('timelineScroll').addEventListener('dragover', (e) => {
+  if (!timeline || !e.dataTransfer.types.includes(MEDIA_DRAG_TYPE)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+  $('timelineScroll').classList.add('drop-target');
+});
+$('timelineScroll').addEventListener('dragleave', () => $('timelineScroll').classList.remove('drop-target'));
+$('timelineScroll').addEventListener('drop', (e) => {
+  $('timelineScroll').classList.remove('drop-target');
+  const id = e.dataTransfer.getData(MEDIA_DRAG_TYPE);
+  if (!timeline || !id) return;
+  e.preventDefault();
+  const overTracks = e.clientY >= $('clips').getBoundingClientRect().top + DROP_ZONE_HEIGHT;
+  const dropFrame = Math.max(0, Math.round((e.clientX - $('ruler').getBoundingClientRect().left + scrollX) / pxPerFrame));
+  addMedia([id], dropFrame, overTracks ? rowAtClientY(e.clientY) : undefined);
+});
 
 // MARK: Timeline selection
 
@@ -872,6 +989,12 @@ $('play').onclick = () => (playing ? stop() : play());
 $('homeOpen').onclick = () => browse().catch((error) => { $('homeError').textContent = error.message; });
 $('open').onclick = () => openProject();
 $('path').onkeydown = (e) => { if (e.key === 'Enter') openProject(); };
+$('importMedia').onclick = importMedia;
+$('homeNew').onclick = () => newProject().catch((error) => { $('homeError').textContent = error.message; });
+$('toggleMedia').onclick = () => {
+  $('workspace').classList.toggle('no-media');
+  $('toggleMedia').classList.toggle('dim');
+};
 $('toggleInspector').onclick = () => {
   $('workspace').classList.toggle('no-inspector');
   $('toggleInspector').classList.toggle('dim');
@@ -929,10 +1052,12 @@ function updateEditState(state) {
 
 function applyEdit(response) {
   project = response.project;
+  if (!timeline) return;
   updateEditState(response.editState);
   if (!response.changed) return;
   const targetId = response.timelineId ?? timeline.id;
   if (targetId !== timeline.id) { selectTimeline(targetId); return; }
+  const wasEmpty = timeline.durationFrames === 0;
   timeline = project.timelines.find((t) => t.id === targetId);
   const ids = new Set(timeline.tracks.flatMap((t) => t.clips.map((c) => c.id)));
   selection = new Set([...selection].filter((id) => ids.has(id)));
@@ -941,8 +1066,7 @@ function applyEdit(response) {
   $('duration').textContent = timeline.durationTimecode;
   $('inspectorDuration').textContent = clockLabel(timeline.durationFrames / timeline.fps);
   frame = Math.min(frame, Math.max(0, timeline.durationFrames - 1));
-  clampScroll();
-  drawTimeline();
+  if (wasEmpty) layoutTimeline(); else { clampScroll(); drawTimeline(); }
   requestFrame(frame);
 }
 

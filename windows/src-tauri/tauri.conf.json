@@ -6,7 +6,7 @@
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "Videro", "width": 1440, "height": 920, "minWidth": 900, "minHeight": 600 }],
+    "windows": [{ "title": "Videro", "width": 1440, "height": 920, "minWidth": 900, "minHeight": 600, "dragDropEnabled": false }],
     "security": { "csp": null }
   },
   "bundle": {
