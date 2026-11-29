@@ -185,8 +185,14 @@
       <button class="tool glyph mono" disabled>]</button>
       <i class="separator"></i>
       <button class="tool glyph serif" disabled>T</button>
-      <button class="tool" disabled data-icon="flag"></button>
-      <button class="tool" disabled data-icon="wand"></button>
+      <div class="tool-group" id="markerTool" title="Add Marker (M)">
+        <button class="tool" id="addMarker" data-icon="flag" aria-label="Add Marker (M)"></button>
+        <button class="tool-chevron" id="markerMenuButton" data-icon="chevronDown" aria-label="Ripple Timeline Markers"></button>
+        <div class="menu" id="markerMenu" hidden>
+          <button class="menu-item" id="rippleMarkersToggle" role="menuitemcheckbox">Ripple Timeline Markers</button>
+        </div>
+      </div>
+      <button class="tool" id="applyMarkerRequests" data-icon="wand" title="Apply Marker Comments with AI"></button>
       <i class="separator"></i>
       <button class="tool" disabled data-icon="record"></button>
       <span class="spacer"></span>
@@ -195,7 +201,7 @@
       <span class="zoom-icon" data-icon="zoomIn"></span>
     </div>
     <div class="timeline-body">
-      <div id="timelineScroll">
+      <div id="timelineScroll" tabindex="-1">
         <div class="ruler-row"><div class="header-spacer"></div><canvas id="ruler"></canvas></div>
         <div class="tracks-row">
           <canvas id="trackHeaders"></canvas>
@@ -223,10 +229,40 @@
   <div class="template-preview-description" id="templatePreviewDescription"></div>
 </div>
 
+<div class="popover" id="markerEditor" hidden>
+  <div class="marker-fields">
+    <span class="field-label">Time</span>
+    <input class="value-input time" id="markerTime" spellcheck="false">
+    <span class="field-label">Duration</span>
+    <input class="value-input time" id="markerDuration" spellcheck="false">
+    <span class="field-label">Name</span>
+    <input class="value-input wide" id="markerName" placeholder="Marker name" spellcheck="false">
+    <span class="field-label">Comments</span>
+    <textarea class="value-input wide" id="markerComment" rows="3" placeholder="Add a comment"></textarea>
+    <span class="field-label">Color</span>
+    <div class="marker-colors wide" id="markerColors"></div>
+    <span class="field-label">Status</span>
+    <div class="segmented wide" id="markerStatus">
+      <button data-status="open">Open</button><button data-status="review">Review</button><button data-status="resolved">Resolved</button>
+    </div>
+  </div>
+  <div class="marker-speech-model" id="markerSpeechModel" hidden>
+    <span id="markerSpeechModelText">Voice markers need the on-device speech model (490 MB).</span>
+    <button class="capsule" id="markerSpeechModelDownload">Download</button>
+  </div>
+  <div class="marker-footer">
+    <button class="capsule small" id="markerRemove">Remove Marker</button>
+    <span class="voice-status" id="markerVoiceStatus" hidden><i></i><span></span></span>
+    <span class="spacer"></span>
+    <button class="capsule small prominent" id="markerDone" title="Done (Ctrl+Enter)">Done</button>
+  </div>
+</div>
+
 <script src="icons.js"></script>
 <script src="font-matching.js"></script>
 <script src="text.js"></script>
 <script src="editor.js"></script>
+<script src="markers.js"></script>
 <script src="agent.js"></script>
 <script src="templates.js"></script>
 </body>

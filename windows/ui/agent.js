@@ -294,6 +294,16 @@ function restoreAgentPanel() {
   if (localStorage.getItem(AGENT_PANEL_KEY) === '1' && $('agentPanel').hidden) $('toggleAgent').onclick();
 }
 
+/// Opens the panel on a new chat and sends `text`; resolves to the chat's id, or null when nothing started.
+async function startAgentChat(text) {
+  if (agent.busy) return null;
+  if ($('agentPanel').hidden) await $('toggleAgent').onclick();
+  $('agentNewChat').onclick();
+  $('agentDraft').value = text;
+  await sendAgent();
+  return agent.busy ? agent.conversationId : null;
+}
+
 $('toggleAgent').onclick = async () => {
   const panel = $('agentPanel');
   panel.hidden = !panel.hidden;

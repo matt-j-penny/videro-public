@@ -67,6 +67,33 @@
   --templates-tile-min-width: 120px;
   --templates-preview-long-side: 420;
 
+  --border-width-thin: 1px;
+  --border-width-medium: 1.5px;
+  --opacity-strong: 0.55;
+  --icon-size-xs: 14px;
+  --radius-md-lg: 12px;
+  --field-min-height: 22px;
+
+  --marker-flag-width: 10px;
+  --marker-flag-height: 12px;
+  --marker-range-bar-height: 4px;
+  --marker-hit-slop: 3px;
+  --marker-border: #000;
+  --marker-border-selected: #fff;
+  --marker-editor-width: 320px;
+  --marker-time-field-width: 82px;
+  --marker-comments-height: 54px;
+  --marker-presets: #4094FF #40CCE6 #40BF5C #F2C72E #FF8C26 #E64040 #F259A6 #A666F2 #8CBFFF #73E6B8 #A6D936 #C79E6B #D1D1D1;
+  /* VoiceMarkerSettings.defaultColorHex */
+  --marker-voice-color: #A666F2;
+  --marker-voice-recording: #ff453b;
+  --marker-voice-border-min: 1.5px;
+  --marker-voice-border-max: 5px;
+  --marker-voice-glow-max: 14px;
+  --marker-voice-level-floor-db: -50;
+  /* VoiceMarkerSettings.defaultHoldDelaySeconds */
+  --marker-voice-hold-delay: 300ms;
+
   --panel-header-height: 30px;
   --toolbar-height: 36px;
   --panel-gap: 9px;

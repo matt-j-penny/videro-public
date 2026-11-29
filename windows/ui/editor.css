@@ -187,7 +187,7 @@ svg { display: block; }
 .zoom-icon { color: var(--text-tertiary); display: grid; place-items: center; }
 #zoom { width: 100px; accent-color: var(--accent-primary); height: 4px; }
 .timeline-body { flex: 1; min-height: 0; display: flex; }
-#timelineScroll { flex: 1; min-width: 0; position: relative; overflow-y: auto; overflow-x: hidden; }
+#timelineScroll { flex: 1; min-width: 0; position: relative; overflow-y: auto; overflow-x: hidden; outline: none; }
 #timelineScroll canvas { display: block; }
 .ruler-row { position: sticky; top: 0; z-index: 2; display: flex; height: 28px; background: var(--background-surface); }
 .header-spacer { flex: none; width: 161px; border-right: 1px solid var(--border-primary); }
@@ -360,3 +360,73 @@ svg { display: block; }
 .history-delete { color: var(--text-muted); font-size: var(--font-md); padding: 0 var(--spacing-xs); opacity: 0; }
 .history-row:hover .history-delete { opacity: 1; }
 .history-empty { padding: var(--spacing-md); font-size: var(--font-sm); color: var(--text-muted); text-align: center; }
+
+/* Timeline markers */
+.tool-group { position: relative; display: flex; align-items: center; gap: var(--spacing-xxs); padding-right: var(--spacing-xxs); border-radius: var(--radius-sm); }
+.tool-group:hover { background: var(--fill-hover); }
+.tool-group .tool:hover { background: none; }
+.tool-chevron { width: var(--spacing-md); height: 24px; display: grid; place-items: center; color: var(--text-secondary); }
+.tool-chevron svg { width: var(--font-micro); height: var(--font-micro); }
+.menu {
+  position: absolute; top: calc(100% + var(--spacing-xs)); left: 0; z-index: 20; min-width: 200px; padding: var(--spacing-xs);
+  border-radius: var(--radius-sm); background: var(--background-raised); border: 1px solid var(--border-primary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.menu-item {
+  width: 100%; height: 24px; display: flex; align-items: center; padding: 0 var(--spacing-sm-md) 0 22px; border-radius: var(--radius-xs-sm);
+  font-size: var(--font-md); color: var(--text-primary); white-space: nowrap; position: relative;
+}
+.menu-item:hover { background: var(--fill-hover); }
+.menu-item[aria-checked="true"]::before { content: "✓"; position: absolute; left: var(--spacing-sm); font-size: var(--font-sm); }
+#applyMarkerRequests .progress-pie { width: var(--icon-size-xs); height: var(--icon-size-xs); color: var(--accent-brand); }
+
+.popover {
+  position: fixed; z-index: 15; width: var(--marker-editor-width); padding: var(--spacing-md);
+  display: grid; gap: var(--spacing-md); border-radius: var(--radius-md-lg);
+  background: var(--background-raised); border: 1px solid var(--border-primary); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --voice-level: 0;
+}
+.popover.recording {
+  border-color: var(--marker-voice-recording);
+  box-shadow: 0 0 0 calc(var(--marker-voice-border-min) + (var(--marker-voice-border-max) - var(--marker-voice-border-min)) * var(--voice-level)) var(--marker-voice-recording),
+    0 0 calc(var(--marker-voice-glow-max) * var(--voice-level)) var(--marker-voice-recording);
+  transition: box-shadow 0.08s ease-out;
+}
+.marker-fields {
+  display: grid; grid-template-columns: auto var(--marker-time-field-width) auto 1fr;
+  column-gap: var(--spacing-sm); row-gap: var(--spacing-md); align-items: start;
+}
+.marker-fields .wide { grid-column: 2 / span 3; }
+.field-label {
+  min-height: var(--field-min-height); display: flex; align-items: center; white-space: nowrap;
+  font-size: var(--font-xs); color: var(--text-tertiary);
+}
+.value-input {
+  min-height: var(--field-min-height); min-width: 0; padding: 0 var(--spacing-sm); border-radius: var(--radius-xs-sm);
+  background: var(--background-prominent); border: 1px solid var(--border-subtle); color: var(--text-primary);
+  font: var(--font-sm) var(--font-ui); outline: none;
+}
+.value-input:focus { border-color: var(--accent-brand); }
+.value-input.time { padding: 0 var(--spacing-xs); font-variant-numeric: tabular-nums; cursor: ew-resize; }
+.value-input.time:focus { cursor: text; }
+textarea.value-input { height: var(--marker-comments-height); padding: var(--spacing-xs) var(--spacing-sm); resize: none; line-height: 1.3; }
+.marker-colors { display: flex; gap: var(--spacing-xxs); min-height: var(--field-min-height); align-items: center; flex-wrap: wrap; }
+.marker-swatch {
+  width: var(--icon-size-xs); height: var(--icon-size-xs); padding: var(--spacing-xxs); border-radius: var(--radius-xs);
+  display: grid; place-items: center;
+}
+.marker-swatch.selected { box-shadow: inset 0 0 0 var(--border-width-medium) var(--text-primary); }
+.segmented { display: flex; min-height: var(--field-min-height); padding: var(--spacing-xxs); border-radius: var(--radius-xs-sm); background: var(--background-base); }
+.segmented button { flex: 1; border-radius: var(--radius-xs); font-size: var(--font-xs); font-weight: 500; color: var(--text-secondary); }
+.segmented button:hover { background: var(--fill-hover); }
+.segmented button.active { background: var(--background-prominent); color: var(--text-primary); }
+.marker-footer { display: flex; align-items: center; gap: var(--spacing-sm); }
+.capsule.small { height: auto; padding: var(--spacing-xs) var(--spacing-sm-md); font-size: var(--font-xs); font-weight: 500; background: var(--background-prominent); }
+.capsule.prominent { background: var(--accent-primary); color: var(--background-base); }
+.capsule.prominent:not(:disabled):hover { background: var(--accent-primary); box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.08); }
+.voice-status { display: inline-flex; align-items: center; gap: var(--spacing-xs); font-size: var(--font-xs); color: var(--text-secondary); white-space: nowrap; }
+.voice-status i { width: var(--spacing-sm); height: var(--spacing-sm); border-radius: 50%; background: var(--marker-voice-recording); }
+.voice-status.transcribing i { background: none; border: var(--border-width-medium) solid var(--text-tertiary); border-top-color: transparent; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.marker-speech-model { display: flex; align-items: center; gap: var(--spacing-sm); font-size: var(--font-sm); color: var(--text-tertiary); }
+.marker-speech-model span { flex: 1; }

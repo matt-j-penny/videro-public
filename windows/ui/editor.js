@@ -98,6 +98,7 @@ async function newProject() {
 
 async function loadProject(request) {
   stop();
+  resetMarkers(false);
   $('homeError').textContent = '';
   try {
     project = (await engine(request)).project;
@@ -118,6 +119,7 @@ async function loadProject(request) {
   restoreAgentPanel();
   $('exportButton').disabled = false;
   renderMedia();
+  markersProjectOpened();
   selectTimeline(project.activeTimelineId);
 }
 
@@ -301,6 +303,7 @@ for (const id of Object.keys(INSPECTOR_FIELDS)) {
 
 function selectTimeline(id) {
   stop();
+  resetMarkers(true);
   timeline = project.timelines.find((t) => t.id === id);
   frame = 0; scrollX = 0; selection = new Set();
   $('previewTab').textContent = timeline.name;
@@ -852,6 +855,7 @@ function drawRuler() {
     else missing.push(f);
   }
   if (missing.length) fetchTimecodes(missing);
+  drawMarkers(ctx);
   drawRulerPlayhead(ctx);
 }
 
@@ -891,7 +895,7 @@ function drawPlayhead() {
   ctx.strokeStyle = css('--accent-playhead');
   ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height / dpr); ctx.stroke();
-  const snapFrame = drag?.snap?.frame;
+  const snapFrame = drag?.snap?.frame ?? markerSnapFrame();
   if (snapFrame != null) {
     const sx = Math.round(snapFrame * pxPerFrame - scrollX) + 0.5;
     ctx.save();
@@ -940,19 +944,22 @@ function trimEdgeAt(localX, width) {
   return null;
 }
 
-function scrubWith(element, onDown) {
+/// `claims` takes a press for something else on the element, such as a marker, instead of scrubbing.
+function scrubWith(element, onDown, claims = () => false) {
+  let scrubbing = false;
   element.addEventListener('pointerdown', (e) => {
-    if (!timeline) return;
+    if (!timeline || claims(e)) return;
     stop();
+    scrubbing = true;
     element.setPointerCapture(e.pointerId);
     element.classList.add('dragging');
     onDown(e);
   });
-  element.addEventListener('pointermove', (e) => { if (element.hasPointerCapture(e.pointerId)) onDown(e); });
-  element.addEventListener('pointerup', () => element.classList.remove('dragging'));
+  element.addEventListener('pointermove', (e) => { if (scrubbing) onDown(e); });
+  element.addEventListener('lostpointercapture', () => { scrubbing = false; element.classList.remove('dragging'); });
 }
 
-scrubWith($('ruler'), (e) => requestFrame(frameAtClientX(e.clientX)));
+scrubWith($('ruler'), (e) => requestFrame(frameAtClientX(e.clientX)), (e) => beginMarkerPointer(e));
 scrubWith($('scrubBar'), (e) => {
   const rect = $('scrubBar').getBoundingClientRect();
   const t = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
@@ -963,6 +970,7 @@ scrubWith($('scrubBar'), (e) => {
 
 $('clips').addEventListener('pointerdown', (e) => {
   if (!timeline || e.button !== 0) return;
+  clearMarkerSelection();
   const hit = clipHit(e.clientX, e.clientY);
   if (tool === 'razor') {
     if (hit) split([hit.clip.id], frameAtClientX(e.clientX));
@@ -1106,8 +1114,9 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') exporting.cancelled = true;
     return;
   }
-  if (!timeline || e.target.tagName === 'INPUT') return;
+  if (!timeline || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
   if (e.key === 'Escape' && cancelDrag()) { e.preventDefault(); return; }
+  if (handleMarkerKey(e)) return;
   const command = e.metaKey || e.ctrlKey;
   const key = e.key.toLowerCase();
   if (command && key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -1173,6 +1182,7 @@ function applyEdit(response) {
   if (timeline.fps !== previousFps) frame = Math.round(frame * timeline.fps / previousFps);
   const ids = new Set(timeline.tracks.flatMap((t) => t.clips.map((c) => c.id)));
   selection = new Set([...selection].filter((id) => ids.has(id)));
+  markersChanged();
   sourceTimeCache.clear();
   audioPlanCache = null;
   $('duration').textContent = timeline.durationTimecode;

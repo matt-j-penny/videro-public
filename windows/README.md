@@ -40,6 +40,13 @@ cd windows && npm install && npx tauri dev --release
 | Delete selected clips | Delete or Backspace |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y |
 | Save | Ctrl+S |
+| Add a marker at the playhead and open its editor | M, or the flag button |
+| Dictate a comment into the new marker | Hold M (needs the speech model) |
+| Select / move a marker | Click / drag its flag in the ruler; Alt-drag changes its duration |
+| Edit a marker | Double-click its flag; Ctrl+Enter applies, Escape cancels, clicking away keeps the edit |
+| Delete selected markers | Delete or Backspace |
+
+The flag button's menu holds Ripple Timeline Markers, which agent ripple edits follow. The wand button sends open markers with comments to the agent in a new chat and fills in as the agent sets each one to review.
 
 Select clips to edit their position, opacity and volume in the inspector; type a value and press Enter (Escape reverts). Animated properties, shown in orange, get a keyframe at the playhead, as on the Mac.
 
