@@ -76,11 +76,6 @@ final class SpeechMaskStore {
 
     // MARK: - Dead air
 
-    // Marks a cell as dead air if its level is `speechGap` below the file's speech level, using normalized waveform values.
-    private nonisolated static let speechGap: Float = 0.24      // 12 dB
-    private nonisolated static let noSpeechFloor: Float = 0.56  // absolute fallback ≈ -28 dB
-    /// Non-speech sound shorter than this inside silence is removed with it (8 cells ≈ 0.26 s).
-    private nonisolated static let sustainedSoundCells = 8
     /// Quiet, non-speech cells before minimum-pause and speech-padding policy is applied.
     nonisolated func quietNonSpeechMask(
         for mediaRef: String,
@@ -121,52 +116,9 @@ final class SpeechMaskStore {
         samples: [Float]?
     ) -> [Bool]? {
         if let cached = quietNonSpeechMasks[mediaRef] { return cached }
-        guard let speech = speechMasks[mediaRef], !speech.isEmpty,
-              let samples, !samples.isEmpty else { return nil }
-        let mask = Self.buildQuietNonSpeechMask(speech: speech, samples: samples)
+        guard let speech = speechMasks[mediaRef], let samples,
+              let mask = SpeechActivity.quietNonSpeechMask(speech: speech, waveform: samples) else { return nil }
         quietNonSpeechMasks[mediaRef] = mask
         return mask
-    }
-
-    private nonisolated static func buildQuietNonSpeechMask(speech: [Bool], samples: [Float]) -> [Bool] {
-        let n = speech.count
-        func cellPeak(_ c: Int) -> Float {
-            let s0 = c * samples.count / n
-            let s1 = min(samples.count, max(s0 + 1, (c + 1) * samples.count / n))
-            var peak: Float = 1
-            for s in s0..<s1 where samples[s] < peak { peak = samples[s] }
-            return peak
-        }
-        func median(_ values: [Float]) -> Float { values.sorted()[values.count / 2] }
-
-        let speechPeaks = (0..<n).filter { speech[$0] }.map(cellPeak)
-        let quietFloor = speechPeaks.isEmpty
-            ? noSpeechFloor
-            : min(0.8, max(0.44, median(speechPeaks) + speechGap))
-
-        var dead = [Bool](repeating: false, count: n)
-        var i = 0
-        while i < n {
-            guard !speech[i] else { i += 1; continue }
-            var j = i
-            while j < n && !speech[j] { j += 1 }
-            // Judge each cell, not the whole gap: a gap holding both silence and sustained sound
-            // (music, laughter) loses only its silence. Brief sounds inside silence still go.
-            var quiet = (i..<j).map { cellPeak($0) >= quietFloor }
-            var k = 0
-            while k < quiet.count {
-                guard !quiet[k] else { k += 1; continue }
-                var l = k
-                while l < quiet.count, !quiet[l] { l += 1 }
-                let insideSilence = k > 0 && l < quiet.count
-                if insideSilence, l - k < sustainedSoundCells {
-                    for c in k..<l { quiet[c] = true }
-                }
-                k = l
-            }
-            for c in i..<j { dead[c] = quiet[c - i] }
-            i = j
-        }
-        return dead
     }
 }

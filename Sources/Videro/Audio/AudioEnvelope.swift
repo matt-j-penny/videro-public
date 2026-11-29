@@ -2,13 +2,6 @@ import Accelerate
 import AVFoundation
 import Foundation
 
-struct AudioEnvelope: Sendable, Equatable {
-    let hopSeconds: Double
-    let samples: [Float]
-
-    var duration: Double { Double(samples.count) * hopSeconds }
-}
-
 enum AudioEnvelopeError: LocalizedError {
     case noAudioTrack(String)
     case readFailed(String)

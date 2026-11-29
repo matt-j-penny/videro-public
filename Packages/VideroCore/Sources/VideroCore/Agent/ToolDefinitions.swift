@@ -96,7 +96,7 @@ public struct AgentTool: @unchecked Sendable {
 public enum SharedToolDefinitions {
     public static let all: [AgentTool] = [
         getTimeline, getMedia, splitClips, removeClips, moveClips, rippleDeleteRanges, setClipProperties, setKeyframes, manageMarkers,
-        undo, getTranscript, removeWords, readSkill, addClips, insertClips, manageTracks, setProjectSettings, addTexts, updateText, addCaptions,
+        undo, getTranscript, removeWords, removeSilence, checkCuts, readSkill, addClips, insertClips, manageTracks, setProjectSettings, addTexts, updateText, addCaptions,
         importMedia,
     ]
 
@@ -132,6 +132,50 @@ public enum SharedToolDefinitions {
                 "folder": ["type": "string", "description": "Optional destination folder path, e.g. 'B-roll/Sunset'. Created if missing. Omit for the project root."],
             ],
             required: ["source"]
+        )
+    )
+
+    public static let removeSilence = AgentTool(
+        name: .removeSilence,
+        description: "Remove dead air — quiet, speech-free sections — from the timeline's audio, ripple-closing the gaps. Sections come from on-device speech detection (the same spans marked red on waveforms): non-speech runs whose level sits well below the recording's own speech level, so music beds and loud ambience are never cut. Cuts linked A/V partners and honors sync lock; the whole pass is one undoable action.\n\nOmit clipIds to process the whole timeline, or pass clip IDs from get_timeline to process only those clips. A scoped selection must include audio from exactly one track, and all selected clips must share one track or belong to one linked A/V unit. By default, this uses the current Minimum Pause and Speech Padding controls. Pass either optional value as a one-shot override without changing those controls. Use this to tighten pacing (long pauses, dead space between takes) before or instead of word-level edits: remove_silence handles pauses, remove_words handles fillers and flubbed lines. No transcript needed. If it reports no dead air, speech analysis may still be running in the background — wait a moment and retry. After cutting, run check_cuts to catch pauses speech detection missed.",
+        inputSchema: objectSchema(
+            properties: [
+                "clipIds": [
+                    "type": "array",
+                    "items": ["type": "string"],
+                    "minItems": 1,
+                    "description": "Optional timeline clip IDs from get_timeline. Restricts removal to these clips; linked A/V partners are cut with them. Include audio clips from exactly one track, and select clips from one track or one link group. Omit to process the whole timeline.",
+                ],
+                "minimumPauseSeconds": [
+                    "type": "number",
+                    "minimum": SilenceRemovalSettings.minimumPauseRange.lowerBound,
+                    "maximum": SilenceRemovalSettings.minimumPauseRange.upperBound,
+                    "description": "Minimum quiet, speech-free pause to remove. Omit to use the current Minimum Pause control.",
+                ],
+                "speechPaddingSeconds": [
+                    "type": "number",
+                    "minimum": SilenceRemovalSettings.speechPaddingRange.lowerBound,
+                    "maximum": SilenceRemovalSettings.speechPaddingRange.upperBound,
+                    "description": "Audio to keep before and after detected speech. Omit to use the current Speech Padding control.",
+                ],
+            ],
+            required: []
+        )
+    )
+
+    public static let checkCuts = AgentTool(
+        name: .checkCuts,
+        description: "Check a cut dialogue track for bad edit points and missed pauses. Run it after remove_words, remove_silence, or any cutting pass, before calling an edit done. It measures the track's audio loudness on every frame against the recording's own levels (the same quiet threshold remove_words snaps its cuts to) and reports two lists in project frames:\n• loudCuts — edit points (trimmed clip edges) where audio is loud just before the cut ('before'), just after it ('after'), or on both sides ('both'). Speech is likely clipped mid-word there. Read the words around that frame with get_transcript, then undo and retry with different word indices; accept it only when the transcript shows the speaker ran one line straight into the next with no breath.\n• longPauses — quiet stretches at least minimumPauseSeconds long that are still on the track, as [startFrame, endFrame). Empty stretches with no clip count as quiet. Confirm with get_transcript that no word falls inside, then remove it with ripple_delete_ranges on this trackIndex, leaving about 0.1s of quiet on each side.\n\nstatus is 'clean', 'issues', or 'incomplete' when some clips' audio could not be read (unmeasuredClipIds). Read-only: it changes nothing. Each list returns at most 100 entries, with totalLoudCuts/totalLongPauses when capped.",
+        inputSchema: objectSchema(
+            properties: [
+                "trackIndex": ["type": "integer", "description": "Audio track to check, from get_timeline. Omit to check the first audio track with clips; the result names the track checked."],
+                "minimumPauseSeconds": [
+                    "type": "number",
+                    "minimum": SilenceRemovalSettings.minimumPauseRange.lowerBound,
+                    "maximum": SilenceRemovalSettings.minimumPauseRange.upperBound,
+                    "description": "Shortest quiet stretch to report. Omit to use the current Minimum Pause control.",
+                ],
+            ]
         )
     )
 

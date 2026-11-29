@@ -1,16 +1,18 @@
-struct SilenceRemovalSettings: Equatable, Sendable {
-    static let minimumPauseRange = 0.25...3.0
-    static let speechPaddingRange = 0.0...0.5
+import Foundation
 
-    static let `default` = SilenceRemovalSettings(
+public struct SilenceRemovalSettings: Equatable, Sendable {
+    public static let minimumPauseRange = 0.25...3.0
+    public static let speechPaddingRange = 0.0...0.5
+
+    public static let `default` = SilenceRemovalSettings(
         uncheckedMinimumPauseSeconds: 0.5,
         uncheckedSpeechPaddingSeconds: 0.15
     )
 
-    let minimumPauseSeconds: Double
-    let speechPaddingSeconds: Double
+    public let minimumPauseSeconds: Double
+    public let speechPaddingSeconds: Double
 
-    init?(minimumPauseSeconds: Double, speechPaddingSeconds: Double) {
+    public init?(minimumPauseSeconds: Double, speechPaddingSeconds: Double) {
         guard minimumPauseSeconds.isFinite,
               speechPaddingSeconds.isFinite,
               Self.minimumPauseRange.contains(minimumPauseSeconds),
@@ -27,11 +29,11 @@ struct SilenceRemovalSettings: Equatable, Sendable {
     }
 }
 
-enum SilenceRemovalPlanner {
-    static func removableMask(
+public enum SilenceRemovalPlanner {
+    public static func removableMask(
         from quietNonSpeechMask: [Bool],
         settings: SilenceRemovalSettings,
-        cellDuration: Double = VoiceActivity.chunkDuration
+        cellDuration: Double = SpeechActivity.chunkDuration
     ) -> [Bool] {
         guard !quietNonSpeechMask.isEmpty, cellDuration.isFinite, cellDuration > 0 else { return [] }
         let minimumCells = cellCount(
@@ -68,12 +70,12 @@ enum SilenceRemovalPlanner {
 
     /// Clip-visible removable ranges in source-frame coordinates. These are the source of truth
     /// for both timeline shading and removal, including unpadded exposed clip edges.
-    static func visibleRemovableRanges(
+    public static func visibleRemovableRanges(
         from removableMask: [Bool],
         visibleSourceRange: Range<Double>,
         framesPerSecond: Int,
         settings: SilenceRemovalSettings,
-        cellDuration: Double = VoiceActivity.chunkDuration
+        cellDuration: Double = SpeechActivity.chunkDuration
     ) -> [Range<Double>] {
         let cellFrames = cellDuration * Double(max(1, framesPerSecond))
         guard cellFrames.isFinite, cellFrames > 0,
@@ -153,5 +155,66 @@ enum SilenceRemovalPlanner {
         let count = (seconds / cellDuration).rounded(.up)
         guard count.isFinite, count < Double(maximum) else { return maximum }
         return max(0, Int(count))
+    }
+}
+
+/// Removable cells for a multicam mic: a cell is dead air only when every usable mic is quiet there.
+public enum DeadAirMaskResolver {
+    /// A clip's removable cells: its own media's, or the group's for a multicam mic.
+    public static func removableMask(
+        for clip: Clip,
+        multicamGroups: [MulticamSource],
+        settings: SilenceRemovalSettings,
+        quietMaskForMedia: (String) throws -> [Bool]?
+    ) rethrows -> [Bool]? {
+        if let group = clip.multicamGroupId.flatMap({ id in multicamGroups.first { $0.id == id } }) {
+            return try mask(for: clip, in: group, settings: settings, quietMaskForMedia: quietMaskForMedia)
+        }
+        return try quietMaskForMedia(clip.mediaRef).map { SilenceRemovalPlanner.removableMask(from: $0, settings: settings) }
+    }
+
+    public static func mask(
+        for clip: Clip,
+        in group: MulticamSource,
+        settings: SilenceRemovalSettings,
+        quietMaskForMedia: (String) throws -> [Bool]?
+    ) rethrows -> [Bool]? {
+        guard let member = group.member(mediaRef: clip.mediaRef),
+              clip.mediaType == .audio else { return nil }
+
+        let microphones = group.mics
+        guard !microphones.isEmpty else { return nil }
+        let cellSeconds = SpeechActivity.chunkDuration
+        var alignedMasks: [(values: [Bool], offset: Int)] = []
+        alignedMasks.reserveCapacity(microphones.count)
+        for microphone in microphones {
+            guard let values = try quietMaskForMedia(microphone.mediaRef),
+                  !values.isEmpty else { return nil }
+            let offset = Int((microphone.sync.offsetSeconds / cellSeconds).rounded())
+            alignedMasks.append((values, offset))
+        }
+
+        let count = alignedMasks.reduce(0) { max($0, $1.values.count + $1.offset) }
+        var groupMask = [Bool](repeating: true, count: count)
+        for i in 0..<count {
+            for mask in alignedMasks {
+                let sourceIndex = i - mask.offset
+                if mask.values.indices.contains(sourceIndex), !mask.values[sourceIndex] {
+                    groupMask[i] = false
+                    break
+                }
+            }
+        }
+
+        let shift = Int((member.sync.offsetSeconds / cellSeconds).rounded())
+        let memberMask: [Bool]
+        if shift > 0 {
+            memberMask = Array(groupMask.dropFirst(shift))
+        } else if shift < 0 {
+            memberMask = [Bool](repeating: false, count: -shift) + groupMask
+        } else {
+            memberMask = groupMask
+        }
+        return SilenceRemovalPlanner.removableMask(from: memberMask, settings: settings)
     }
 }

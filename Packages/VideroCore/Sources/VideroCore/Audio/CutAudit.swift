@@ -1,29 +1,34 @@
 import Foundation
 
 /// Checks a cut dialogue track for edit points in loud audio and pauses left behind.
-enum CutAudit {
-    enum Frame: Equatable, Sendable {
+public enum CutAudit {
+    public enum Frame: Equatable, Sendable {
         case gap
         case unmeasured
         case level(Float)
     }
 
-    enum LoudSide: String, Sendable {
+    public enum LoudSide: String, Sendable {
         case before, after, both
     }
 
-    struct LoudCut: Equatable, Sendable {
-        let frame: Int
-        let side: LoudSide
+    public struct LoudCut: Equatable, Sendable {
+        public let frame: Int
+        public let side: LoudSide
+
+        public init(frame: Int, side: LoudSide) {
+            self.frame = frame
+            self.side = side
+        }
     }
 
-    struct Report: Equatable, Sendable {
-        let loudCuts: [LoudCut]
-        let pauses: [FrameRange]
+    public struct Report: Equatable, Sendable {
+        public let loudCuts: [LoudCut]
+        public let pauses: [FrameRange]
     }
 
     /// `frames` covers timeline frames from 0; `cutFrames` are edit points where one side was trimmed.
-    static func audit(frames: [Frame], cutFrames: [Int], minimumPauseFrames: Int) -> Report? {
+    public static func audit(frames: [Frame], cutFrames: [Int], minimumPauseFrames: Int) -> Report? {
         let measured = frames.compactMap { frame -> Float? in
             if case .level(let value) = frame { return value }
             return nil

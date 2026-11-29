@@ -111,7 +111,7 @@ struct MulticamTests {
         )!
         var group = MulticamSource(name: "Podcast", members: [
             .init(mediaRef: "host", kind: .mic, angleLabel: "host",
-                  sync: .init(offsetSeconds: VoiceActivity.chunkDuration, confidence: 1)),
+                  sync: .init(offsetSeconds: SpeechActivity.chunkDuration, confidence: 1)),
             .init(mediaRef: "guest", kind: .mic, angleLabel: "guest",
                   sync: .init(offsetSeconds: 0, confidence: 1)),
         ])

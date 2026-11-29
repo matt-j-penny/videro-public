@@ -6,35 +6,9 @@ import SpeechVAD
 /// Silero VAD speech detection; results cache as JSON sidecars keyed to the source file (AudioEnhancer's scheme).
 enum VoiceActivity {
     static let cache = DiskCache(named: "AudioAnalysis")
-    static let chunkDuration = Double(chunkSize) / Double(sampleRate)
-    private static let sampleRate = 16_000
-    private static let chunkSize = 512
+    private static let sampleRate = SpeechActivity.sampleRate
 
-    struct Span: Codable {
-        let start: Double
-        let end: Double
-    }
-
-    struct Analysis: Codable {
-        /// Number of 32 ms VAD cells spanning the full source duration.
-        let chunkCount: Int
-        /// Speech spans in source seconds.
-        let segments: [Span]
-
-        /// Per-cell speech flags; index maps uniformly onto the source duration.
-        var mask: [Bool] {
-            var mask = [Bool](repeating: false, count: chunkCount)
-            for span in segments {
-                let lo = max(0, Int(span.start / VoiceActivity.chunkDuration))
-                let hi = min(chunkCount, Int((span.end / VoiceActivity.chunkDuration).rounded(.up)))
-                guard lo < hi else { continue }
-                for i in lo..<hi { mask[i] = true }
-            }
-            return mask
-        }
-    }
-
-    static func analysis(for sourceURL: URL, mediaRef: String) async throws -> Analysis {
+    static func analysis(for sourceURL: URL, mediaRef: String) async throws -> SpeechActivity.Analysis {
         if let cached = cachedAnalysis(for: sourceURL, mediaRef: mediaRef) { return cached }
         #if BUNDLED_SPEECH
         try await pipelineGate.wait()
@@ -61,8 +35,8 @@ enum VoiceActivity {
         private var model: SileroVADModel?
         private var modelLoadFailure: (any Error)?
 
-        func analyze(samples: [Float]) async throws -> Analysis {
-            guard !samples.isEmpty else { return Analysis(chunkCount: 0, segments: []) }
+        func analyze(samples: [Float]) async throws -> SpeechActivity.Analysis {
+            guard !samples.isEmpty else { return SpeechActivity.Analysis(chunkCount: 0, segments: []) }
             try await MLXRuntime.beginInference()
             defer { MLXRuntime.endInference() }
 
@@ -84,13 +58,13 @@ enum VoiceActivity {
             }
             let chunkCount = (samples.count + SileroVADModel.chunkSize - 1) / SileroVADModel.chunkSize
             let segments = try detectSpeech(vad: vad, samples: samples)
-            return Analysis(
+            return SpeechActivity.Analysis(
                 chunkCount: chunkCount,
                 segments: segments
             )
         }
 
-        private func detectSpeech(vad: SileroVADModel, samples: [Float]) throws -> [Span] {
+        private func detectSpeech(vad: SileroVADModel, samples: [Float]) throws -> [SpeechActivity.Span] {
             vad.resetState()
             var probabilities: [Float] = []
             for offset in stride(from: 0, to: samples.count, by: SileroVADModel.chunkSize) {
@@ -108,7 +82,7 @@ enum VoiceActivity {
                 config: config, sampleRate: SileroVADModel.sampleRate, framesPerChunk: probabilities.count
             )
             return pipeline.binarize(probs: probabilities).map {
-                Span(start: Double($0.startTime), end: Double($0.endTime))
+                SpeechActivity.Span(start: Double($0.startTime), end: Double($0.endTime))
             }
         }
     }
@@ -118,9 +92,9 @@ enum VoiceActivity {
     private static let pipelineGate = AsyncSemaphore(value: 2)
     #endif
 
-    static func cachedAnalysis(for sourceURL: URL, mediaRef: String) -> Analysis? {
+    static func cachedAnalysis(for sourceURL: URL, mediaRef: String) -> SpeechActivity.Analysis? {
         guard let data = try? Data(contentsOf: analysisURL(for: sourceURL, mediaRef: mediaRef)) else { return nil }
-        return try? JSONDecoder().decode(Analysis.self, from: data)
+        return try? JSONDecoder().decode(SpeechActivity.Analysis.self, from: data)
     }
 
     static func isDamagedMedia(_ error: Error) -> Bool {
@@ -135,7 +109,7 @@ enum VoiceActivity {
         return nsError.domain == AVFoundationErrorDomain && nsError.code == -11829
     }
 
-    private static func cache(_ analysis: Analysis, for sourceURL: URL, mediaRef: String) {
+    private static func cache(_ analysis: SpeechActivity.Analysis, for sourceURL: URL, mediaRef: String) {
         let outputURL = analysisURL(for: sourceURL, mediaRef: mediaRef)
         removeStaleCaches(for: mediaRef, keeping: outputURL)
         if let data = try? JSONEncoder().encode(analysis) {
@@ -143,8 +117,8 @@ enum VoiceActivity {
         }
     }
 
-    static func cacheNoAudioAnalysis(for sourceURL: URL, mediaRef: String) -> Analysis {
-        let analysis = Analysis(chunkCount: 0, segments: [])
+    static func cacheNoAudioAnalysis(for sourceURL: URL, mediaRef: String) -> SpeechActivity.Analysis {
+        let analysis = SpeechActivity.Analysis(chunkCount: 0, segments: [])
         cache(analysis, for: sourceURL, mediaRef: mediaRef)
         return analysis
     }

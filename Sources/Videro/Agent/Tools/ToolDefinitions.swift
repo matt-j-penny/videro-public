@@ -353,48 +353,8 @@ enum ToolDefinitions {
         SharedToolDefinitions.undo,
         SharedToolDefinitions.getTranscript,
         SharedToolDefinitions.removeWords,
-        AgentTool(
-            name: .removeSilence,
-            description: "Remove dead air — quiet, speech-free sections — from the timeline's audio, ripple-closing the gaps. Sections come from on-device speech detection (the same spans marked red on waveforms): non-speech runs whose level sits well below the recording's own speech level, so music beds and loud ambience are never cut. Cuts linked A/V partners and honors sync lock; the whole pass is one undoable action.\n\nOmit clipIds to process the whole timeline, or pass clip IDs from get_timeline to process only those clips. A scoped selection must include audio from exactly one track, and all selected clips must share one track or belong to one linked A/V unit. By default, this uses the current Minimum Pause and Speech Padding controls. Pass either optional value as a one-shot override without changing those controls. Use this to tighten pacing (long pauses, dead space between takes) before or instead of word-level edits: remove_silence handles pauses, remove_words handles fillers and flubbed lines. No transcript needed. If it reports no dead air, speech analysis may still be running in the background — wait a moment and retry. After cutting, run check_cuts to catch pauses speech detection missed.",
-            inputSchema: objectSchema(
-                properties: [
-                    "clipIds": [
-                        "type": "array",
-                        "items": ["type": "string"],
-                        "minItems": 1,
-                        "description": "Optional timeline clip IDs from get_timeline. Restricts removal to these clips; linked A/V partners are cut with them. Include audio clips from exactly one track, and select clips from one track or one link group. Omit to process the whole timeline.",
-                    ],
-                    "minimumPauseSeconds": [
-                        "type": "number",
-                        "minimum": SilenceRemovalSettings.minimumPauseRange.lowerBound,
-                        "maximum": SilenceRemovalSettings.minimumPauseRange.upperBound,
-                        "description": "Minimum quiet, speech-free pause to remove. Omit to use the current Minimum Pause control.",
-                    ],
-                    "speechPaddingSeconds": [
-                        "type": "number",
-                        "minimum": SilenceRemovalSettings.speechPaddingRange.lowerBound,
-                        "maximum": SilenceRemovalSettings.speechPaddingRange.upperBound,
-                        "description": "Audio to keep before and after detected speech. Omit to use the current Speech Padding control.",
-                    ],
-                ],
-                required: []
-            )
-        ),
-        AgentTool(
-            name: .checkCuts,
-            description: "Check a cut dialogue track for bad edit points and missed pauses. Run it after remove_words, remove_silence, or any cutting pass, before calling an edit done. It measures the track's audio loudness on every frame against the recording's own levels (the same quiet threshold remove_words snaps its cuts to) and reports two lists in project frames:\n• loudCuts — edit points (trimmed clip edges) where audio is loud just before the cut ('before'), just after it ('after'), or on both sides ('both'). Speech is likely clipped mid-word there. Read the words around that frame with get_transcript, then undo and retry with different word indices; accept it only when the transcript shows the speaker ran one line straight into the next with no breath.\n• longPauses — quiet stretches at least minimumPauseSeconds long that are still on the track, as [startFrame, endFrame). Empty stretches with no clip count as quiet. Confirm with get_transcript that no word falls inside, then remove it with ripple_delete_ranges on this trackIndex, leaving about 0.1s of quiet on each side.\n\nstatus is 'clean', 'issues', or 'incomplete' when some clips' audio could not be read (unmeasuredClipIds). Read-only: it changes nothing. Each list returns at most 100 entries, with totalLoudCuts/totalLongPauses when capped.",
-            inputSchema: objectSchema(
-                properties: [
-                    "trackIndex": ["type": "integer", "description": "Audio track to check, from get_timeline. Omit to check the first audio track with clips; the result names the track checked."],
-                    "minimumPauseSeconds": [
-                        "type": "number",
-                        "minimum": SilenceRemovalSettings.minimumPauseRange.lowerBound,
-                        "maximum": SilenceRemovalSettings.minimumPauseRange.upperBound,
-                        "description": "Shortest quiet stretch to report. Omit to use the current Minimum Pause control.",
-                    ],
-                ]
-            )
-        ),
+        SharedToolDefinitions.removeSilence,
+        SharedToolDefinitions.checkCuts,
         AgentTool(
             name: .analyzeGaze,
             description: "Measure where the speaker on a webcam track is facing — toward the camera, or away toward their screen, notes, or off frame — across the timeline. Use it to decide when a screencast should switch to a full-screen webcam. It samples the webcam twice a second with on-device face detection and reads each frame's head yaw and pitch.\n\nCalibration is required: cameraFrames is a range where the speaker clearly talks into the camera, and screenFrames a range where they clearly look at their screen. Each pose is judged on the line between those two: on the camera's half it is a camera look (tilting further from the screen still counts), past halfway it is the screen, and more than 20° off the line is looking elsewhere — the last two are reported as 'away'.\n\nIt measures the head, not the eyes. Sustained screen work and camera talk separate well; quick glances made with the eyes alone, and looking up into the lens with the head still tipped down, are missed. Use cameraLooks and their cameraShare for stretches rather than trusting single frames.\n\nReturns, in project frames: cameraLooks — stretches of at least minimumSeconds (default 5) facing the camera, allowing glances away of up to 1 second, each with cameraShare; runs — every [startFrame, endFrame, 'camera'|'away'|'noFace'] stretch, at most 400 with totalRuns when capped; the share of camera, away, and noFace; the calibration (camera and screen head poses in degrees, their separation, and a warning when they are too close to separate); and unmeasuredClipIds for clips whose video could not be read. Confirm with get_transcript before changing a layout. Read-only; long timelines take a while.",

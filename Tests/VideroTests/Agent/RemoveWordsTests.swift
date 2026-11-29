@@ -191,7 +191,7 @@ struct RemoveSilenceParamTests {
             speechPaddingSeconds: 0.2
         ))
 
-        let parsed = try ToolExecutor.parseSilenceRemovalSettings([:], defaults: current)
+        let parsed = try SilenceTools.settings([:], defaults: current)
 
         #expect(parsed == current)
     }
@@ -202,7 +202,7 @@ struct RemoveSilenceParamTests {
             speechPaddingSeconds: 0.15
         ))
 
-        let parsed = try ToolExecutor.parseSilenceRemovalSettings(
+        let parsed = try SilenceTools.settings(
             ["minimumPauseSeconds": 1.0],
             defaults: current
         )
@@ -212,7 +212,7 @@ struct RemoveSilenceParamTests {
     }
 
     @Test func acceptsClipScopeWithoutChangingSettings() throws {
-        let parsed = try ToolExecutor.parseSilenceRemovalSettings(
+        let parsed = try SilenceTools.settings(
             ["clipIds": ["clip-1"]],
             defaults: .default
         )
@@ -222,19 +222,19 @@ struct RemoveSilenceParamTests {
 
     @Test func rejectsInvalidValuesAndUnknownKeys() {
         #expect(throws: ToolError.self) {
-            _ = try ToolExecutor.parseSilenceRemovalSettings(
+            _ = try SilenceTools.settings(
                 ["minimumPauseSeconds": 0.1],
                 defaults: .default
             )
         }
         #expect(throws: ToolError.self) {
-            _ = try ToolExecutor.parseSilenceRemovalSettings(
+            _ = try SilenceTools.settings(
                 ["speechPaddingSeconds": "lots"],
                 defaults: .default
             )
         }
         #expect(throws: ToolError.self) {
-            _ = try ToolExecutor.parseSilenceRemovalSettings(
+            _ = try SilenceTools.settings(
                 ["persist": true],
                 defaults: .default
             )
