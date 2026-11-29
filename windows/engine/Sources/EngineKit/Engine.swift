@@ -10,6 +10,8 @@ public struct Engine {
     var edited = false
     /// The last get_transcript, so remove_words can check its word indices still apply.
     var lastTranscriptSession: TranscriptSession?
+    /// The editor's Ripple Timeline Markers setting, which agent ripple edits follow.
+    var ripplesMarkers = true
     /// Where callbacks such as text measurement go while a request is handled.
     let host: HostLink
 
@@ -118,6 +120,21 @@ public struct Engine {
                                     transcriptDirectory: URL(fileURLWithPath: transcriptDirectory, isDirectory: true),
                                     skillDirectories: (request.skillDirectories ?? []).map { URL(fileURLWithPath: $0, isDirectory: true) },
                                     requestId: request.id)
+            case "addMarker", "updateMarker", "moveMarker", "deleteMarkers", "markerRequests", "markerRequestProgress":
+                return try handleMarkerCommand(request)
+            case "setRipplesMarkers":
+                guard let ripplesMarkers = request.ripplesMarkers else {
+                    throw EngineError(code: "invalid_request", message: "setRipplesMarkers requires ripplesMarkers")
+                }
+                self.ripplesMarkers = ripplesMarkers
+                return EngineResponse(id: request.id, ok: true)
+            case "parseTimecodes":
+                guard let fps = request.fps, fps > 0, let texts = request.texts, texts.count <= 10_000 else {
+                    throw EngineError(code: "invalid_request", message: "parseTimecodes requires fps > 0 and at most 10000 texts")
+                }
+                var response = EngineResponse(id: request.id, ok: true)
+                response.frames = texts.map { parseTimecode($0, fps: fps) }
+                return response
             case "undo":
                 return try restore(history.undo().map { ($0.before, $0.timelineId, $0.actionName) }, requestId: request.id)
             case "redo":
@@ -246,7 +263,8 @@ public struct Engine {
                         Self.summary(of: clip, in: timeline, entry: entries[clip.mediaRef], projectURL: url)
                     }
                 )
-            }
+            },
+            markers: timeline.markers.sorted(by: TimelineMarker.displayOrder)
         )
     }
 
@@ -326,8 +344,9 @@ public struct Engine {
     }
 
     /// Snaps `position` (with `probes` offsets) the way the Mac timeline does, against everything not being dragged.
-    private func snapped(
-        _ position: Int, probes: [Int], in timeline: Timeline, excluding: Set<String>, request: SnapRequest?
+    func snapped(
+        _ position: Int, probes: [Int], in timeline: Timeline, excluding: Set<String>, excludingMarkerId: String? = nil,
+        request: SnapRequest?
     ) -> (position: Int, reply: SnapReply?) {
         guard let request, request.pixelsPerFrame > 0, request.pixelsPerFrame.isFinite else { return (position, nil) }
         let targets = SnapEngine.collectTargets(
@@ -335,7 +354,7 @@ public struct Engine {
             playheadFrame: request.playheadFrame,
             excludeClipIds: excluding,
             includePlayhead: true,
-            markerFrames: Array(Set(timeline.markers.flatMap(\.snapFrames))).sorted()
+            markerFrames: Array(Set(timeline.markers.filter { $0.id != excludingMarkerId }.flatMap(\.snapFrames))).sorted()
         )
         var state = SnapEngine.SnapState(currentlySnappedTo: request.snappedTo, currentProbeOffset: request.probeOffset ?? 0)
         guard let snap = SnapEngine.findSnap(
@@ -507,7 +526,7 @@ public struct Engine {
         return (Double(w) / Double(h)) / (Double(timeline.width) / Double(timeline.height))
     }
 
-    private func timeline(_ id: String) throws -> Timeline {
+    func timeline(_ id: String) throws -> Timeline {
         guard let file else { throw EngineError(code: "no_project", message: "Open a project first") }
         guard let timeline = file.timelines.first(where: { $0.id == id }) else {
             throw EngineError(code: "timeline_not_found", message: "No timeline \(id)")

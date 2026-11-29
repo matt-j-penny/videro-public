@@ -46,7 +46,7 @@ extension Engine {
             multicamGroups: file?.multicamGroups ?? [],
             media: manifest.entries.map(MediaInfo.init(entry:)),
             manifest: manifest,
-            ripplesMarkers: true
+            ripplesMarkers: ripplesMarkers
         )
     }
 
@@ -105,18 +105,15 @@ extension Engine {
         case .manageMarkers:
             let change = try MarkerTools.change(project, args)
             var receipt: TimelineMarkerChangeReceipt?
-            var markerError: Error?
-            var response = try edit(timelineId: project.timeline.id, actionName: change.actionName, requestId: requestId) { timeline in
-                do {
-                    receipt = try timeline.changeMarkers(
-                        creates: change.creates, updates: change.updates, deleteIds: change.deleteIds,
-                        defaultName: { "Marker \($0)" }
-                    )
-                } catch {
-                    markerError = error
+            var response: EngineResponse
+            do {
+                response = try changeMarkers(timelineId: project.timeline.id, actionName: change.actionName, requestId: requestId,
+                                             creates: change.creates, updates: change.updates, deleteIds: change.deleteIds) {
+                    receipt = $0
                 }
+            } catch let error as TimelineMarkerValidationError {
+                throw MarkerTools.refusal(error)
             }
-            if let markerError { throw MarkerTools.refusal(markerError) }
             response.toolResult = AgentToolReply(text: MarkerTools.reply(receipt!), isError: false)
             return response
         case .undo:

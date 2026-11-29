@@ -42,6 +42,16 @@ public struct EngineRequest: Decodable, Sendable {
     /// appendChat and deleteChat: the chat, and the messages to add.
     public var chatId: String?
     public var messages: [ChatSummary.Message]?
+    /// updateMarker: the marker's new values, keyed by its id.
+    public var marker: TimelineMarker?
+    public var markerId: String?
+    public var markerIds: [String]?
+    /// moveMarker: `frame` is the marker's new end rather than its new start (Alt-drag).
+    public var movingEnd: Bool?
+    /// setRipplesMarkers: whether ripple edits move markers after the edit point.
+    public var ripplesMarkers: Bool?
+    /// parseTimecodes: what the user typed.
+    public var texts: [String]?
 }
 
 public enum ClipProperty: String, Decodable, Sendable {
@@ -101,6 +111,14 @@ public struct EngineResponse: Encodable, Sendable {
     public var toolResult: AgentToolReply?
     /// callTool failed with transcripts_required: transcribe these, then call again.
     public var transcriptsNeeded: [TranscriptJob]?
+    /// addMarker: the marker created.
+    public var markerId: String?
+    /// parseTimecodes: frames, nil where the text is not a timecode.
+    public var frames: [Int?]?
+    /// markerRequests: the open markers with comments and the agent prompt asking for them.
+    public var markerRequests: MarkerRequests?
+    /// markerRequestProgress: share of the run's markers no longer open.
+    public var progress: Double?
 
     static func failure(_ id: Int?, _ error: EngineError) -> EngineResponse {
         EngineResponse(id: id, ok: false, error: error.code, message: error.message)
@@ -148,6 +166,13 @@ public struct TimelineSummary: Encodable, Sendable {
     public var outputColorSpace: String
     public var outputColorSpaceName: String
     public var tracks: [TrackSummary]
+    /// In display order.
+    public var markers: [TimelineMarker]
+}
+
+public struct MarkerRequests: Encodable, Sendable {
+    public var markerIds: [String]
+    public var prompt: String
 }
 
 public struct TrackSummary: Encodable, Sendable {

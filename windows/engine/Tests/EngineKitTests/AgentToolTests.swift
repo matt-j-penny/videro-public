@@ -156,6 +156,17 @@ struct AgentToolTests {
         #expect(bad.toolResult?.isError == true && bad.editState?.undoActionName == "Add Marker (Agent)")
     }
 
+    @Test(arguments: [(true, 70), (false, 100)])
+    func rippleDeletesMoveMarkersOnlyWithTheRippleMarkersSetting(ripples: Bool, frame: Int) throws {
+        var fixture = try Fixture()
+        defer { fixture.remove() }
+        _ = fixture.engine.handle(line: Fixture.line(["id": 2, "command": "setRipplesMarkers", "ripplesMarkers": ripples]))
+        _ = fixture.call("manage_markers", ["action": "create", "startFrame": 100])
+        let cut = fixture.call("ripple_delete_ranges", ["trackIndex": 0, "ranges": [[0, 30]]])
+        #expect(cut.toolResult?.isError == false, "\(cut.toolResult?.text ?? "")")
+        #expect(cut.project?.timelines[0].markers.map(\.startFrame) == [frame])
+    }
+
     private static let portraitVideo = MediaManifestEntry(
         id: "v", name: "Shot.mov", type: .video, source: .external(absolutePath: "/missing/Shot.mov"), duration: 4,
         sourceWidth: 1080, sourceHeight: 1920, sourceFPS: 25, hasAudio: true
