@@ -21,6 +21,8 @@ const NOISE_FLOOR_DB: f32 = -50.0;
 const ONSET: f32 = 0.5;
 const MIN_SPEECH_SECONDS: f32 = 0.25;
 const MIN_SILENCE_SECONDS: f32 = 0.1;
+/// Sherpa's C API swaps 0 for its own defaults; 16 samples is under one window, so each window decides alone.
+const SHORTEST_DURATION: f32 = 0.001;
 /// Speech runs longer than this would make sherpa raise its threshold; no real run gets near it.
 const NEVER_SPLIT_SECONDS: f32 = 100_000.0;
 const MAX_CACHED: usize = 16;
@@ -215,8 +217,8 @@ impl Detector {
             silero_vad: SileroVadModelConfig {
                 model: Some(model.to_string_lossy().into_owned()),
                 threshold: ONSET,
-                min_silence_duration: 0.0,
-                min_speech_duration: 0.0,
+                min_silence_duration: SHORTEST_DURATION,
+                min_speech_duration: SHORTEST_DURATION,
                 window_size: VAD_WINDOW as i32,
                 max_speech_duration: NEVER_SPLIT_SECONDS,
             },
@@ -251,13 +253,14 @@ impl Detector {
 }
 
 /// The Mac's VADPipeline.binarize with Silero defaults, from sherpa's per-window decisions. Sherpa confirms
-/// speech one window after the first window over the onset, so each run starts a window earlier.
+/// speech one window after the first window over the onset and ends it one window after the first under the
+/// offset, so each run moves a window earlier.
 fn speech_spans(flags: &[bool]) -> Vec<Span> {
     let n = flags.len();
     if n == 0 {
         return Vec::new();
     }
-    let speech: Vec<bool> = (0..n).map(|i| flags[i] || flags.get(i + 1) == Some(&true)).collect();
+    let speech: Vec<bool> = (0..n).map(|i| flags.get(i + 1).map_or(flags[i], |&next| next)).collect();
     let chunk = VAD_WINDOW as f32 / RATE as f32;
     let frame = (n as f32 * chunk) / n as f32;
     let mut runs: Vec<(f32, f32)> = Vec::new();
@@ -403,7 +406,7 @@ mod tests {
     }
 
     #[test]
-    fn speech_runs_start_a_window_early_and_follow_the_mac_duration_rules() {
+    fn speech_runs_move_a_window_earlier_and_follow_the_mac_duration_rules() {
         let window = VAD_WINDOW as f32 / RATE as f32;
         let mut flags = vec![false; 100];
         flags[10..30].fill(true);
@@ -412,7 +415,7 @@ mod tests {
         let spans = speech_spans(&flags);
         assert_eq!(spans.len(), 1, "{spans:?}");
         assert!((spans[0].start - (9.0 * window) as f64).abs() < 1e-6);
-        assert!((spans[0].end - (40.0 * window) as f64).abs() < 1e-6);
+        assert!((spans[0].end - (39.0 * window) as f64).abs() < 1e-6);
 
         let mut open = vec![false; 20];
         open[5..].fill(true);
