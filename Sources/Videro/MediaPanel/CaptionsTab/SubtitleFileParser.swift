@@ -1,13 +1,6 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// A subtitle cue timed in timeline seconds, with markup already stripped.
-struct SubtitleCue: Equatable, Sendable {
-    var text: String
-    var startSeconds: Double
-    var endSeconds: Double
-}
-
 /// Parses SRT and WebVTT subtitle files into plain-text cues.
 enum SubtitleFileParser {
     enum Format: Sendable {

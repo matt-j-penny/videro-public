@@ -424,7 +424,6 @@ enum AppTheme {
     }
 
     enum ComponentSize {
-        static let captionPreviewMaxTextWidthRatio: CGFloat = 0.9
         static let toolImagePreviewMaxHeight: CGFloat = 50
         static let projectCardWidth: CGFloat = 150
         static let projectCardHeight: CGFloat = 120
@@ -511,11 +510,9 @@ enum AppTheme {
     }
 
     enum Caption {
-        static let defaultFontSize: Double = 48
         static let centerSnapValue: CGFloat = 0.5
         static let centerSnapThreshold: Double = 0.02
-        static let defaultCenterY: CGFloat = 0.9
-        static let defaultCenter = CGPoint(x: centerSnapValue, y: defaultCenterY)
+        static let defaultCenter = CGPoint(x: CaptionSpecBuilder.defaultCenter.x, y: CaptionSpecBuilder.defaultCenter.y)
     }
 
     enum TemplatesPanel {

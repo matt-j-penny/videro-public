@@ -57,7 +57,7 @@ struct CaptionPreviewOverlay: View {
         let naturalSize = TextLayout.naturalSize(
             content: configuration.text,
             style: configuration.style,
-            maxWidth: canvas.width * AppTheme.ComponentSize.captionPreviewMaxTextWidthRatio,
+            maxWidth: canvas.width * CaptionSpecBuilder.maxTextWidthRatio,
             canvasHeight: canvas.height
         )
         let clip = makePreviewClip(naturalSize: naturalSize)

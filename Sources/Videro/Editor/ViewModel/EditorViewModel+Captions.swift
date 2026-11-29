@@ -45,7 +45,7 @@ extension EditorViewModel {
             fontCase.apply(to: s)
         }
 
-        private var fontCase: TextStyle.FontCase {
+        var fontCase: TextStyle.FontCase {
             switch self {
             case .auto: .mixed
             case .upper: .uppercase
@@ -63,54 +63,6 @@ extension EditorViewModel {
             case .timelineChanged: "The timeline changed while captions were being prepared. Try again."
             }
         }
-    }
-
-    /// Returns text clip ids in the clip's caption group, or the clip's id if none.
-    func captionGroupTextClipIds(for clipId: String) -> [String] {
-        guard let clip = clipFor(id: clipId), let group = clip.captionGroupId else { return [clipId] }
-        let ids = captionGroupTextClipIds(groupId: group)
-        return ids.isEmpty ? [clipId] : ids
-    }
-
-    /// Text clip ids in a caption group, in timeline order. Empty if the group has no text clips.
-    func captionGroupTextClipIds(groupId: String) -> [String] {
-        timeline.tracks.flatMap(\.clips)
-            .filter { $0.captionGroupId == groupId && $0.mediaType == .text }.map(\.id)
-    }
-
-    /// For each clip id, returns all text clip ids in its caption group, or just the id itself if no group.
-    /// Fast for large selections (O(timeline) instead of O(selection × timeline)).
-    func captionGroupTextClipIds(expanding clipIds: [String]) -> [String] {
-        let requested = Set(clipIds)
-        var groupByRequestedId: [String: String] = [:]
-        for track in timeline.tracks {
-            for clip in track.clips where requested.contains(clip.id) {
-                if let group = clip.captionGroupId { groupByRequestedId[clip.id] = group }
-            }
-        }
-        let groups = Set(groupByRequestedId.values)
-
-        var seen = Set<String>()
-        var result: [String] = []
-        var groupsWithText = Set<String>()
-        for track in timeline.tracks {
-            for clip in track.clips {
-                let included: Bool
-                if let group = clip.captionGroupId, groups.contains(group) {
-                    included = clip.mediaType == .text
-                    if included { groupsWithText.insert(group) }
-                } else {
-                    included = requested.contains(clip.id)
-                }
-                if included, seen.insert(clip.id).inserted { result.append(clip.id) }
-            }
-        }
-
-        for id in clipIds where !seen.contains(id) {
-            if let group = groupByRequestedId[id], groupsWithText.contains(group) { continue }
-            if seen.insert(id).inserted { result.append(id) }
-        }
-        return result
     }
 
     func captionCanTranscribe(_ clip: Clip) -> Bool {
@@ -148,50 +100,38 @@ extension EditorViewModel {
     }
 
     @discardableResult
-    func generateCaptions(
-        for request: CaptionRequest,
-        applying mutation: (@MainActor (@MainActor () -> [String]) async throws -> [String])? = nil
-    ) async throws -> [String] {
+    func generateCaptions(for request: CaptionRequest) async throws -> [String] {
         let prepared = try await prepareTranscript(for: request)
-        let targets = prepared.targets
-        let results = prepared.results
         let preparationTimeline = prepared.timeline
-
-        let animation: TextAnimation? = request.animation.isActive ? request.animation : nil
         let input = CaptionSpecBuilder.Input(
-            targets: targets.compactMap { target in
-                results[target.clip.mediaRef].map {
-                    CaptionSpecBuilder.Target(
-                        clip: target.clip,
-                        result: $0
-                    )
-                }
+            targets: prepared.targets.compactMap { target in
+                prepared.results[target.clip.mediaRef].map { CaptionSpecBuilder.Target(clip: target.clip, result: $0) }
             },
             fps: preparationTimeline.fps,
             timelineEndFrame: preparationTimeline.totalFrames,
             canvasWidth: preparationTimeline.width,
             canvasHeight: preparationTimeline.height,
             style: request.style,
-            center: request.center,
-            textCase: request.textCase,
+            center: (Double(request.center.x), Double(request.center.y)),
+            textCase: request.textCase.fontCase,
             maxWords: request.maxWords,
             maxCharacters: request.maxCharacters,
             gapSettings: request.gapSettings,
-            animation: animation
+            animation: request.animation.isActive ? request.animation : nil
         )
-        let specs = try await CaptionSpecBuilder.build(input)
+        let specs = try await Self.captionSpecs(input)
         try Task.checkCancellation()
-        guard captionPreparationIsCurrent(
-            timelineId: prepared.timelineId,
-            snapshot: preparationTimeline
-        ) else {
+        guard captionPreparationIsCurrent(timelineId: prepared.timelineId, snapshot: preparationTimeline) else {
             throw CaptionError.timelineChanged
         }
         guard !specs.isEmpty else { return [] }
-        if let mutation {
-            return try await mutation { self.placeCaptionTrack(specs, actionName: "Generate Captions") }
-        }
         return placeCaptionTrack(specs, actionName: "Generate Captions")
+    }
+
+    /// Builds caption specs off the main actor; it measures every candidate phrase.
+    @concurrent
+    static func captionSpecs(_ input: CaptionSpecBuilder.Input) async throws -> [TextClipSpec] {
+        try CaptionSpecBuilder.build(input, measure: TextLayout.measure)
     }
 
     /// Places each subtitle asset's cues as one caption group on a new top track
@@ -217,10 +157,17 @@ extension EditorViewModel {
     func subtitleCaptionSpecs(from url: URL) async throws -> [TextClipSpec] {
         let preparationTimeline = timeline
         let cues = try await SubtitleFileParser.parseFile(at: url)
-        return try await CaptionSpecBuilder.build(
+        return try await Self.subtitleCaptionSpecs(
             cues: cues, fps: preparationTimeline.fps,
-            canvasWidth: preparationTimeline.width, canvasHeight: preparationTimeline.height,
-            style: .caption, center: AppTheme.Caption.defaultCenter
+            canvasWidth: preparationTimeline.width, canvasHeight: preparationTimeline.height
+        )
+    }
+
+    @concurrent
+    private static func subtitleCaptionSpecs(cues: [SubtitleCue], fps: Int, canvasWidth: Int, canvasHeight: Int) async throws -> [TextClipSpec] {
+        try CaptionSpecBuilder.build(
+            cues: cues, fps: fps, canvasWidth: canvasWidth, canvasHeight: canvasHeight,
+            style: .caption, center: CaptionSpecBuilder.defaultCenter, measure: TextLayout.measure
         )
     }
 
@@ -277,7 +224,9 @@ extension EditorViewModel {
         guard !Task.isCancelled,
               activeTimelineId == timelineId,
               timeline == snapshot,
-              let winner = dominantSpeechTrack(targets, results) else {
+              let winner = CaptionTranscriptMapper.dominantSpeechTrackId(
+                  targets.map { ($0.trackId, $0.clip) }, results: results, fps: snapshot.fps
+              ) else {
             return nil
         }
         targets = targets.filter { $0.trackId == winner }
@@ -336,15 +285,18 @@ extension EditorViewModel {
         let timelineSnapshot = timeline
         var targets = resolvedCaptionTargets(for: request)
         guard !targets.isEmpty else { throw CaptionError.noSource }
-        let results = try await transcribe(targets, request: request)
+        let results = try await captionTranscripts(
+            for: targets.map(\.clip), censorProfanity: request.censorProfanity, locale: request.locale
+        )
         try Task.checkCancellation()
         guard activeTimelineId == timelineId, timeline == timelineSnapshot else {
             throw CaptionError.timelineChanged
         }
         if request.autoDetect {
-            targets = dominantSpeechTrack(targets, results)
-                .map { winner in targets.filter { $0.trackId == winner } }
-                ?? []
+            targets = CaptionTranscriptMapper.dominantSpeechTrackId(
+                targets.map { ($0.trackId, $0.clip) }, results: results, fps: timelineSnapshot.fps
+            )
+            .map { winner in targets.filter { $0.trackId == winner } } ?? []
         }
         return PreparedTranscript(
             timelineId: timelineId,
@@ -377,14 +329,19 @@ extension EditorViewModel {
         let isVideo: Bool
     }
 
-    private func transcribe(_ targets: [CaptionTarget], request: CaptionRequest) async throws -> [String: TranscriptionResult] {
-        let targetClips = targets.map(\.clip)
+    /// Source transcripts by media id for the clips' audio, limited to the source spans they show.
+    /// Profanity masking and a forced locale bypass the transcript cache. Throws only when every file fails.
+    func captionTranscripts(
+        for clips: [Clip],
+        censorProfanity: Bool,
+        locale: Locale?
+    ) async throws -> [String: TranscriptionResult] {
         var seen: Set<String> = []
-        let jobs: [TranscribeJob] = targets.compactMap { t in
-            guard seen.insert(t.clip.mediaRef).inserted else { return nil }
-            guard let url = mediaResolver.resolveURL(for: t.clip.mediaRef) else { return nil }
-            let range = CaptionTranscriptMapper.sourceUnion(for: t.clip.mediaRef, clips: targetClips, fps: timeline.fps)
-            return TranscribeJob(mediaRef: t.clip.mediaRef, url: url, range: range, isVideo: captionUsesVideoAudioExtraction(for: t.clip))
+        let jobs: [TranscribeJob] = clips.compactMap { clip in
+            guard seen.insert(clip.mediaRef).inserted else { return nil }
+            guard let url = mediaResolver.resolveURL(for: clip.mediaRef) else { return nil }
+            let range = CaptionTranscriptMapper.sourceUnion(for: clip.mediaRef, clips: clips, fps: timeline.fps)
+            return TranscribeJob(mediaRef: clip.mediaRef, url: url, range: range, isVideo: captionUsesVideoAudioExtraction(for: clip))
         }
 
         let outcomes = await withTaskGroup(of: (String, Result<TranscriptionResult, Error>).self) { group in
@@ -392,11 +349,10 @@ extension EditorViewModel {
                 group.addTask {
                     do {
                         let result: TranscriptionResult
-                        if request.censorProfanity || request.locale != nil {
-                            // option variants produce different transcripts — bypass the cache
+                        if censorProfanity || locale != nil {
                             result = job.isVideo
-                                ? try await Transcription.transcribeVideoAudio(videoURL: job.url, censorProfanity: request.censorProfanity, preferredLocale: request.locale, sourceRange: job.range)
-                                : try await Transcription.transcribe(fileURL: job.url, censorProfanity: request.censorProfanity, preferredLocale: request.locale, sourceRange: job.range)
+                                ? try await Transcription.transcribeVideoAudio(videoURL: job.url, censorProfanity: censorProfanity, preferredLocale: locale, sourceRange: job.range)
+                                : try await Transcription.transcribe(fileURL: job.url, censorProfanity: censorProfanity, preferredLocale: locale, sourceRange: job.range)
                         } else {
                             result = try await TranscriptCache.shared.transcript(for: job.url, isVideo: job.isVideo, range: job.range)
                         }
@@ -424,30 +380,16 @@ extension EditorViewModel {
         return results
     }
 
-    private func dominantSpeechTrack(_ targets: [CaptionTarget], _ results: [String: TranscriptionResult]) -> String? {
-        var wordsByTrack: [String: Int] = [:]
-        for t in targets {
-            guard let result = results[t.clip.mediaRef] else { continue }
-            wordsByTrack[t.trackId, default: 0] += CaptionTranscriptMapper.spokenWordCount(in: t.clip, result: result, fps: timeline.fps)
-        }
-        return wordsByTrack.filter { $0.value > 0 }.max { $0.value < $1.value }?.key
-    }
-
     /// Nested inside an open undo transaction this coalesces into the outer group.
     @discardableResult
     func placeCaptionTrack(_ specs: [TextClipSpec], actionName: String) -> [String] {
         undo.perform(actionName) {
             let before = timeline
-            let ids = undo.withoutRegistration {
-                timeline.tracks.insert(Track(type: .video), at: 0)
-                return placeTextClips(specs, clearExistingRegions: false, refreshVisuals: false)
-            }
-            guard !ids.isEmpty else {
-                timeline = before
-                videoEngine?.refreshVisuals()
-                return []
-            }
-            registerTimelineSwap(undoState: before, redoState: timeline, actionName: actionName)
+            var next = before
+            let ids = next.placeCaptionTrack(specs, measure: TextLayout.measure)
+            guard !ids.isEmpty else { return [] }
+            timeline = next
+            registerTimelineSwap(undoState: before, redoState: next, actionName: actionName)
             notifyTimelineChanged(refreshVisuals: false)
             return ids
         }

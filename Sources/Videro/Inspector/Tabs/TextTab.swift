@@ -229,7 +229,7 @@ struct TextAnimateTab: View {
 
     private var clip: Clip { clips[0] }
     private var targetIds: [String] {
-        editor.captionGroupTextClipIds(expanding: clips.map(\.id))
+        editor.timeline.captionGroupTextClipIds(expanding: clips.map(\.id))
     }
 
     var body: some View {

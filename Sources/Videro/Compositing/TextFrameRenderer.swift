@@ -98,7 +98,7 @@ enum TextFrameRenderer {
             rect = rect.union(offset)
         }
         if style.border.enabled, style.border.width > 0 {
-            let pad = style.glyphBorderPadding(fontSize: fontSize)
+            let pad = CGFloat(style.glyphBorderPadding(renderSize: Double(fontSize)))
             rect = rect.insetBy(dx: -pad, dy: -pad)
         }
         if coversWordMotion {

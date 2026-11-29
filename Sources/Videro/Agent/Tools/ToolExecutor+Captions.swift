@@ -1,101 +1,29 @@
-import CoreGraphics
 import Foundation
 
 extension ToolExecutor {
-    private static let addCaptionsAllowedKeys: Set<String> = Set([
-        "style", "transform", "censorProfanity", "language", "animation", "highlightColor", "maxWords",
-        "maxCharacters", "trackIndex", "maximumGapSeconds", "subtitleMediaRef",
-    ])
-
     func addCaptions(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
-        try validateUnknownKeys(args, allowed: Self.addCaptionsAllowedKeys, path: "add_captions")
-
-        if args.keys.contains("subtitleMediaRef") {
-            guard let subtitleMediaRef = args.string("subtitleMediaRef"), !subtitleMediaRef.isEmpty else {
-                throw ToolError("add_captions: subtitleMediaRef must be a non-empty media asset id string.")
-            }
-            let combined = Set(args.keys).subtracting(["subtitleMediaRef"])
-            guard combined.isEmpty else {
-                throw ToolError(
-                    "add_captions: subtitleMediaRef uses the file's text, timing, and default styling as-is; "
-                    + "remove \(combined.sorted().joined(separator: ", "))."
-                )
-            }
-            return try await addCaptions(fromSubtitle: subtitleMediaRef, editor: editor)
+        let project = editor.agentProjectState
+        let request = try CaptionTools.request(project, args)
+        guard let scope = request.scope else {
+            guard case .subtitle(let mediaRef) = request.source else { throw ToolError("add_captions: nothing to caption.") }
+            return try await addCaptions(fromSubtitle: mediaRef, editor: editor)
         }
-
-        let stylePatch = try parseTextStylePatch(args, path: "add_captions")
-        var style = TextStyle.caption
-        if let stylePatch { Self.applyTextStylePatch(stylePatch, to: &style) }
-
-        let transform = try parseTextTransform(args["transform"], path: "add_captions.transform")
-        var center = AppTheme.Caption.defaultCenter
-        if let x = transform?.x { center.x = CGFloat(x) }
-        if let y = transform?.y { center.y = CGFloat(y) }
-
-        let animation = try parseTextAnimation(preset: args.string("animation"), highlightColor: args.string("highlightColor"), path: "add_captions") ?? TextAnimation()
-
-        let maxWords = try captionLimit("maxWords", from: args)
-        let maxCharacters = try captionLimit("maxCharacters", from: args)
-
-        let gapSettings: CaptionGapSettings
-        if let rawMaximumGap = args["maximumGapSeconds"] {
-            guard !isJSONBoolean(rawMaximumGap),
-                  rawMaximumGap is NSNumber || rawMaximumGap is Double || rawMaximumGap is Int,
-                  let maximumGapSeconds = args.double("maximumGapSeconds"),
-                  let parsed = CaptionGapSettings(maximumGapSeconds: maximumGapSeconds) else {
-                throw ToolError(
-                    "add_captions: maximumGapSeconds must be a finite number from "
-                    + "\(CaptionGapSettings.maximumGapRange.lowerBound) through "
-                    + "\(CaptionGapSettings.maximumGapRange.upperBound)."
-                )
-            }
-            gapSettings = parsed
-        } else {
-            gapSettings = .default
+        let timelineId = editor.activeTimelineId
+        let locale = try await Self.parseLocale(args, path: "add_captions")
+        let results = try await editor.captionTranscripts(
+            for: scope.targets(in: project), censorProfanity: request.censorProfanity, locale: locale
+        )
+        try Task.checkCancellation()
+        guard editor.captionPreparationIsCurrent(timelineId: timelineId, snapshot: project.timeline) else {
+            throw EditorViewModel.CaptionError.timelineChanged
         }
-
-        let scope = try resolveTranscriptionScope(editor, args, path: "add_captions")
-        let context = try await transcriptionContext(args, path: "add_captions")
-        var request = scope.captionRequest(in: editor)
-        request.style = style
-        request.center = center
-        request.censorProfanity = args.bool("censorProfanity") ?? false
-        request.locale = context.preferredLocale
-        request.maxWords = maxWords
-        request.maxCharacters = maxCharacters
-        request.gapSettings = gapSettings
-        request.animation = animation
-
-        let snapshot = timelineSnapshot(editor)
-        let ids = try await editor.generateCaptions(for: request, applying: { mutation in
-            editor.undo.perform("Generate Captions (Agent)") {
-                let ids = mutation()
-                if transform?.x != nil || transform?.rotation != nil
-                    || transform?.rotationX != nil || transform?.rotationY != nil {
-                    editor.commitClipProperties(clipIds: ids, actionName: "Transform Captions (Agent)") { clip in
-                        if let x = transform?.x {
-                            clip.transform.centerX = style.alignment.centerX(
-                                anchorX: x,
-                                width: clip.transform.width
-                            )
-                        }
-                        if let rotation = transform?.rotation {
-                            clip.transform.rotation = rotation
-                        }
-                        if let rotationX = transform?.rotationX {
-                            clip.transform.rotationX = rotationX
-                        }
-                        if let rotationY = transform?.rotationY {
-                            clip.transform.rotationY = rotationY
-                        }
-                    }
-                }
-                return ids
-            }
-        })
-        guard !ids.isEmpty else { throw ToolError("No speech detected to caption.") }
-        return mutationResult(editor, since: snapshot)
+        let input = try CaptionTools.specInput(project, request, transcripts: TranscriptSet(results: results, skipped: []))
+        let specs = try await EditorViewModel.captionSpecs(input)
+        try Task.checkCancellation()
+        guard editor.captionPreparationIsCurrent(timelineId: timelineId, snapshot: project.timeline) else {
+            throw EditorViewModel.CaptionError.timelineChanged
+        }
+        return apply(try CaptionTools.captionEdit(project, request, specs: specs, measure: TextLayout.measure), to: editor)
     }
 
     private func addCaptions(fromSubtitle mediaRef: String, editor: EditorViewModel) async throws -> ToolResult {
@@ -116,13 +44,5 @@ extension ToolExecutor {
         } catch let error as SubtitleFileParser.ParseError {
             throw ToolError("add_captions: \(error.localizedDescription)")
         }
-    }
-
-    private func captionLimit(_ key: String, from args: [String: Any]) throws -> Int? {
-        guard args.keys.contains(key) else { return nil }
-        guard let value = exactJSONInt(args[key]), value >= 1 else {
-            throw ToolError("add_captions: \(key) must be an integer >= 1.")
-        }
-        return value
     }
 }

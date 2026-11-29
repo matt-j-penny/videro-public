@@ -33,27 +33,27 @@ struct CaptionGroupExpansionTests {
         let e = editor()
         let ids = ["a1", "b1", "solo", "missing"]
         var seen = Set<String>()
-        let perClip = ids.flatMap { e.captionGroupTextClipIds(for: $0) }
+        let perClip = ids.flatMap { e.timeline.captionGroupTextClipIds(for: $0) }
             .filter { seen.insert($0).inserted }
-        let batch = e.captionGroupTextClipIds(expanding: ids)
+        let batch = e.timeline.captionGroupTextClipIds(expanding: ids)
         #expect(Set(batch) == Set(perClip))
         #expect(batch.count == perClip.count)
     }
 
     @Test func batchExpansionCoversWholeGroupAndDeduplicates() {
         let e = editor()
-        let batch = e.captionGroupTextClipIds(expanding: ["a1", "a2", "a1"])
+        let batch = e.timeline.captionGroupTextClipIds(expanding: ["a1", "a2", "a1"])
         #expect(batch == ["a1", "a2"])
     }
 
     @Test func groupedNonTextClipExpandsToGroupTextClipsOnly() {
         let e = editor()
-        #expect(e.captionGroupTextClipIds(expanding: ["audio"]) == ["a1", "a2"])
+        #expect(e.timeline.captionGroupTextClipIds(expanding: ["audio"]) == ["a1", "a2"])
     }
 
     @Test func ungroupedAndUnknownClipsFallBackToThemselves() {
         let e = editor()
-        #expect(e.captionGroupTextClipIds(expanding: ["solo"]) == ["solo"])
-        #expect(e.captionGroupTextClipIds(expanding: ["missing"]) == ["missing"])
+        #expect(e.timeline.captionGroupTextClipIds(expanding: ["solo"]) == ["solo"])
+        #expect(e.timeline.captionGroupTextClipIds(expanding: ["missing"]) == ["missing"])
     }
 }

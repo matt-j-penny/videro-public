@@ -28,15 +28,12 @@ struct GetTranscriptParamTests {
             Fixtures.audioTrack(id: "second-track", clips: [second]),
         ]))
 
-        let scope = try h.executor.resolveTranscriptionScope(
-            h.editor,
-            ["trackIndex": 1],
+        let scope = try TranscriptTools.scope(h.editor.agentProjectState, ["trackIndex": 1],
             path: "get_transcript"
         )
 
         #expect(scope == .track(id: "second-track"))
         #expect(scope.targets(in: h.editor.agentProjectState).map(\.id) == ["second"])
-        #expect(scope.captionRequest(in: h.editor).sourceClipIds == ["second"])
     }
 
     @Test func explicitClipScopeCanChooseNonMasterMulticamMic() throws {
@@ -68,9 +65,7 @@ struct GetTranscriptParamTests {
             masterMemberId: master.id
         )]
 
-        let scope = try h.executor.resolveTranscriptionScope(
-            h.editor,
-            ["clipId": "room"],
+        let scope = try TranscriptTools.scope(h.editor.agentProjectState, ["clipId": "room"],
             path: "get_transcript"
         )
 
@@ -123,13 +118,11 @@ struct GetTranscriptParamTests {
 
         // The linked partner shares media and timing, so both the clip and
         // the video track resolve to it instead of erroring.
-        let clipScope = try h.executor.resolveTranscriptionScope(
-            h.editor, ["clipId": "video"], path: "get_transcript"
+        let clipScope = try TranscriptTools.scope(h.editor.agentProjectState, ["clipId": "video"], path: "get_transcript"
         )
         #expect(clipScope == .clips(ids: ["audio"]))
 
-        let trackScope = try h.executor.resolveTranscriptionScope(
-            h.editor, ["trackIndex": 0], path: "get_transcript"
+        let trackScope = try TranscriptTools.scope(h.editor.agentProjectState, ["trackIndex": 0], path: "get_transcript"
         )
         #expect(trackScope == .clips(ids: ["audio"]))
     }

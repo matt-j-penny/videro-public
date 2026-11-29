@@ -10,8 +10,8 @@ private func editor(_ tracks: [Track]) -> EditorViewModel {
     return e
 }
 
-private func textSpec(start: Int, duration: Int, content: String) -> EditorViewModel.TextClipSpec {
-    EditorViewModel.TextClipSpec(
+private func textSpec(start: Int, duration: Int, content: String) -> TextClipSpec {
+    TextClipSpec(
         trackIndex: 0, startFrame: start, durationFrames: duration,
         content: content, style: TextStyle(), transform: nil
     )
@@ -26,53 +26,58 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
 
 @MainActor
 @Suite struct CaptionPlacementTests {
-    @Test func bulkNonOverwritingPlacementMutatesTimelineOnce() {
+    @Test func bulkCaptionTrackPlacementMutatesTimelineOnce() {
         let e = editor([Fixtures.videoTrack()])
         let specs = (0..<1_000).map {
             textSpec(start: $0 * 30, duration: 30, content: "caption \($0)")
         }
         let revision = e.timelineRenderRevision
 
-        let ids = e.placeTextClips(specs, clearExistingRegions: false, refreshVisuals: false)
+        let ids = e.placeCaptionTrack(specs, actionName: "Generate Captions")
 
         #expect(ids.count == specs.count)
         #expect(e.timelineRenderRevision == revision + 1)
+        #expect(e.timeline.tracks.count == 2)
         #expect(e.timeline.tracks[0].clips.map(\.startFrame) == specs.map(\.startFrame))
     }
 
     @Test func textClipsStayOnInsertedTrackWhenAClipIsOverwritten() {
-        let e = editor([Fixtures.videoTrack(clips: [Fixtures.clip(start: 0, duration: 300)])])
-        e.timeline.tracks.insert(Track(type: .video), at: 0)
+        var timeline = Fixtures.timeline(tracks: [Fixtures.videoTrack(clips: [Fixtures.clip(start: 0, duration: 300)])])
+        timeline.tracks.insert(Track(type: .video), at: 0)
 
         // spec b (same start, longer) fully covers spec a -> a is removed mid-placement.
-        let ids = e.placeTextClips([
+        let ids = timeline.placeTextClips([
             textSpec(start: 0, duration: 20, content: "a"),
             textSpec(start: 0, duration: 100, content: "b"),
             textSpec(start: 120, duration: 30, content: "c"),
-        ])
+        ], clearingRegions: true, measure: TextLayout.measure)
 
         #expect(!ids.isEmpty)
-        #expect(e.timeline.tracks.count == 2)
+        #expect(timeline.tracks.count == 2)
         // Captions track survived and holds only text clips.
-        #expect(e.timeline.tracks[0].clips.allSatisfy { $0.mediaType == .text })
-        #expect(!e.timeline.tracks[0].clips.isEmpty)
+        #expect(timeline.tracks[0].clips.allSatisfy { $0.mediaType == .text })
+        #expect(!timeline.tracks[0].clips.isEmpty)
         // Video track is untouched.
-        #expect(e.timeline.tracks[1].clips.count == 1)
-        #expect(e.timeline.tracks[1].clips[0].mediaType == .video)
+        #expect(timeline.tracks[1].clips.count == 1)
+        #expect(timeline.tracks[1].clips[0].mediaType == .video)
     }
 
     @Test func textClipPlacementNeverPrunesOtherEmptyTracks() {
-        let e = editor([
+        var timeline = Fixtures.timeline(tracks: [
             Fixtures.videoTrack(),                       // empty target
             Fixtures.videoTrack(clips: [Fixtures.clip(start: 0, duration: 100)]),
         ])
-        _ = e.placeTextClips([textSpec(start: 0, duration: 50, content: "hi")])
-        #expect(e.timeline.tracks.count == 2)
-        #expect(e.timeline.tracks[0].clips.count == 1)
+        timeline.placeTextClips([textSpec(start: 0, duration: 50, content: "hi")], clearingRegions: true, measure: TextLayout.measure)
+        #expect(timeline.tracks.count == 2)
+        #expect(timeline.tracks[0].clips.count == 1)
     }
 }
 
 @Suite struct CaptionSpecBuilderTests {
+    private func build(_ input: CaptionSpecBuilder.Input) throws -> [TextClipSpec] {
+        try CaptionSpecBuilder.build(input, measure: TextLayout.measure)
+    }
+
     private func gapTarget(
         id: String,
         startFrame: Int,
@@ -114,8 +119,8 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
             canvasWidth: 1920,
             canvasHeight: 1080,
             style: TextStyle(),
-            center: CGPoint(x: 0.5, y: 0.8),
-            textCase: .auto,
+            center: (0.5, 0.8),
+            textCase: .mixed,
             maxWords: nil,
             maxCharacters: maxCharacters,
             gapSettings: CaptionGapSettings(maximumGapSeconds: maximumGapSeconds) ?? .default,
@@ -147,15 +152,15 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
             canvasWidth: 1920,
             canvasHeight: 1080,
             style: TextStyle(),
-            center: CGPoint(x: 0.5, y: 0.8),
-            textCase: .upper,
+            center: (0.5, 0.8),
+            textCase: .uppercase,
             maxWords: nil,
             maxCharacters: nil,
             gapSettings: .default,
             animation: nil
         )
 
-        let specs = try await CaptionSpecBuilder.build(input)
+        let specs = try CaptionSpecBuilder.build(input, measure: TextLayout.measure)
         let spec = try #require(specs.first)
 
         #expect(specs.count == 1)
@@ -184,7 +189,7 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
             segments: [TranscriptionSegment(text: "one two three", start: 0, end: 0.8)]
         )
 
-        let specs = try await CaptionSpecBuilder.build(input(
+        let specs = try build(input(
             targets: [.init(clip: clip, result: result)],
             maxCharacters: 7
         ))
@@ -204,7 +209,7 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
         expectedFirstDuration: Int,
         expectedLastDuration: Int
     ) async throws {
-        let specs = try await CaptionSpecBuilder.build(input(
+        let specs = try build(input(
             targets: [
                 gapTarget(id: "one", startFrame: 0, durationFrames: 21),
                 gapTarget(
@@ -231,7 +236,7 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
     func closesAnimatedCaptionGapWithoutOverlap(
         preset: TextAnimation.Preset
     ) async throws {
-        let specs = try await CaptionSpecBuilder.build(input(
+        let specs = try build(input(
             targets: [
                 gapTarget(id: "one", startFrame: 0, durationFrames: 21),
                 gapTarget(id: "two", startFrame: 27, durationFrames: 30),
@@ -246,7 +251,7 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
     }
 
     @Test func oneFrameAnimatedCaptionClosesTheFollowingGapWithoutOverlap() async throws {
-        let specs = try await CaptionSpecBuilder.build(input(
+        let specs = try build(input(
             targets: [
                 gapTarget(id: "one", startFrame: 0, durationFrames: 21),
                 gapTarget(id: "two", startFrame: 27, durationFrames: 1, hasWordTiming: false),
@@ -261,7 +266,7 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
     }
 
     @Test func trimsOverlapsWhenGapClosingIsDisabled() async throws {
-        let specs = try await CaptionSpecBuilder.build(input(
+        let specs = try build(input(
             targets: [
                 gapTarget(id: "one", startFrame: 0, durationFrames: 21),
                 gapTarget(id: "two", startFrame: 20, durationFrames: 30),
@@ -275,7 +280,7 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
     }
 
     @Test func trimsNestedOverlapsWithoutExtendingAcrossALongGap() async throws {
-        let specs = try await CaptionSpecBuilder.build(input(targets: [
+        let specs = try build(input(targets: [
             gapTarget(id: "outer", startFrame: 0, durationFrames: 40),
             gapTarget(id: "nested", startFrame: 10, durationFrames: 5),
             gapTarget(id: "next", startFrame: 31, durationFrames: 30),
@@ -286,7 +291,7 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
     }
 
     @Test func shorterPreviousCaptionOwnsOverlappingFrames() async throws {
-        let specs = try await CaptionSpecBuilder.build(input(
+        let specs = try build(input(
             targets: [
                 gapTarget(id: "one", startFrame: 0, durationFrames: 5),
                 gapTarget(id: "two", startFrame: 4, durationFrames: 21),
@@ -301,7 +306,7 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
     }
 
     @Test func shorterNextCaptionOwnsOverlappingFrames() async throws {
-        let specs = try await CaptionSpecBuilder.build(input(
+        let specs = try build(input(
             targets: [
                 gapTarget(id: "one", startFrame: 0, durationFrames: 21),
                 gapTarget(id: "two", startFrame: 20, durationFrames: 5),
@@ -315,7 +320,7 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
     }
 
     @Test func laterCaptionWinsEqualDurationTie() async throws {
-        let specs = try await CaptionSpecBuilder.build(input(
+        let specs = try build(input(
             targets: [
                 gapTarget(id: "one", startFrame: 0, durationFrames: 5),
                 gapTarget(id: "two", startFrame: 4, durationFrames: 5),
@@ -328,7 +333,7 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
     }
 
     @Test func sameFrameCaptionsRemainSeparateAndCapped() async throws {
-        let specs = try await CaptionSpecBuilder.build(input(
+        let specs = try build(input(
             targets: [
                 gapTarget(id: "one", startFrame: 0, durationFrames: 21),
                 gapTarget(id: "two", startFrame: 0, durationFrames: 5),
@@ -345,7 +350,7 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
     }
 
     @Test func sameFrameCollisionChainPreservesEveryCaption() async throws {
-        let specs = try await CaptionSpecBuilder.build(input(
+        let specs = try build(input(
             targets: [
                 gapTarget(id: "aaa", startFrame: 0, durationFrames: 3),
                 gapTarget(id: "bb", startFrame: 0, durationFrames: 2),
@@ -370,7 +375,7 @@ private func mediaAsset(_ id: String, hasAudio: Bool = true) -> MediaAsset {
         maximumGapSeconds: Double,
         expectedDuration: Int
     ) async throws {
-        let specs = try await CaptionSpecBuilder.build(input(
+        let specs = try build(input(
             targets: [
                 gapTarget(
                     id: "last",

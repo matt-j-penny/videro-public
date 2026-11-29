@@ -87,10 +87,10 @@ import Testing
 }
 
 @Suite struct SubtitleCueSpecTests {
-    private func build(_ cues: [SubtitleCue]) async throws -> [EditorViewModel.TextClipSpec] {
-        try await CaptionSpecBuilder.build(
+    private func build(_ cues: [SubtitleCue]) async throws -> [TextClipSpec] {
+        try CaptionSpecBuilder.build(
             cues: cues, fps: 30, canvasWidth: 1920, canvasHeight: 1080,
-            style: .caption, center: CGPoint(x: 0.5, y: 0.9)
+            style: .caption, center: (0.5, 0.9), measure: TextLayout.measure
         )
     }
 

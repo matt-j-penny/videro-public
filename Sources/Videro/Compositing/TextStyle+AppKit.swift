@@ -2,10 +2,6 @@ import AppKit
 import CoreText
 import SwiftUI
 
-extension TextStyle {
-    static var caption: TextStyle { TextStyle(fontSize: AppTheme.Caption.defaultFontSize) }
-}
-
 extension TextStyle.RGBA {
     var nsColor: NSColor {
         NSColor(
@@ -92,10 +88,6 @@ extension TextStyle {
         attrs[.strokeWidth] = NSNumber(value: 200 * max(0, border.width) / max(1, fontSize * fontScale))
         attrs[.strokeColor] = border.color.nsColor
         return attrs
-    }
-
-    func glyphBorderPadding(fontSize: CGFloat) -> CGFloat {
-        ceil(fontSize * CGFloat(max(0, border.width)) / CGFloat(max(1, self.fontSize * fontScale)))
     }
 
     private func baseAttributes(size: CGFloat) -> [NSAttributedString.Key: Any] {

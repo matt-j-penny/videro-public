@@ -1,51 +1,64 @@
 import Foundation
 
-// Purpose: Decides how words from CaptionTranscriptMapper should be grouped into chunks
-enum CaptionBuilder {
-    struct Phrase: Equatable {
-        var text: String
-        var start: Double
-        var end: Double
+/// Groups transcript words into caption-sized phrases and maps them onto a clip's timeline span.
+public enum CaptionBuilder {
+    public struct Phrase: Equatable, Sendable {
+        public var text: String
+        public var start: Double
+        public var end: Double
         /// Member words with their own timings (seconds); empty when word timing is unavailable.
-        var words: [WordSpan] = []
+        public var words: [WordSpan] = []
+
+        public init(text: String, start: Double, end: Double, words: [WordSpan] = []) {
+            self.text = text
+            self.start = start
+            self.end = end
+            self.words = words
+        }
     }
 
-    struct WordSpan: Equatable {
-        var text: String
-        var start: Double
-        var end: Double
+    public struct WordSpan: Equatable, Sendable {
+        public var text: String
+        public var start: Double
+        public var end: Double
+
+        public init(text: String, start: Double, end: Double) {
+            self.text = text
+            self.start = start
+            self.end = end
+        }
     }
 
-    /// General builder: split a transcript segment into caption-sized chunks
-    static func phrases(
+    /// Splits a transcript segment into caption-sized chunks.
+    public static func phrases(
         for segment: TranscriptionSegment,
         words: [TranscriptionWord] = [],
-        fits: (String) -> Bool,
+        fits: (String) throws -> Bool,
         maxWords: Int? = nil,
         maxCharacters: Int? = nil
-    ) -> [Phrase] {
+    ) rethrows -> [Phrase] {
         let wordCap = maxWords.map { max(1, $0) }
         let characterCap = maxCharacters.map { max(1, $0) }
         // Visual, word, and character limits must all accept a phrase.
-        let pieces = split(segment.text) { text in
-            fits(text)
+        let pieces = try split(segment.text) { text in
+            try fits(text)
                 && (wordCap.map { wordCount(text) <= $0 } ?? true)
                 && (characterCap.map { text.count <= $0 } ?? true)
         }
         return time(pieces, segment: segment, words: words)
     }
 
-    static func phrases(
+    public static func phrases(
         fromTimedWords words: [TranscriptionWord],
-        fits: (String) -> Bool,
+        fits: (String) throws -> Bool,
         maxWords: Int? = nil,
         maxCharacters: Int? = nil
-    ) -> [Phrase] {
+    ) rethrows -> [Phrase] {
         let timed = words.filter { $0.start != nil && $0.end != nil }
         guard let first = timed.first, let last = timed.last, let start = first.start, let end = last.end, end > start else { return [] }
         let text = timed.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return [] }
-        return phrases(
+        return try phrases(
             for: TranscriptionSegment(text: text, start: start, end: end, speaker: first.speaker),
             words: timed,
             fits: fits,
@@ -58,13 +71,13 @@ enum CaptionBuilder {
         text.split(whereSeparator: \.isWhitespace).count
     }
 
-    private static func split(_ text: String, fits: (String) -> Bool) -> [String] {
+    private static func split(_ text: String, fits: (String) throws -> Bool) rethrows -> [String] {
         let t = text.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return [] }
-        if fits(t) { return [t] }
+        if try fits(t) { return [t] }
         let parts = breakOnce(t)
         guard parts.count > 1 else { return [t] }   // a single over-long word: keep it
-        return parts.flatMap { split($0, fits: fits) }
+        return try parts.flatMap { try split($0, fits: fits) }
     }
 
     /// Break once at the best boundary present: sentence, then clause, then midpoint word.
@@ -150,7 +163,8 @@ enum CaptionBuilder {
         return phrases
     }
 
-    static func specs(
+    /// Specs with auto-fit boxes.
+    public static func specs(
         for phrases: [Phrase],
         sourceClip: Clip,
         trackIndex: Int,
@@ -158,10 +172,26 @@ enum CaptionBuilder {
         style: TextStyle,
         captionGroupId: String?,
         animation: TextAnimation? = nil,
-        transformFor: (String) -> Transform? = { _ in nil },
         minDurationFrames: Int = 1
-    ) -> [EditorViewModel.TextClipSpec] {
-        phrases.compactMap { p in
+    ) -> [TextClipSpec] {
+        specs(
+            for: phrases, sourceClip: sourceClip, trackIndex: trackIndex, fps: fps, style: style,
+            captionGroupId: captionGroupId, animation: animation, transformFor: { _ in nil }, minDurationFrames: minDurationFrames
+        )
+    }
+
+    public static func specs(
+        for phrases: [Phrase],
+        sourceClip: Clip,
+        trackIndex: Int,
+        fps: Int,
+        style: TextStyle,
+        captionGroupId: String?,
+        animation: TextAnimation? = nil,
+        transformFor: (String) throws -> Transform?,
+        minDurationFrames: Int = 1
+    ) rethrows -> [TextClipSpec] {
+        try phrases.compactMap { p in
             let visibleStartSource = Double(sourceClip.trimStartFrame)
             let visibleEndSource = visibleStartSource + Double(sourceClip.durationFrames) * max(sourceClip.speed, 0.0001)
             let phraseStartSource = p.start * Double(fps)
@@ -194,13 +224,13 @@ enum CaptionBuilder {
                 return WordTiming(text: w.text, startFrame: rs, endFrame: re)
             }
 
-            return EditorViewModel.TextClipSpec(
+            return TextClipSpec(
                 trackIndex: trackIndex,
                 startFrame: s,
                 durationFrames: duration,
                 content: p.text,
                 style: style,
-                transform: transformFor(p.text),
+                transform: try transformFor(p.text),
                 captionGroupId: captionGroupId,
                 words: words.isEmpty ? nil : words,
                 animation: animation

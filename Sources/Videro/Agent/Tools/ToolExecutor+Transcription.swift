@@ -1,35 +1,7 @@
 import Foundation
 
-struct TranscriptionToolContext {
-    let preferredLocale: Locale?
-}
-
-extension TranscriptionScope {
-    @MainActor
-    func captionRequest(in editor: EditorViewModel) -> EditorViewModel.CaptionRequest {
-        switch self {
-        case .automatic:
-            EditorViewModel.CaptionRequest(autoDetect: true)
-        case .clips, .track:
-            EditorViewModel.CaptionRequest(sourceClipIds: targets(in: editor.agentProjectState).map(\.id))
-        }
-    }
-}
-
 extension ToolExecutor {
     private static let inspectMaxSegments = 400
-
-    func resolveTranscriptionScope(
-        _ editor: EditorViewModel,
-        _ args: [String: Any],
-        path: String
-    ) throws -> TranscriptionScope {
-        try TranscriptTools.scope(editor.agentProjectState, args, path: path)
-    }
-
-    func transcriptionContext(_ args: [String: Any], path: String) async throws -> TranscriptionToolContext {
-        TranscriptionToolContext(preferredLocale: try await Self.parseLocale(args, path: path))
-    }
 
     static func parseLocale(_ args: [String: Any], path: String) async throws -> Locale? {
         guard let lang = args.string("language") else { return nil }

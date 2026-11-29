@@ -473,42 +473,7 @@ extension EditorViewModel {
     }
 
     func fitTextClipToContentIfNeeded(_ clip: inout Clip, canvasW: Double, canvasH: Double) -> Bool {
-        guard clip.mediaType == .text else { return false }
-        let natural = TextLayout.naturalSize(
-            content: clip.textContent ?? " ",
-            style: clip.textStyle ?? TextStyle(),
-            maxWidth: CGFloat(canvasW) * 0.9,
-            canvasHeight: CGFloat(canvasH)
-        )
-        let needW = Double(natural.width) / canvasW
-        let needH = Double(natural.height) / canvasH
-        let currentW = clip.transform.width
-        let currentH = clip.transform.height
-        if abs(needW - currentW) < 0.0001 && abs(needH - currentH) < 0.0001 { return false }
-        let tl = clip.transform.topLeft
-        let cy = tl.y + currentH / 2
-        let alignment = (clip.textStyle ?? TextStyle()).alignment
-        let cx: Double
-        switch alignment {
-        case .left:
-            cx = tl.x + needW / 2
-        case .right:
-            cx = (tl.x + currentW) - needW / 2
-        case .center:
-            cx = tl.x + currentW / 2
-        }
-        if var track = clip.scaleTrack, currentW > 0, currentH > 0 {
-            for index in track.keyframes.indices {
-                track.keyframes[index].value.a *= needW / currentW
-                track.keyframes[index].value.b *= needH / currentH
-            }
-            clip.scaleTrack = track
-        }
-        clip.transform.centerX = cx
-        clip.transform.centerY = cy
-        clip.transform.width = needW
-        clip.transform.height = needH
-        return true
+        clip.fitTextToContent(canvasWidth: canvasW, canvasHeight: canvasH, measure: TextLayout.measure)
     }
 
     func clipDisplayLabel(for clip: Clip) -> String {
@@ -715,113 +680,14 @@ extension EditorViewModel {
         }
     }
 
-    struct TextClipSpec: Sendable {
-        let trackIndex: Int
-        var startFrame: Int
-        var durationFrames: Int
-        let content: String
-        let style: TextStyle
-        /// When nil the box is auto-fit to content and centered on the canvas.
-        let transform: Transform?
-        var captionGroupId: String? = nil
-        /// Per-word timing (clip-relative frames) for karaoke animation; empty when unavailable.
-        var words: [WordTiming]? = nil
-        var animation: TextAnimation? = nil
-        var fillMode: TextFillMode? = nil
-    }
-
-    /// Batch variant of `addTextClip` for agent flows.
-    /// Caller owns undo + track creation.
-    @discardableResult
-    func placeTextClips(_ specs: [TextClipSpec], clearExistingRegions: Bool = true, refreshVisuals: Bool = true) -> [String] {
-        guard !specs.isEmpty else { return [] }
-        let canvasW = Double(timeline.width)
-        let canvasH = Double(timeline.height)
-        var createdIds = [String?](repeating: nil, count: specs.count)
-        var batchTimeline = clearExistingRegions ? nil : timeline
-
-        let orderedIndices: [Int]
-        if clearExistingRegions {
-            orderedIndices = Dictionary(grouping: specs.indices, by: { specs[$0].trackIndex })
-                .values.flatMap { indices in
-                    indices.sorted { specs[$0].startFrame < specs[$1].startFrame }
-                }
-        } else {
-            orderedIndices = Array(specs.indices)
-        }
-
-        for i in orderedIndices {
-            let spec = specs[i]
-            let trackExists = batchTimeline?.tracks.indices.contains(spec.trackIndex)
-                ?? timeline.tracks.indices.contains(spec.trackIndex)
-            guard trackExists else { continue }
-            let start = max(0, spec.startFrame)
-            let duration = max(1, spec.durationFrames)
-            if clearExistingRegions {
-                clearRegion(trackIndex: spec.trackIndex, start: start, end: start + duration, prune: false)
-            }
-
-            let resolved: Transform
-            if let t = spec.transform {
-                resolved = t
-            } else {
-                let natural = TextLayout.naturalSize(
-                    content: spec.content, style: spec.style, maxWidth: CGFloat(canvasW) * 0.9, canvasHeight: CGFloat(canvasH)
-                )
-                let w = Double(natural.width) / canvasW
-                let h = Double(natural.height) / canvasH
-                resolved = Transform(topLeft: ((1 - w) / 2, (1 - h) / 2), width: w, height: h)
-            }
-            var clip = Clip(
-                mediaRef: "",
-                mediaType: .text,
-                sourceClipType: .text,
-                startFrame: start,
-                durationFrames: duration,
-                transform: resolved
-            )
-            clip.textContent = spec.content
-            clip.textStyle = spec.style
-            clip.captionGroupId = spec.captionGroupId
-            clip.wordTimings = spec.words
-            clip.textAnimation = spec.animation
-            if let fillMode = spec.fillMode {
-                clip.setTextFillMode(fillMode, footageMatteColor: spec.style.color)
-            }
-            if batchTimeline != nil {
-                batchTimeline!.tracks[spec.trackIndex].clips.append(clip)
-            } else {
-                timeline.tracks[spec.trackIndex].clips.append(clip)
-            }
-            createdIds[i] = clip.id
-        }
-
-        if var updatedTimeline = batchTimeline {
-            guard createdIds.contains(where: { $0 != nil }) else { return [] }
-            for i in Set(specs.map(\.trackIndex)) where updatedTimeline.tracks.indices.contains(i) {
-                updatedTimeline.tracks[i].clips.sort { $0.startFrame < $1.startFrame }
-            }
-            timeline = updatedTimeline
-        } else {
-            for i in Set(specs.map(\.trackIndex)) where timeline.tracks.indices.contains(i) {
-                sortClips(trackIndex: i)
-            }
-        }
-        if refreshVisuals {
-            videoEngine?.refreshVisuals()
-        }
-        return createdIds.compactMap { $0 }
-    }
-
     @discardableResult
     func addTextClip(content: String = "Text", style: TextStyle = TextStyle()) -> String? {
         let durationFrames = max(1, secondsToFrame(seconds: Defaults.textDurationSeconds, fps: timeline.fps))
-        let canvasW = Double(timeline.width)
-        let canvasH = Double(timeline.height)
-        let natural = TextLayout.naturalSize(content: content, style: style, maxWidth: CGFloat(canvasW) * 0.9, canvasHeight: CGFloat(canvasH))
-        let w = Double(natural.width) / canvasW
-        let h = Double(natural.height) / canvasH
-        let transform = Transform(topLeft: ((1 - w) / 2, (1 - h) / 2), width: w, height: h)
+        let transform = TextLayout.centeredTransform(
+            content: content, style: style,
+            canvasWidth: Double(timeline.width), canvasHeight: Double(timeline.height),
+            measure: TextLayout.measure
+        )
 
         var clip = Clip(
             mediaRef: "",

@@ -1,15 +1,15 @@
 import Foundation
 
-// Purpose: Given this source clip fragment, which transcript words/segments should become caption phrases?
-enum CaptionTranscriptMapper {
-    static func sourceUnion(for mediaRef: String, clips: [Clip], fps: Int, paddingSeconds: Double = 1.0) -> ClosedRange<Double>? {
+/// Picks the transcript words and segments a source clip fragment shows, as caption phrases.
+public enum CaptionTranscriptMapper {
+    public static func sourceUnion(for mediaRef: String, clips: [Clip], fps: Int, paddingSeconds: Double = 1.0) -> ClosedRange<Double>? {
         let rate = Double(fps)
         let spans = clips.filter { $0.mediaRef == mediaRef }.map { $0.visibleSourceFrames }
         guard rate > 0, let lo = spans.map(\.start).min(), let hi = spans.map(\.end).max(), hi > lo else { return nil }
         return max(lo / rate - paddingSeconds, 0)...(hi / rate + paddingSeconds)
     }
 
-    static func spokenWordCount(in clip: Clip, result: TranscriptionResult, fps: Int) -> Int {
+    public static func spokenWordCount(in clip: Clip, result: TranscriptionResult, fps: Int) -> Int {
         let visible = clip.visibleSourceFrames
         let rate = Double(fps)
         return result.words.reduce(0) { count, word in
@@ -19,14 +19,14 @@ enum CaptionTranscriptMapper {
         }
     }
 
-    static func phrases(
+    public static func phrases(
         for clip: Clip,
         result: TranscriptionResult,
         fps: Int,
         maxWords: Int?,
         maxCharacters: Int?,
-        fits: (String) -> Bool
-    ) -> [CaptionBuilder.Phrase] {
+        fits: (String) throws -> Bool
+    ) rethrows -> [CaptionBuilder.Phrase] {
         let hasWordTimings = result.words.contains { $0.start != nil && $0.end != nil }
         let source = clip.visibleSourceFrames
         let rate = Double(fps)
@@ -37,7 +37,7 @@ enum CaptionTranscriptMapper {
 
         if hasWordTimings {
             // Prefer word timings so phrase boundaries survive clipped/reordered source fragments.
-            return phrasesWithWordTimings(
+            return try phrasesWithWordTimings(
                 visibleStart: visibleStart,
                 visibleEnd: visibleEnd,
                 result: result,
@@ -47,9 +47,9 @@ enum CaptionTranscriptMapper {
             )
         }
 
-        return result.segments.flatMap { segment in
+        return try result.segments.flatMap { segment in
             guard let clipped = clippedSegment(segment, visibleStart: visibleStart, visibleEnd: visibleEnd) else { return [CaptionBuilder.Phrase]() }
-            return CaptionBuilder.phrases(
+            return try CaptionBuilder.phrases(
                 for: clipped,
                 fits: fits,
                 maxWords: maxWords,
@@ -64,8 +64,8 @@ enum CaptionTranscriptMapper {
         result: TranscriptionResult,
         maxWords: Int?,
         maxCharacters: Int?,
-        fits: (String) -> Bool
-    ) -> [CaptionBuilder.Phrase] {
+        fits: (String) throws -> Bool
+    ) rethrows -> [CaptionBuilder.Phrase] {
         let segments = result.segments.isEmpty ? [fallbackSegment(for: result)] : result.segments
         var phrases: [CaptionBuilder.Phrase] = []
         var wordIndex = 0
@@ -100,7 +100,7 @@ enum CaptionTranscriptMapper {
             }
 
             guard !segmentWords.isEmpty else { continue }
-            phrases.append(contentsOf: CaptionBuilder.phrases(
+            phrases.append(contentsOf: try CaptionBuilder.phrases(
                 fromTimedWords: segmentWords,
                 fits: fits,
                 maxWords: maxWords,
@@ -108,6 +108,20 @@ enum CaptionTranscriptMapper {
             ))
         }
         return phrases
+    }
+
+    /// The track whose clips carry the most transcribed words; nil when none has speech.
+    public static func dominantSpeechTrackId(
+        _ targets: [(trackId: String, clip: Clip)],
+        results: [String: TranscriptionResult],
+        fps: Int
+    ) -> String? {
+        var wordsByTrack: [String: Int] = [:]
+        for target in targets {
+            guard let result = results[target.clip.mediaRef] else { continue }
+            wordsByTrack[target.trackId, default: 0] += spokenWordCount(in: target.clip, result: result, fps: fps)
+        }
+        return wordsByTrack.filter { $0.value > 0 }.max { $0.value < $1.value }?.key
     }
 
     private static func fallbackSegment(for result: TranscriptionResult) -> TranscriptionSegment {

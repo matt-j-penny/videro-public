@@ -96,7 +96,7 @@ public struct AgentTool: @unchecked Sendable {
 public enum SharedToolDefinitions {
     public static let all: [AgentTool] = [
         getTimeline, getMedia, splitClips, removeClips, moveClips, rippleDeleteRanges, setClipProperties, setKeyframes, manageMarkers,
-        undo, getTranscript, removeWords, addClips, insertClips, manageTracks, setProjectSettings,
+        undo, getTranscript, removeWords, addClips, insertClips, manageTracks, setProjectSettings, addTexts, updateText, addCaptions,
     ]
 
     public static let getTimeline = AgentTool(
@@ -478,6 +478,228 @@ public enum SharedToolDefinitions {
             ]
         )
     )
+
+    public static let addTexts = AgentTool(
+        name: .addTexts,
+        description: "Adds text clips as timeline layers. Omit trackIndex on every entry to create one new top video track; otherwise set trackIndex on every entry. Text boxes auto-fit their content; transform optionally sets their alignment-relative horizontal anchor, vertical center, Z rotation, and static X/Y perspective tilt. Left-aligned text grows rightward from x, centered text grows around x, and right-aligned text grows leftward from x. Use style widthScale and heightScale to stretch glyphs. Use the nested style object for typography, outline, shadow, background, and whole-layer Gaussian blur. fillMode 'footage' stencils layers below through the letter shapes over a matte set by style.color; it defaults to black when color is omitted. 'inverted' renders white glyphs with Difference blending and ignores color, outline, shadow, and background while active. Use add_captions for spoken audio captions. Unknown fields are rejected.",
+        inputSchema: objectSchema(
+            properties: [
+                "entries": [
+                    "type": "array",
+                    "description": "Text clips to add.",
+                    "items": [
+                        "type": "object",
+                        "properties": mergedProperties([
+                            "trackIndex": ["type": "integer", "description": "Existing non-audio track. Omit on all entries to create a new top track."],
+                            "startFrame": ["type": "integer", "description": "Timeline start frame."],
+                            "endFrame": ["type": "integer", "description": "Occupy timeline frames [startFrame, endFrame) — copy a clip's frames pair to title exactly that span."],
+                            "content": ["type": "string", "description": "Text. Supports \\n."],
+                            "transform": [
+                                "type": "object",
+                                "description": "Optional position and rotation. Omitted x or y uses the default centered position. Size always auto-fits the text.",
+                                "properties": textTransformProperties(),
+                            ],
+                        ], textStyleProperties(detailed: false), [
+                            "animation": ["type": "string", "enum": TextAnimation.Preset.agentValues, "description": "Animation preset; off clears."],
+                            "highlightColor": ["type": "string", "description": "Active-word hex."],
+                            "fillMode": ["type": "string", "enum": TextFillMode.allCases.map(\.rawValue), "description": "color = solid typography (default). footage = stencil layers below through the letter shapes over a matte set by style.color, defaulting to black when color is omitted. inverted = white Difference-blended glyphs; color, outline, shadow, and background are ignored while active."],
+                        ]),
+                        "required": ["startFrame", "endFrame", "content"],
+                    ],
+                ],
+            ],
+            required: ["entries"]
+        )
+    )
+
+    public static let updateText = AgentTool(
+        name: .updateText,
+        description: "Updates text clips or a captionGroupId. The nested style object is a partial patch: omitted values stay unchanged. Use it for typography, color, outline, shadow, background, and whole-layer Gaussian blur. style.blur is measured in 1080p canvas pixels, scales with output resolution, and 0 removes it; setting it clears blur keyframes. Use style widthScale and heightScale to stretch glyphs. fillMode 'footage' stencils layers below through the glyphs over a matte set by style.color; entering it defaults to black when color is omitted. 'inverted' renders white glyphs with Difference blending and ignores color, outline, shadow, and background while active. Content and layout-affecting style changes auto-fit the box while preserving its alignment-relative x anchor. transform can reposition, rotate, or apply static X/Y perspective tilt without changing its size. Static Z rotation uses clockwise degrees and clears rotation keyframes. Unknown fields are rejected.",
+        inputSchema: objectSchema(
+            properties: mergedProperties([
+                "clipIds": [
+                    "type": "array",
+                    "items": ["type": "string"],
+                    "description": "Text clip IDs. Optional if captionGroupId is given.",
+                ],
+                "captionGroupId": ["type": "string", "description": "Caption group id from get_timeline."],
+                "content": ["type": "string", "description": "Replacement text. Supports \\n."],
+                "transform": [
+                    "type": "object",
+                    "description": "Partial position and rotation; omitted fields keep current values. Size remains auto-fit.",
+                    "properties": textTransformProperties(),
+                ],
+            ], textStyleProperties(detailed: true), [
+                "animation": ["type": "string", "enum": TextAnimation.Preset.agentValues, "description": "Animation preset; off clears."],
+                "highlightColor": ["type": "string", "description": "Active-word hex."],
+                "wordStyles": [
+                    "type": "array",
+                    "description": "Static look for individual words, by 0-based word index in the clip's text. Each entry replaces that word's style; an entry with only `word` clears it; an empty array clears every word style. Styles are dropped for words that no longer exist after a content change.",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "word": ["type": "integer", "minimum": 0, "description": "0-based word index."],
+                            "color": ["type": "string", "description": "Text hex for this word."],
+                            "background": ["type": "string", "description": "Block hex behind this word."],
+                            "opacity": ["type": "number", "minimum": 0, "maximum": 1],
+                        ],
+                        "required": ["word"],
+                    ],
+                ],
+                "fillMode": ["type": "string", "enum": TextFillMode.allCases.map(\.rawValue), "description": "color = solid typography. footage = stencil layers below through the letter shapes over a matte set by style.color, defaulting to black when entering without color. inverted = white Difference-blended glyphs; color, outline, shadow, and background are ignored while active."],
+            ]),
+            required: []
+        )
+    )
+
+    public static let addCaptions = AgentTool(
+        name: .addCaptions,
+        description: "Transcribes spoken audio and creates caption text clips on their own track. Style, animation, and transform are optional overrides: omit them ALL for the app's clean default captions (plain white Helvetica, lower-third) — do not invent fonts, colors, outlines, backgrounds, blur, or animations the user didn't ask for. style.blur adds whole-layer Gaussian blur. Pass trackIndex to caption one dialogue or multicam mic track; omit it to automatically choose the timeline track with the most speech. Transcription runs on-device. Per-word animations are timed from the transcript. Alternatively, pass subtitleMediaRef (a subtitle asset from import_media/get_media) to place that SRT/WebVTT file's cues as captions at their authored timecodes — no transcription; the file's text, timing, and default styling are used as-is (overlapping cues are trimmed so clips never overlap on the track), so subtitleMediaRef can't be combined with any other parameter. Returns the caption group summary (captionGroupId, clipCount, frameRange, shared style, textPreview) — restyle it later with update_text and that captionGroupId.",
+        inputSchema: objectSchema(
+            properties: mergedProperties([
+                "subtitleMediaRef": ["type": "string", "description": "Subtitle asset id (type 'subtitle'). Places the file's cues at their timecodes instead of transcribing. Mutually exclusive with every other parameter."],
+                "language": ["type": "string", "description": "BCP-47 speech language."],
+                "trackIndex": ["type": "integer", "description": "Caption one current timeline track from get_timeline. Omit to auto-detect the dominant speech track."],
+                "transform": [
+                    "type": "object",
+                    "description": "Caption position and rotation; size is auto-fit per caption. x uses the selected text alignment edge.",
+                    "properties": textTransformProperties(),
+                ],
+                "censorProfanity": ["type": "boolean", "description": "Mask profanity."],
+                "maxWords": ["type": "integer", "minimum": 1, "description": "Max words per caption."],
+                "maxCharacters": [
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Max characters per caption, including spaces and punctuation. A single word may exceed this limit.",
+                ],
+                "maximumGapSeconds": [
+                    "type": "number",
+                    "minimum": CaptionGapSettings.maximumGapRange.lowerBound,
+                    "maximum": CaptionGapSettings.maximumGapRange.upperBound,
+                    "description": "Extend captions to close shorter gaps and hold the final caption for up to this duration. Default 0.5 seconds; 0 disables.",
+                ],
+            ], textStyleProperties(detailed: false), [
+                "animation": ["type": "string", "enum": TextAnimation.Preset.agentValues, "description": "Caption animation preset. Omit for static captions; set only when the user asks for animation."],
+                "highlightColor": ["type": "string", "description": "Active-word hex."],
+            ])
+        )
+    )
+
+    private static func textTransformProperties() -> [String: [String: Any]] {
+        [
+            "x": ["type": "number", "description": "Normalized horizontal anchor of the unrotated text box: the left edge for left alignment, center for center alignment, or right edge for right alignment."],
+            "y": ["type": "number", "description": "Normalized vertical center."],
+            "rotation": ["type": "number", "description": "Clockwise Z-axis degrees."],
+            "rotationX": ["type": "number", "minimum": Transform.tiltRotationRange.lowerBound, "maximum": Transform.tiltRotationRange.upperBound, "description": "Static X-axis perspective rotation in degrees. Positive tips the top edge away from the viewer."],
+            "rotationY": ["type": "number", "minimum": Transform.tiltRotationRange.lowerBound, "maximum": Transform.tiltRotationRange.upperBound, "description": "Static Y-axis perspective rotation in degrees. Positive brings the right edge toward the viewer."],
+        ]
+    }
+
+    private static func textStyleProperties(detailed: Bool) -> [String: [String: Any]] {
+        let properties: [String: [String: Any]] = [
+            "style": [
+                "type": "object",
+                "description": "Partial text-style patch. Omitted properties keep existing values (updates) or the app's default style (new text and captions). Set only what the user asked for; omit the whole object when they didn't specify a look.",
+                "properties": [
+                    "fontName": ["type": "string", "description": "Font PostScript name."],
+                    "fontSize": ["type": "number", "minimum": 12, "maximum": 300, "description": "Font size in canvas points."],
+                    "widthScale": ["type": "number", "minimum": TextStyle.axisScaleRange.lowerBound, "maximum": TextStyle.axisScaleRange.upperBound, "description": "Glyph width multiplier. 1 preserves the font's original width."],
+                    "heightScale": ["type": "number", "minimum": TextStyle.axisScaleRange.lowerBound, "maximum": TextStyle.axisScaleRange.upperBound, "description": "Glyph height multiplier. 1 preserves the font's original height."],
+                    "bold": ["type": "boolean", "description": "Bold font trait."],
+                    "italic": ["type": "boolean", "description": "Italic font trait."],
+                    "underline": ["type": "boolean", "description": "Draw a line below the text."],
+                    "strikethrough": ["type": "boolean", "description": "Draw a line through the text."],
+                    "overline": ["type": "boolean", "description": "Draw a line above the text."],
+                    "tracking": ["type": "number", "minimum": -20, "maximum": 100, "description": "Spacing between characters in canvas points."],
+                    "lineSpacing": ["type": "number", "minimum": -100, "maximum": 300, "description": "Additional spacing between lines in canvas points."],
+                    "fontCase": ["type": "string", "enum": ["mixed", "uppercase", "lowercase"], "description": "Non-destructive display casing."],
+                    "alignment": ["type": "string", "enum": ["left", "center", "right"], "description": "Text alignment."],
+                    "color": ["type": "string", "description": "Text color as #RGB, #RRGGBB, or #RRGGBBAA."],
+                    "blur": ["type": "number", "minimum": 0, "maximum": 100, "description": "Whole-layer Gaussian blur in 1080p canvas pixels. Blurs glyphs, outline, shadow, and background; 0 removes it."],
+                    "outline": [
+                        "type": "object",
+                        "properties": [
+                            "enabled": ["type": "boolean"],
+                            "color": ["type": "string", "description": "Outline color hex."],
+                            "width": ["type": "number", "minimum": 0, "maximum": 40, "description": "Width in canvas points."],
+                        ],
+                    ],
+                    "shadow": [
+                        "type": "object",
+                        "properties": [
+                            "enabled": ["type": "boolean"],
+                            "color": ["type": "string", "description": "Shadow color hex. Six-digit colors preserve the current opacity."],
+                            "opacity": ["type": "number", "minimum": 0, "maximum": 1],
+                            "offset": [
+                                "type": "object",
+                                "properties": [
+                                    "x": ["type": "number", "minimum": -200, "maximum": 200],
+                                    "y": ["type": "number", "minimum": -200, "maximum": 200],
+                                ],
+                            ],
+                            "blur": ["type": "number", "minimum": 0, "maximum": 100, "description": "Blur radius in canvas points."],
+                        ],
+                    ],
+                    "background": [
+                        "type": "object",
+                        "properties": [
+                            "enabled": ["type": "boolean"],
+                            "color": ["type": "string", "description": "Background color hex. Six-digit colors preserve the current opacity."],
+                            "opacity": ["type": "number", "minimum": 0, "maximum": 1],
+                            "padding": [
+                                "type": "object",
+                                "properties": [
+                                    "x": ["type": "number", "minimum": 0, "maximum": 300],
+                                    "y": ["type": "number", "minimum": 0, "maximum": 300],
+                                ],
+                            ],
+                            "center": [
+                                "type": "object",
+                                "properties": [
+                                    "x": ["type": "number", "minimum": -500, "maximum": 500],
+                                    "y": ["type": "number", "minimum": -500, "maximum": 500],
+                                ],
+                            ],
+                            "cornerRadius": ["type": "number", "minimum": 0, "maximum": 300, "description": "Corner radius in canvas points."],
+                            "outline": [
+                                "type": "object",
+                                "properties": [
+                                    "color": ["type": "string", "description": "Background outline color hex."],
+                                    "width": ["type": "number", "minimum": 0, "maximum": 40, "description": "Background outline width in canvas points."],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]
+        guard !detailed, var style = properties["style"] else { return properties }
+        style = schemaWithoutDescriptions(style)
+        style["description"] = "Same partial style patch as update_text. Omit entirely unless the user asked for specific styling; omitted = app default style."
+        return ["style": style]
+    }
+
+    private static func schemaWithoutDescriptions(_ schema: [String: Any]) -> [String: Any] {
+        schema.reduce(into: [:]) { result, entry in
+            guard entry.key != "description" else { return }
+            if let nested = entry.value as? [String: Any] {
+                result[entry.key] = schemaWithoutDescriptions(nested)
+            } else if let items = entry.value as? [Any] {
+                result[entry.key] = items.map { item in
+                    guard let nested = item as? [String: Any] else { return item }
+                    return schemaWithoutDescriptions(nested)
+                }
+            } else {
+                result[entry.key] = entry.value
+            }
+        }
+    }
+
+    private static func mergedProperties(_ chunks: [String: [String: Any]]...) -> [String: [String: Any]] {
+        chunks.reduce(into: [:]) { merged, chunk in
+            merged.merge(chunk) { _, new in new }
+        }
+    }
 
     static func objectSchema(
         properties: [String: [String: Any]] = [:],

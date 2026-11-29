@@ -1,47 +1,23 @@
 import AppKit
 import CoreText
 
-/// Natural bounding size of a rendered text clip, shared between the layer
-/// controller and clip placement.
-enum TextLayout {
-    static let shadowPadding: CGFloat = 12
-    static let referenceCanvasHeight: CGFloat = 1080
+/// CoreText measurement and framing for the shared text layout rules.
+extension TextLayout {
+    /// The Mac's raw measurer: CoreText's suggested frame size for the measurement's attributed string.
+    static func measure(_ measurement: TextMeasurement) -> TextSize {
+        let string = NSAttributedString(
+            string: measurement.text,
+            attributes: measurement.style.attributes(size: CGFloat(measurement.renderSize), includeColor: false)
+        )
+        let size = suggestedSize(for: string, maxWidth: measurement.maxWidth.map { CGFloat($0) } ?? .greatestFiniteMagnitude)
+        return TextSize(width: Double(size.width), height: Double(size.height))
+    }
 
-    static func naturalSize(
-        content: String,
-        style: TextStyle,
-        maxWidth: CGFloat,
-        canvasHeight: CGFloat
-    ) -> CGSize {
-        let visualScale = CGFloat(style.fontScale)
-        let style = style.scaledVisualStyle
-        let displayText = style.displayText(content)
-        let measured = displayText.isEmpty ? " " : displayText
-        let canvasScale = canvasHeight / referenceCanvasHeight
-        let renderSize = CGFloat(style.fontSize) * canvasScale
-        let str = NSAttributedString(
-            string: measured,
-            attributes: style.attributes(size: renderSize, includeColor: false)
+    static func naturalSize(content: String, style: TextStyle, maxWidth: CGFloat, canvasHeight: CGFloat) -> CGSize {
+        let size = naturalSize(
+            content: content, style: style, maxWidth: Double(maxWidth), canvasHeight: Double(canvasHeight), measure: measure
         )
-        let proposedMaxWidth = maxWidth * visualScale
-        let scaledMaxWidth = proposedMaxWidth.isFinite ? proposedMaxWidth : .greatestFiniteMagnitude
-        let bounding = suggestedSize(for: str, maxWidth: scaledMaxWidth)
-        // Four reference pixels absorb canvas→preview scale rounding.
-        let slack = max(0, visualScale) * 4
-        let shadowBlur = max(0, CGFloat(style.shadow.blur))
-        let shadowX = style.shadow.enabled
-            ? max(shadowPadding * visualScale, shadowBlur + abs(CGFloat(style.shadow.offsetX))) * canvasScale * 2
-            : 0
-        let shadowY = style.shadow.enabled
-            ? max(shadowPadding * visualScale, shadowBlur + abs(CGFloat(style.shadow.offsetY))) * canvasScale * 2
-            : 0
-        let borderPad = style.border.enabled ? style.glyphBorderPadding(fontSize: renderSize) * 2 : 0
-        let backgroundPadX = style.background.enabled ? CGFloat(max(0, style.background.paddingX)) * canvasScale * 2 : 0
-        let backgroundPadY = style.background.enabled ? CGFloat(max(0, style.background.paddingY)) * canvasScale * 2 : 0
-        return CGSize(
-            width: max(1, ceil(bounding.width) + shadowX + borderPad + backgroundPadX + slack),
-            height: max(1, ceil(bounding.height) + shadowY + borderPad + backgroundPadY + slack)
-        )
+        return CGSize(width: size.width, height: size.height)
     }
 
     static func frame(
