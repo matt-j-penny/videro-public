@@ -88,6 +88,22 @@ public struct Engine {
                 return try setClipProperty(timelineId: timelineId, clipIds: clipIds, frame: frame, property: property,
                                            value: request.value, x: request.x, y: request.y,
                                            preview: request.preview ?? false, requestId: request.id)
+            case "listChats":
+                var response = EngineResponse(id: request.id, ok: true)
+                response.chats = try chats()
+                return response
+            case "appendChat":
+                guard let chatId = request.chatId, let messages = request.messages else {
+                    throw EngineError(code: "invalid_request", message: "appendChat requires chatId and messages")
+                }
+                try appendChat(id: chatId, messages: messages)
+                return EngineResponse(id: request.id, ok: true)
+            case "deleteChat":
+                guard let chatId = request.chatId else {
+                    throw EngineError(code: "invalid_request", message: "deleteChat requires chatId")
+                }
+                try deleteChat(id: chatId)
+                return EngineResponse(id: request.id, ok: true)
             case "listTools":
                 var response = EngineResponse(id: request.id, ok: true)
                 response.toolsJSON = agentJSONString(SharedToolDefinitions.all.map(\.listing))

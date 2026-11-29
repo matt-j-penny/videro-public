@@ -2,7 +2,8 @@
 const { listen } = window.__TAURI__.event;
 
 const agent = {
-  conversationId: crypto.randomUUID(),
+  conversationId: newChatId(),
+  chats: [],
   messages: [],
   reply: null,
   busy: false,
@@ -12,6 +13,86 @@ const agent = {
 };
 
 // Puts a template's @token in the draft, as "Add to chat" does on the Mac; its context goes with the message.
+// Chats are saved in the project in the Mac's format; ids are upper-case like the Mac's UUIDs.
+function newChatId() {
+  return crypto.randomUUID().toUpperCase();
+}
+
+async function loadAgentChats() {
+  try {
+    agent.chats = (await engine({ command: 'listChats' })).chats;
+  } catch (error) {
+    toast(`Couldn’t read this project’s chats: ${error.message}`, true);
+  }
+}
+
+// Saves a finished turn; the engine appends it so a Mac chat keeps its tool calls.
+async function saveAgentTurn(messages) {
+  const saved = messages.filter((m) => m.text.trim());
+  if (!saved.length) return;
+  try {
+    await engine({ command: 'appendChat', chatId: agent.conversationId, messages: saved });
+    await loadAgentChats();
+  } catch (error) {
+    toast(`Couldn’t save the chat: ${error.message}`, true);
+  }
+}
+
+function openAgentChat(chat) {
+  if (agent.busy) return;
+  agent.conversationId = chat.id;
+  agent.messages = chat.messages.map((m) => ({ role: m.role, text: m.text }));
+  $('agentHistory').hidden = true;
+  renderAgent();
+}
+
+function relativeDate(ms) {
+  const minutes = Math.round((Date.now() - ms) / 60000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hr ago`;
+  return new Date(ms).toLocaleDateString();
+}
+
+function renderAgentHistory() {
+  const list = $('agentHistory');
+  list.innerHTML = agent.chats.length
+    ? agent.chats.map((chat, i) => `<div class="history-row" data-index="${i}">
+        <span class="history-title">${escapeHTML(chat.title)}</span>
+        <span class="history-date">${relativeDate(chat.updatedAt)}</span>
+        <button class="history-delete" data-index="${i}" title="Delete Chat">×</button>
+      </div>`).join('')
+    : '<div class="history-empty">No conversations yet</div>';
+}
+
+$('agentHistoryButton').onclick = async () => {
+  const list = $('agentHistory');
+  if (!list.hidden) { list.hidden = true; return; }
+  await loadAgentChats();
+  renderAgentHistory();
+  list.hidden = false;
+};
+
+$('agentHistory').onclick = async (e) => {
+  const remove = e.target.closest('.history-delete');
+  const row = e.target.closest('.history-row');
+  if (remove) {
+    const chat = agent.chats[Number(remove.dataset.index)];
+    try {
+      await engine({ command: 'deleteChat', chatId: chat.id });
+    } catch (error) {
+      toast(`Couldn’t delete the chat: ${error.message}`, true);
+      return;
+    }
+    if (chat.id === agent.conversationId) $('agentNewChat').onclick();
+    await loadAgentChats();
+    renderAgentHistory();
+  } else if (row) {
+    openAgentChat(agent.chats[Number(row.dataset.index)]);
+  }
+};
+
 async function attachTemplateMention(template) {
   if ($('agentPanel').hidden) await $('toggleAgent').onclick();
   const draft = $('agentDraft');
@@ -104,6 +185,8 @@ function setAgentBusy(busy) {
 }
 
 function finishAgentTurn(error) {
+  const turn = agent.messages.slice(agent.messages.lastIndexOf(agent.messages.findLast((m) => m.role === 'user')));
+  saveAgentTurn(turn.filter((m) => m.role !== 'error'));
   if (agent.reply && !agent.reply.text) agent.messages.splice(agent.messages.indexOf(agent.reply), 1);
   if (error) agent.messages.push({ role: 'error', text: error });
   agent.reply = null;
@@ -194,8 +277,9 @@ $('agentDraft').addEventListener('keydown', (e) => {
 
 $('agentNewChat').onclick = () => {
   if (agent.busy) return;
-  agent.conversationId = crypto.randomUUID();
+  agent.conversationId = newChatId();
   agent.messages = [];
+  $('agentHistory').hidden = true;
   renderAgent();
 };
 
@@ -203,6 +287,10 @@ const AGENT_PANEL_KEY = 'agentPanelOpen';
 
 // The panel reopens with the workspace when it was open last time, as the Mac's sidebar does.
 function restoreAgentPanel() {
+  agent.conversationId = newChatId();
+  agent.messages = [];
+  loadAgentChats();
+  renderAgent();
   if (localStorage.getItem(AGENT_PANEL_KEY) === '1' && $('agentPanel').hidden) $('toggleAgent').onclick();
 }
 
