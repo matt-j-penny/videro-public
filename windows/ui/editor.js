@@ -359,8 +359,11 @@ async function layerImage(layer, width, height, command = 'media_frame') {
 async function renderFrame(target) {
   const result = (await engine({ command: 'frame', timelineId: timeline.id, frame: target })).frame;
   const failures = [];
-  const images = await Promise.all(result.layers.map((layer) =>
-    layerImage(layer, decodeWidth, decodeHeight).catch((error) => { failures.push(error); return null; })));
+  const [images] = await Promise.all([
+    Promise.all(result.layers.map((layer) =>
+      layerImage(layer, decodeWidth, decodeHeight).catch((error) => { failures.push(error); return null; }))),
+    loadTextFonts(result.layers, decodeHeight),
+  ]);
   if (!timeline || result.timelineId !== timeline.id) return;
 
   compositeLayers($('preview').getContext('2d'), decodeWidth, decodeHeight, result.layers, images);
@@ -375,6 +378,14 @@ async function renderFrame(target) {
   else if (offline) toast(`${offline} offline layer${offline > 1 ? 's' : ''}`, true);
   else if (unsupported) toast(`${unsupported} layer${unsupported > 1 ? 's' : ''} not shown in this preview yet`);
   else toast(null);
+}
+
+/// Canvas text never loads an @font-face itself, so a frame waits for its text layers' fonts before drawing.
+function loadTextFonts(layers, canvasHeight) {
+  return Promise.all(layers.filter((l) => l.text).map((l) => {
+    const font = textLayerFont(l.text, canvasHeight);
+    return document.fonts.check(font, l.text.content) ? null : document.fonts.load(font, l.text.content);
+  }));
 }
 
 /// Draws a frame's layers bottom-up on a `W`×`H` canvas; preview and export share it. Closes the images.
@@ -1241,7 +1252,7 @@ async function exportTimeline() {
       const result = (await engine({ command: 'frame', timelineId: source.id, frame: f })).frame;
       const missing = result.layers.find((layer) => !layer.text && layer.status !== 'ready');
       if (missing) throw new Error(`The clip at ${result.timecode} is ${missing.status}, so it can't be exported`);
-      await Promise.all(result.layers.filter((l) => l.text).map((l) => document.fonts.load(textLayerFont(l.text, H), l.text.content)));
+      await loadTextFonts(result.layers, H);
       const images = await Promise.all(result.layers.map((layer) => layerImage(layer, W, H, 'export_media_frame')));
       compositeLayers(ctx, W, H, result.layers, images);
       await invoke('export_frame', new Uint8Array(ctx.getImageData(0, 0, W, H).data.buffer));
@@ -1292,5 +1303,3 @@ setPlayIcon('play');
 renderRecents();
 $('path').value = recents()[0]?.path ?? '';
 invoke('launch_project').then((path) => { if (path) openProject(path); });
-// Bundled fonts load lazily; repaint once they arrive so titles don't stay in a fallback face.
-document.fonts.addEventListener('loadingdone', () => { if (timeline && !playing) requestFrame(frame); });
