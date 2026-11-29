@@ -1,0 +1,187 @@
+import Foundation
+import VideroCore
+
+/// Runs the agent tools VideroCore shares with the Mac against the open project.
+extension Engine {
+    mutating func callTool(
+        _ name: String,
+        argumentsJSON: String,
+        timelineId: String,
+        frame: Int,
+        transcriptDirectory: URL,
+        requestId: Int
+    ) throws -> EngineResponse {
+        guard let file else { throw EngineError(code: "no_project", message: "Open a project first") }
+        guard let timeline = file.timelines.first(where: { $0.id == timelineId }) else {
+            throw EngineError(code: "timeline_not_found", message: "No timeline \(timelineId)")
+        }
+        guard let tool = ToolName(rawValue: name), SharedToolDefinitions.all.contains(where: { $0.name == tool }) else {
+            return reply(requestId, .error("Unknown tool: \(name)"))
+        }
+        guard let arguments = (try? JSONSerialization.jsonObject(with: Data(argumentsJSON.utf8))) as? [String: Any] else {
+            return reply(requestId, .error("\(name): arguments must be a JSON object."))
+        }
+        let project = projectState(timeline, frame: frame)
+        let idsBefore = AgentIds.universe(project)
+        var response: EngineResponse
+        do {
+            let args = try AgentIds.expandingPrefixes(in: arguments.filter { !($0.value is NSNull) && ($0.value as? String) != "" }, universe: idsBefore)
+            response = try run(tool, args, project: project, transcriptDirectory: transcriptDirectory, requestId: requestId)
+        } catch let error as ToolError {
+            response = reply(requestId, .error(error.message))
+        }
+        guard let reply = response.toolResult else { return response }
+        let universe = idsBefore.union(AgentIds.universe(projectState(self.file!.timelines.first { $0.id == timelineId } ?? timeline, frame: frame)))
+        let shortened = AgentIds.shortening(reply.isError ? .error(reply.text) : .ok(reply.text), universe: universe)
+        if case .text(let text) = shortened.content.first { response.toolResult?.text = text }
+        return response
+    }
+
+    private func projectState(_ timeline: Timeline, frame: Int) -> AgentProjectState {
+        AgentProjectState(
+            timeline: timeline,
+            timelines: file?.timelines ?? [timeline],
+            currentFrame: frame,
+            multicamGroups: file?.multicamGroups ?? [],
+            media: manifest.entries.map { AgentMedia(id: $0.id, type: $0.type, hasAudio: $0.hasAudio ?? false) },
+            ripplesMarkers: true
+        )
+    }
+
+    private func reply(_ requestId: Int, _ result: ToolResult, changed: Bool = false) -> EngineResponse {
+        let text = result.content.compactMap { block -> String? in
+            if case .text(let text) = block { return text }
+            return nil
+        }.joined(separator: "\n")
+        var response = EngineResponse(id: requestId, ok: true, changed: changed, editState: editState)
+        response.toolResult = AgentToolReply(text: text, isError: result.isError)
+        return response
+    }
+
+    private mutating func run(
+        _ tool: ToolName,
+        _ args: [String: Any],
+        project: AgentProjectState,
+        transcriptDirectory: URL,
+        requestId: Int
+    ) throws -> EngineResponse {
+        switch tool {
+        case .getTimeline:
+            return reply(requestId, .ok(try TimelineReading.getTimeline(project, args)))
+        case .splitClips:
+            return try commit(try ClipTools.splitClips(project, args), project: project, requestId: requestId)
+        case .removeClips:
+            return try commit(try ClipTools.removeClips(project, args), project: project, requestId: requestId)
+        case .moveClips:
+            return try commit(try ClipTools.moveClips(project, args), project: project, requestId: requestId)
+        case .rippleDeleteRanges:
+            return try commit(try ClipTools.rippleDeleteRanges(project, args), project: project, requestId: requestId)
+        case .undo:
+            guard let entry = history.undo() else { throw ToolError("Nothing to undo.") }
+            var response = try restore((entry.before, entry.actionName), requestId: requestId)
+            response.toolResult = AgentToolReply(
+                text: "Undid the latest action. The timeline is restored to its state before that edit; re-read with get_timeline or get_transcript before editing again.",
+                isError: false
+            )
+            return response
+        case .getTranscript:
+            if let language = args.string("language") { throw ToolError("get_transcript: language '\(language)' can't be forced here; transcription detects it.") }
+            let session = try TranscriptTools.getTranscriptSession(project, args, language: nil)
+            let transcripts = try cachedTranscripts(for: session, project: project, directory: transcriptDirectory, requestId: requestId)
+            switch transcripts {
+            case .missing(let response): return response
+            case .found(let set):
+                let json = try TranscriptTools.getTranscript(project, args, session: session, transcripts: set)
+                lastTranscriptSession = session
+                return reply(requestId, .ok(json))
+            }
+        case .removeWords:
+            let request = try TranscriptTools.removeWordsRequest(args)
+            let session = try TranscriptTools.removeWordsSession(project, request, remembered: lastTranscriptSession, language: nil)
+            switch try cachedTranscripts(for: session, project: project, directory: transcriptDirectory, requestId: requestId) {
+            case .missing(let response): return response
+            case .found(let set):
+                let transcript = TranscriptTools.timelineTranscript(project, session: session, transcripts: set)
+                return try commit(try TranscriptTools.removeWords(project, request, transcript: transcript, loudness: [:]), project: project, requestId: requestId)
+            }
+        default:
+            return reply(requestId, .error("Unknown tool: \(tool.rawValue)"))
+        }
+    }
+
+    /// Records the edit as one undoable action and reports what changed in get_timeline shapes.
+    private mutating func commit(_ edit: AgentEdit, project: AgentProjectState, requestId: Int) throws -> EngineResponse {
+        let snapshot = MutationReceipt.snapshot(project.timeline)
+        let receipt = MutationReceipt.json(edit.timeline, since: snapshot, touched: edit.touched, extra: edit.extra, notes: edit.notes)
+        var response = try self.edit(timelineId: project.timeline.id, actionName: edit.actionName, requestId: requestId) {
+            $0 = edit.timeline
+        }
+        response.toolResult = AgentToolReply(text: receipt, isError: false)
+        return response
+    }
+
+    private enum CachedTranscripts {
+        case found(TranscriptSet)
+        case missing(EngineResponse)
+    }
+
+    /// Transcripts from the cache; when any are missing, a transcripts_required reply naming what to transcribe.
+    private func cachedTranscripts(
+        for session: TranscriptSession,
+        project: AgentProjectState,
+        directory: URL,
+        requestId: Int
+    ) throws -> CachedTranscripts {
+        let entries = Dictionary(manifest.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var set = TranscriptSet(results: [:], skipped: [])
+        var needed: [TranscriptJob] = []
+        for ref in session.mediaRefs(in: project) {
+            guard let entry = entries[ref],
+                  let url = projectURL.flatMap({ entry.expectedURL(projectURL: $0) }),
+                  FileManager.default.fileExists(atPath: url.path) else {
+                set.skipped.append(["file": entries[ref]?.name ?? ref, "reason": "The media file is offline."])
+                continue
+            }
+            let cacheURL = try TranscriptCacheKey.url(for: url, in: directory)
+            if let data = FileManager.default.contents(atPath: cacheURL.path) {
+                do {
+                    set.results[ref] = try JSONDecoder().decode(TranscriptionResult.self, from: data)
+                } catch {
+                    set.skipped.append(["file": url.lastPathComponent, "reason": "The cached transcript is unreadable."])
+                }
+            } else {
+                needed.append(TranscriptJob(mediaRef: ref, path: url.path, outPath: cacheURL.path))
+            }
+        }
+        guard needed.isEmpty else {
+            var response = EngineResponse.failure(requestId, EngineError(code: "transcripts_required", message: "Transcribe \(needed.count) file(s), then call again"))
+            response.transcriptsNeeded = needed
+            return .missing(response)
+        }
+        return .found(set)
+    }
+}
+
+/// Names a media file's cached transcript by its path, size and modification time, so edits to the file invalidate it.
+enum TranscriptCacheKey {
+    static func url(for media: URL, in directory: URL) throws -> URL {
+        let attributes: [FileAttributeKey: Any]
+        do {
+            attributes = try FileManager.default.attributesOfItem(atPath: media.path)
+        } catch {
+            throw ToolError("Can't read \(media.lastPathComponent) to transcribe it.")
+        }
+        let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+        let modified = (attributes[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        return directory.appendingPathComponent("\(fnv1a("\(media.path)|\(modified)|\(size)")).json")
+    }
+
+    static func fnv1a(_ text: String) -> String {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in text.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x100_0000_01b3
+        }
+        return String(hash, radix: 16)
+    }
+}

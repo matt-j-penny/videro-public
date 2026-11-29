@@ -3,11 +3,13 @@ import VideroCore
 
 /// One open `.videro` project. All timing and edit rules come from VideroCore.
 public struct Engine {
-    private var projectURL: URL?
-    private var file: ProjectFile?
-    private var manifest = MediaManifest()
-    private var history = EditHistory()
-    private var edited = false
+    var projectURL: URL?
+    var file: ProjectFile?
+    var manifest = MediaManifest()
+    var history = EditHistory()
+    var edited = false
+    /// The last get_transcript, so remove_words can check its word indices still apply.
+    var lastTranscriptSession: TranscriptSession?
 
     public init() {}
 
@@ -81,6 +83,18 @@ public struct Engine {
                 return try setClipProperty(timelineId: timelineId, clipIds: clipIds, frame: frame, property: property,
                                            value: request.value, x: request.x, y: request.y,
                                            preview: request.preview ?? false, requestId: request.id)
+            case "listTools":
+                var response = EngineResponse(id: request.id, ok: true)
+                response.toolsJSON = agentJSONString(SharedToolDefinitions.all.map(\.listing))
+                return response
+            case "callTool":
+                guard let tool = request.tool, let timelineId = request.timelineId, let frame = request.frame,
+                      let transcriptDirectory = request.transcriptDirectory else {
+                    throw EngineError(code: "invalid_request", message: "callTool requires tool, timelineId, frame and transcriptDirectory")
+                }
+                return try callTool(tool, argumentsJSON: request.arguments ?? "{}", timelineId: timelineId, frame: frame,
+                                    transcriptDirectory: URL(fileURLWithPath: transcriptDirectory, isDirectory: true),
+                                    requestId: request.id)
             case "undo":
                 return try restore(history.undo().map { ($0.before, $0.actionName) }, requestId: request.id)
             case "redo":
@@ -152,15 +166,16 @@ public struct Engine {
         self.file = file
         self.manifest = manifest
         self.history.removeAll()
+        self.lastTranscriptSession = nil
         self.edited = false
         return projectSummary()
     }
 
-    private var editState: EditState {
+    var editState: EditState {
         EditState(edited: edited, undoActionName: history.undoActionName, redoActionName: history.redoActionName)
     }
 
-    private func projectSummary() -> ProjectSummary {
+    func projectSummary() -> ProjectSummary {
         let file = file!, url = projectURL!
         let active = file.activeTimelineId.flatMap { id in file.timelines.first { $0.id == id } } ?? file.timelines[0]
         return ProjectSummary(
@@ -214,7 +229,7 @@ public struct Engine {
 
     // MARK: Editing
 
-    private mutating func edit(
+    mutating func edit(
         timelineId: String,
         actionName: String,
         requestId: Int,
@@ -438,7 +453,7 @@ public struct Engine {
         return timeline
     }
 
-    private mutating func restore(_ snapshot: (timeline: Timeline, actionName: String)?, requestId: Int) throws -> EngineResponse {
+    mutating func restore(_ snapshot: (timeline: Timeline, actionName: String)?, requestId: Int) throws -> EngineResponse {
         guard file != nil else { throw EngineError(code: "no_project", message: "Open a project first") }
         guard let snapshot, let index = file!.timelines.firstIndex(where: { $0.id == snapshot.timeline.id }) else {
             return EngineResponse(id: requestId, ok: true, changed: false, project: projectSummary(), editState: editState)

@@ -33,6 +33,10 @@ public struct EngineRequest: Decodable, Sendable {
     /// setClipProperty position: top-left in canvas fractions; a missing axis keeps its value.
     public var x: Double?
     public var y: Double?
+    /// callTool: the agent tool to run, its JSON arguments, and where transcripts are cached.
+    public var tool: String?
+    public var arguments: String?
+    public var transcriptDirectory: String?
 }
 
 public enum ClipProperty: String, Decodable, Sendable {
@@ -82,6 +86,12 @@ public struct EngineResponse: Encodable, Sendable {
     public var clipProperties: [ClipPropertyValues]?
     /// clipProperties: the accepted range of each value, as [min, max].
     public var propertyRanges: [String: [Double]]?
+    /// listTools: the MCP tools/list entries, as JSON.
+    public var toolsJSON: String?
+    /// callTool: what the tool returned for the agent.
+    public var toolResult: AgentToolReply?
+    /// callTool failed with transcripts_required: transcribe these, then call again.
+    public var transcriptsNeeded: [TranscriptJob]?
 
     static func failure(_ id: Int?, _ error: EngineError) -> EngineResponse {
         EngineResponse(id: id, ok: false, error: error.code, message: error.message)
@@ -259,4 +269,16 @@ public struct ClipPropertyValues: Encodable, Sendable {
     public var y: Double?
     /// Properties with keyframes, where an edit sets a keyframe at the frame.
     public var animated: [String]
+}
+
+public struct AgentToolReply: Encodable, Sendable {
+    public var text: String
+    public var isError: Bool
+}
+
+/// A media file to transcribe and the cache file the transcript belongs in.
+public struct TranscriptJob: Encodable, Sendable, Equatable {
+    public var mediaRef: String
+    public var path: String
+    public var outPath: String
 }
