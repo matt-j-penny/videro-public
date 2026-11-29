@@ -1152,7 +1152,10 @@ function applyEdit(response) {
   const targetId = response.timelineId ?? timeline.id;
   if (targetId !== timeline.id) { selectTimeline(targetId); return; }
   const wasEmpty = timeline.durationFrames === 0;
+  const previousFps = timeline.fps;
   timeline = project.timelines.find((t) => t.id === targetId);
+  // A frame-rate change rescales every frame; keep the playhead on the same moment.
+  if (timeline.fps !== previousFps) frame = Math.round(frame * timeline.fps / previousFps);
   const ids = new Set(timeline.tracks.flatMap((t) => t.clips.map((c) => c.id)));
   selection = new Set([...selection].filter((id) => ids.has(id)));
   sourceTimeCache.clear();
@@ -1160,7 +1163,7 @@ function applyEdit(response) {
   $('duration').textContent = timeline.durationTimecode;
   $('inspectorDuration').textContent = clockLabel(timeline.durationFrames / timeline.fps);
   frame = Math.min(frame, Math.max(0, timeline.durationFrames - 1));
-  if (wasEmpty) layoutTimeline(); else { clampScroll(); drawTimeline(); }
+  if (wasEmpty || timeline.fps !== previousFps) layoutTimeline(); else { clampScroll(); drawTimeline(); }
   requestFrame(frame);
 }
 
