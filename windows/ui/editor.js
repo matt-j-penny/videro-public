@@ -274,7 +274,7 @@ function layoutPreview() {
 }
 
 async function layerImage(layer) {
-  if (layer.status !== 'ready') return null;
+  if (layer.status !== 'ready' || layer.text) return null;
   const pixels = await invoke('media_frame', { path: layer.path, t: layer.sourceSeconds, width: decodeWidth, height: decodeHeight });
   return createImageBitmap(new ImageData(new Uint8ClampedArray(pixels), decodeWidth, decodeHeight));
 }
@@ -297,7 +297,9 @@ async function renderFrame(target) {
     ctx.translate((p.x + p.width / 2) * W, (p.y + p.height / 2) * H);
     ctx.rotate(p.rotationDegrees * Math.PI / 180);
     ctx.scale(p.flipHorizontal ? -1 : 1, p.flipVertical ? -1 : 1);
-    if (images[i]) {
+    if (layer.text) {
+      drawTextLayer(ctx, layer.text, w, h, H);
+    } else if (images[i]) {
       ctx.drawImage(images[i], -w / 2, -h / 2, w, h);
       images[i].close();
     } else if (layer.status === 'offline') {
@@ -1140,3 +1142,5 @@ setPlayIcon('play');
 renderRecents();
 $('path').value = recents()[0]?.path ?? '';
 invoke('launch_project').then((path) => { if (path) openProject(path); });
+// Bundled fonts load lazily; repaint once they arrive so titles don't stay in a fallback face.
+document.fonts.addEventListener('loadingdone', () => { if (timeline && !playing) requestFrame(frame); });

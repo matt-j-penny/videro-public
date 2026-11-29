@@ -489,6 +489,12 @@ public struct Engine {
         let layers = timeline.visualClips(at: frame).map { clip -> FrameLayer in
             let mediaType = clip.mediaType.rawValue
             let placement = Self.placement(of: clip, at: frame)
+            if clip.mediaType == .text {
+                let style = clip.textStyleAt(frame: frame).scaledVisualStyle
+                var layer = FrameLayer(clipId: clip.id, mediaType: mediaType, status: .ready, placement: placement)
+                layer.text = TextLayer(content: style.displayText(clip.textContent ?? ""), style: style)
+                return layer
+            }
             guard clip.mediaType == .video || clip.mediaType == .image else {
                 return FrameLayer(clipId: clip.id, mediaType: mediaType, status: .unsupported, placement: placement)
             }

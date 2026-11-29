@@ -3,7 +3,11 @@
   "productName": "Videro",
   "version": "0.1.0",
   "identifier": "com.videro.windows",
-  "build": { "frontendDist": "../ui" },
+  "build": {
+    "frontendDist": "../ui",
+    "beforeDevCommand": "node scripts/copy-fonts.mjs",
+    "beforeBuildCommand": "node scripts/copy-fonts.mjs"
+  },
   "app": {
     "withGlobalTauri": true,
     "windows": [{ "title": "Videro", "width": 1440, "height": 920, "minWidth": 900, "minHeight": 600, "dragDropEnabled": false }],

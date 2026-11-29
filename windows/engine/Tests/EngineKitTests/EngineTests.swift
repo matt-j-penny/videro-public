@@ -59,7 +59,7 @@ struct EngineTests {
         let response = engine.handle(line: request(["id": 2, "command": "frame", "timelineId": fixture.timelineId, "frame": 25]))
         let layers = try #require(response.frame?.layers)
         #expect(layers.map(\.clipId) == ["text", "video"])
-        #expect(layers[0].status == .unsupported)
+        #expect(layers[0].status == .ready && layers[0].text?.content == "Title")
         #expect(layers[1].status == .ready)
         #expect(layers[1].path?.hasSuffix("media/a.mov") == true)
         #expect(layers[1].sourceSeconds == 1.5)
@@ -469,5 +469,27 @@ struct EngineMediaTests {
         var engine = Engine()
         let project = try #require(engine.handle(line: #"{"id":1,"command":"newProject","path":"\#(dir.appendingPathComponent("P.videro").path)"}"#).project)
         #expect(engine.handle(line: #"{"id":2,"command":"addToTimeline","timelineId":"\#(project.activeTimelineId)","mediaIds":["nope"],"frame":0}"#).error == "media_not_found")
+    }
+}
+
+@Suite("Engine text layers")
+struct EngineTextTests {
+    @Test func textLayersCarryCasedContentAndTheFramesScaledStyle() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("text-\(UUID().uuidString).videro", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: url) }
+        var style = TextStyle()
+        style.fontCase = .uppercase
+        style.fontSize = 50
+        style.fontScale = 2
+        let clip = Clip(id: "t", mediaRef: "", mediaType: .text, startFrame: 0, durationFrames: 30, textContent: "Hello there", textStyle: style)
+        let timeline = Timeline(tracks: [Track(type: .video, clips: [clip])])
+        try JSONEncoder().encode(ProjectFile(timelines: [timeline], activeTimelineId: timeline.id))
+            .write(to: url.appendingPathComponent(ProjectPackage.timelineFilename))
+        var engine = Engine()
+        _ = engine.handle(line: #"{"id":1,"command":"open","path":"\#(url.path)"}"#)
+        let layer = try #require(engine.handle(line: #"{"id":2,"command":"frame","timelineId":"\#(timeline.id)","frame":3}"#).frame?.layers.first)
+        #expect(layer.text?.content == "HELLO THERE")
+        #expect(layer.text?.style.fontSize == 100 && layer.text?.style.fontScale == 1)
     }
 }

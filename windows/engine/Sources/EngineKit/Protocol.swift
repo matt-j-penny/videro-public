@@ -1,4 +1,5 @@
 import Foundation
+import VideroCore
 
 /// One request line. `command` selects the operation; the other fields are its arguments.
 public struct EngineRequest: Decodable, Sendable {
@@ -166,6 +167,15 @@ public struct FrameLayer: Encodable, Sendable {
     public var path: String?
     public var sourceSeconds: Double?
     public var placement: Placement
+    /// Text layers: what to draw and how, at this frame.
+    public var text: TextLayer?
+}
+
+public struct TextLayer: Encodable, Sendable {
+    /// Content with the style's letter case applied.
+    public var content: String
+    /// Keyframed style at this frame, with its font scale already applied.
+    public var style: TextStyle
 }
 
 /// Where a layer sits on the canvas, in fractions of canvas width and height from the top-left.
