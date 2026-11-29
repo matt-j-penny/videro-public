@@ -8,18 +8,19 @@ enum AgentMentionContext {
     }
 
     static func referencedMentions(_ mentions: [AgentMention], in text: String) -> [AgentMention] {
-        mentions.filter { text.contains("@\($0.displayName)") }
+        mentions.filter { MentionContext.isReferenced($0.displayName, in: text) }
     }
 
-    /// Frozen at send time so the cached prompt prefix stays byte-stable
     @MainActor
     static func hint(_ mentions: [AgentMention], editor: EditorViewModel?) -> String {
-        let entries = mentionEntries(mentions, editor: editor)
-        let data = (try? JSONSerialization.data(withJSONObject: entries, options: [.sortedKeys])) ?? Data()
-        let json = String(data: data, encoding: .utf8) ?? "[]"
-        let notes = mentionNotes(mentions)
-        let suffix = notes.isEmpty ? "" : " " + notes.joined(separator: " ")
-        return "Referenced assets and timeline context in this message: \(json).\(suffix)"
+        MentionContext.hint(
+            entries: mentionEntries(mentions, editor: editor),
+            notes: MentionContext.notes(
+                referencesClips: mentions.contains { $0.referencesTimelineClips },
+                referencesRanges: mentions.contains { $0.referencesTimelineRange },
+                referencesTemplates: mentions.contains { $0.motionTemplate != nil }
+            )
+        )
     }
 
     /// Which mentioned images were actually attached this request
@@ -38,19 +39,15 @@ enum AgentMentionContext {
     @MainActor
     static func mentionEntries(_ mentions: [AgentMention], editor: EditorViewModel?) -> [[String: Any]] {
         mentions.map { mention in
+            if let template = mention.motionTemplate {
+                return MentionContext.entry(for: template)
+            }
             var entry: [String: Any] = [
                 "mention": "@\(mention.displayName)",
             ]
             if let timelineRange = mention.timelineRange {
                 entry["kind"] = "timelineRange"
                 entry["timelineRange"] = timelineRange.summary
-                return entry
-            }
-            if let template = mention.motionTemplate {
-                entry["kind"] = "motionTemplate"
-                entry["templateId"] = template.id
-                entry["name"] = template.name
-                entry["htmlPath"] = template.htmlPath
                 return entry
             }
 
@@ -65,20 +62,6 @@ enum AgentMentionContext {
             }
             return entry
         }
-    }
-
-    private static func mentionNotes(_ mentions: [AgentMention]) -> [String] {
-        var notes: [String] = []
-        if mentions.contains(where: { $0.referencesTimelineClips }) {
-            notes.append("Entries with \"clipId\" refer to timeline clips; use clipId for timeline edits and pass it to inspect_media when inspecting visible source media.")
-        }
-        if mentions.contains(where: { $0.referencesTimelineRange }) {
-            notes.append("Entries with \"timelineRange\" refer to selected timeline time spans; their frame ranges are half-open: startFrame inclusive, endFrame exclusive.")
-        }
-        if mentions.contains(where: { $0.motionTemplate != nil }) {
-            notes.append("Entries with \"motionTemplate\" are bundled HyperFrames HTML motion templates; read htmlPath for the source. catalog.json at the Templates root describes each template. A htmlPath under registry/ comes from the HyperFrames registry: its folder holds registry-item.json with the editable variables, TEMPLATE.md editing rules when present, and, when htmlPath is a bundled index.html, the original sub-composition sources.")
-        }
-        return notes
     }
 
     @MainActor
@@ -144,7 +127,7 @@ struct AgentMention: Identifiable, Hashable, Codable {
 
     init(id: UUID = UUID(), motionTemplate: AgentMotionTemplateMention) {
         self.id = id
-        self.displayName = motionTemplate.id
+        self.displayName = motionTemplate.displayName
         self.mediaRef = nil
         self.type = nil
         self.clipId = nil
@@ -173,12 +156,6 @@ extension MediaAsset {
     var mentionDisplayName: String {
         AgentMention.makeDisplayName(from: name)
     }
-}
-
-struct AgentMotionTemplateMention: Hashable, Codable {
-    let id: String
-    let name: String
-    let htmlPath: String
 }
 
 struct AgentTimelineRangeMention: Hashable, Codable {

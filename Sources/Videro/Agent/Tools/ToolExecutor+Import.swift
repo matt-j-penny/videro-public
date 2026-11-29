@@ -2,12 +2,7 @@ import Foundation
 
 extension ToolExecutor {
     nonisolated static let remoteImportMaxBytes: Int64 = 5 * 1024 * 1024 * 1024
-    nonisolated static let importBytesMaxBase64Length = 15 * 1024 * 1024
     nonisolated static let remoteImportRequestTimeout: TimeInterval = 15 * 60
-
-    private static let importMediaAllowedKeys: Set<String> = ["source", "name", "folder"]
-    private static let importSourceAllowedKeys: Set<String> = ["url", "path", "bytes", "matte", "mimeType"]
-    private nonisolated static let acceptedMimeTypesMessage = "Accepted: video/mp4, video/quicktime, audio/mpeg, audio/wav, audio/aac, audio/mp4, audio/aiff, audio/x-caf, audio/flac, image/png, image/jpeg, image/tiff, image/heic, application/x-subrip, text/vtt."
 
     private struct ImportPathStatus: Sendable {
         let exists: Bool
@@ -20,42 +15,18 @@ extension ToolExecutor {
     }
 
     func importMedia(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
-        try validateUnknownKeys(args, allowed: Self.importMediaAllowedKeys, path: "import_media")
-        guard let source = args["source"] as? [String: Any] else {
-            throw ToolError("Missing required 'source' object")
-        }
-        try validateUnknownKeys(source, allowed: Self.importSourceAllowedKeys, path: "source")
-
-        let urlStr = source.string("url")
-        let pathStr = source.string("path")
-        let bytesStr = source.string("bytes")
-        let matte = source["matte"] as? [String: Any]
-        let mimeType = source.string("mimeType")
-
-        let setCount = [urlStr, pathStr, bytesStr].compactMap { $0 }.count + (matte == nil ? 0 : 1)
-        guard setCount == 1 else {
-            throw ToolError("source must set exactly one of 'url', 'path', 'bytes', or 'matte' (got \(setCount))")
-        }
-
+        let request = try ImportTools.request(args)
         let folderId = try resolveFolder(args, editor: editor)
-        let providedName = args.string("name")
-
-        if let pathStr {
-            return try await importFromPath(editor: editor, path: pathStr, name: providedName, folderId: folderId)
+        switch request.source {
+        case .path(let path):
+            return try await importFromPath(editor: editor, path: path, name: request.name, folderId: folderId)
+        case .bytes(let base64, let mimeType):
+            return try await importFromBytes(editor: editor, base64: base64, mimeType: mimeType, name: request.name, folderId: folderId)
+        case .matte(let matte):
+            return try await importMatte(editor: editor, matte: matte, name: request.name, folderId: folderId)
+        case .url(let url, let mimeType):
+            return try importFromURL(editor: editor, urlString: url, mimeOverride: mimeType, name: request.name, folderId: folderId)
         }
-        if let bytesStr {
-            guard let mimeType else {
-                throw ToolError("source.mimeType is required when source.bytes is set")
-            }
-            return try await importFromBytes(editor: editor, base64: bytesStr, mimeType: mimeType, name: providedName, folderId: folderId)
-        }
-        if let matte {
-            return try await importMatte(editor: editor, matte: matte, name: providedName, folderId: folderId)
-        }
-        if let urlStr {
-            return try importFromURL(editor: editor, urlString: urlStr, mimeOverride: mimeType, name: providedName, folderId: folderId)
-        }
-        throw ToolError("unreachable")
     }
 
     private func importFromPath(editor: EditorViewModel, path: String, name: String?, folderId: String?) async throws -> ToolResult {
@@ -73,17 +44,11 @@ extension ToolExecutor {
             guard summary.assetCount > 0 else {
                 throw ToolError("No supported media found in folder: \(path)")
             }
-            return .ok(agentJSONString([
-                "status": "ready",
-                "imported": summary.assetCount,
-                "folders": summary.folderCount,
-                "note": "Imported from '\(fileURL.lastPathComponent)', mirroring its structure. See get_media.",
-            ] as [String: Any]) ?? "{}")
+            return .ok(ImportTools.folderReceipt(
+                imported: summary.assetCount, folders: summary.folderCount, sourceName: fileURL.lastPathComponent
+            ))
         }
-        let ext = fileURL.pathExtension.lowercased()
-        guard let type = ClipType(fileExtension: ext) else {
-            throw ToolError("Unsupported file extension '.\(ext)'. Supported: mov/mp4/m4v, mp3/wav/aac/m4a/aiff/aifc/caf/flac, png/jpg/jpeg/tiff/heic, json (Lottie), srt/vtt (subtitles).")
-        }
+        let type = try ImportTools.clipType(ofFile: fileURL)
         if type == .lottie, !LottieVideoGenerator.isLottie(at: fileURL) {
             throw ToolError("Unsupported Lottie file: \(fileURL.lastPathComponent)")
         }
@@ -104,18 +69,10 @@ extension ToolExecutor {
             throw ToolError("Could not read media file: \(fileURL.lastPathComponent)")
         }
 
-        return .ok(agentJSONString([
-            "mediaRef": asset.id,
-            "name": asset.name,
-            "type": type.rawValue,
-            "status": "ready",
-        ]) ?? "{}")
+        return .ok(ImportTools.readyReceipt(mediaRef: asset.id, name: asset.name, type: type))
     }
 
     private func importFromBytes(editor: EditorViewModel, base64: String, mimeType: String, name: String?, folderId: String?) async throws -> ToolResult {
-        guard base64.utf8.count <= Self.importBytesMaxBase64Length else {
-            throw ToolError("source.bytes is too large (\(base64.utf8.count) chars; max \(Self.importBytesMaxBase64Length)). Use source.url or source.path for larger files.")
-        }
         guard editor.projectURL != nil else {
             throw ToolError("No project is open; cannot import bytes")
         }
@@ -124,7 +81,7 @@ extension ToolExecutor {
         }.value
         defer { try? FileManager.default.removeItem(at: imported.url) }
         guard let type = ClipType(fileExtension: imported.url.pathExtension.lowercased()) else {
-            throw ToolError("Unsupported mimeType '\(mimeType)'. \(Self.acceptedMimeTypesMessage)")
+            throw ToolError("Unsupported mimeType '\(mimeType)'. \(ImportTools.acceptedMimeTypesMessage)")
         }
         if type == .lottie, !LottieVideoGenerator.isLottie(at: imported.url) {
             throw ToolError("source.bytes is not a valid Lottie animation")
@@ -135,12 +92,7 @@ extension ToolExecutor {
             applyImportMetadata(editor: editor, asset: asset, name: name, folderId: folderId)
             return asset
         }
-        return .ok(agentJSONString([
-            "mediaRef": asset.id,
-            "name": asset.name,
-            "type": asset.type.rawValue,
-            "status": "ready",
-        ]) ?? "{}")
+        return .ok(ImportTools.readyReceipt(mediaRef: asset.id, name: asset.name, type: asset.type))
     }
 
     private func importFromURL(editor: EditorViewModel, urlString: String, mimeOverride: String?, name: String?, folderId: String?) throws -> ToolResult {
@@ -159,8 +111,8 @@ extension ToolExecutor {
 
         let fileExt: String
         if let mimeOverride {
-            guard let mapped = Self.fileExtension(forMime: mimeOverride) else {
-                throw ToolError("Unsupported mimeType '\(mimeOverride)'. \(Self.acceptedMimeTypesMessage)")
+            guard let mapped = ImportTools.fileExtension(forMime: mimeOverride) else {
+                throw ToolError("Unsupported mimeType '\(mimeOverride)'. \(ImportTools.acceptedMimeTypesMessage)")
             }
             fileExt = mapped
         } else {
@@ -293,41 +245,12 @@ extension ToolExecutor {
     }
 
     private nonisolated static func writeImportedBytes(base64: String, mimeType: String) throws -> ImportedBytesFile {
-        guard let fileExt = fileExtension(forMime: mimeType) else {
-            throw ToolError("Unsupported mimeType '\(mimeType)'. \(acceptedMimeTypesMessage)")
-        }
-        guard let data = Data(base64Encoded: base64, options: [.ignoreUnknownCharacters]), !data.isEmpty else {
-            throw ToolError("source.bytes is not valid non-empty base64")
-        }
-        let filename = "imported-\(UUID().uuidString.prefix(8)).\(fileExt)"
+        let (data, fileExt) = try ImportTools.decodeBytes(base64: base64, mimeType: mimeType)
         do {
             let stagedURL = try FileIO.stageData(data, pathExtension: fileExt)
-            return ImportedBytesFile(url: stagedURL, filename: filename)
+            return ImportedBytesFile(url: stagedURL, filename: ImportTools.importedFilename(fileExtension: fileExt))
         } catch {
             throw ToolError("Failed to write bytes to disk: \(error.localizedDescription)")
-        }
-    }
-
-    private nonisolated static func fileExtension(forMime mime: String) -> String? {
-        switch mime.lowercased() {
-        case "video/mp4", "video/mpeg4": return "mp4"
-        case "video/quicktime": return "mov"
-        case "audio/mpeg", "audio/mp3": return "mp3"
-        case "audio/wav", "audio/x-wav", "audio/wave": return "wav"
-        case "audio/aac": return "aac"
-        case "audio/mp4", "audio/m4a", "audio/x-m4a": return "m4a"
-        case "audio/aiff", "audio/x-aiff": return "aiff"
-        case "audio/aifc", "audio/x-aifc": return "aifc"
-        case "audio/caf", "audio/x-caf": return "caf"
-        case "audio/flac", "audio/x-flac": return "flac"
-        case "image/png": return "png"
-        case "image/jpeg", "image/jpg": return "jpg"
-        case "image/tiff": return "tiff"
-        case "image/heic", "image/heif": return "heic"
-        case "application/json", "application/vnd.lottie+json": return "json"
-        case "application/x-subrip", "text/srt": return "srt"
-        case "text/vtt": return "vtt"
-        default: return nil
         }
     }
 
@@ -347,12 +270,7 @@ extension ToolExecutor {
             aspect = .project
         }
         let asset = try await editor.createMatte(hex: hex, aspect: aspect, folderId: folderId, name: name)
-        return .ok(agentJSONString([
-            "mediaRef": asset.id,
-            "name": asset.name,
-            "type": asset.type.rawValue,
-            "status": "ready",
-        ]) ?? "{}")
+        return .ok(ImportTools.readyReceipt(mediaRef: asset.id, name: asset.name, type: asset.type))
     }
 }
 

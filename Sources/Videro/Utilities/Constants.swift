@@ -77,7 +77,7 @@ enum Project {
     static let typeIdentifier = "com.videro.project"
     static let defaultProjectName = "Untitled Project"
     static let thumbnailFilename = "thumbnail.jpg"
-    static let mediaDirectoryName = "media"
+    static let mediaDirectoryName = ProjectPackage.mediaDirectoryName
 
     static var storageDirectory: URL {
         FileManager.default.homeDirectoryForCurrentUser

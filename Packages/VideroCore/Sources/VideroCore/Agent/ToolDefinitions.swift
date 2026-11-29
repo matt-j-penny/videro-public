@@ -97,7 +97,43 @@ public enum SharedToolDefinitions {
     public static let all: [AgentTool] = [
         getTimeline, getMedia, splitClips, removeClips, moveClips, rippleDeleteRanges, setClipProperties, setKeyframes, manageMarkers,
         undo, getTranscript, removeWords, readSkill, addClips, insertClips, manageTracks, setProjectSettings, addTexts, updateText, addCaptions,
+        importMedia,
     ]
+
+    public static let importMedia = AgentTool(
+        name: .importMedia,
+        description: "Imports external media into the project's library — the bridge for assets coming from other MCP servers (stock libraries, music services, web search) or local files the user already has. The 'source' object must set exactly one of: url (HTTPS only — downloaded in the background, the dominant case; max 1 GB), path (absolute local file path — referenced in place and not copied into the project; may also be a directory, which is imported recursively, mirroring its subfolder structure as media folders), bytes (base64-encoded inline data — max ~15 MB of base64 ≈ 11 MB binary; use url/path for anything larger), or matte (a generated solid-color PNG). For url, type is inferred from the URL path's file extension unless source.mimeType is set as an override (needed for signed URLs whose path has no usable extension). For bytes, source.mimeType is required.\n\nSupported types and extensions: video (mov, mp4, m4v), audio (mp3, wav, aac, m4a, aiff, aifc, caf, flac), image (png, jpg, jpeg, tiff, heic), subtitle (srt, vtt — becomes a subtitle asset; place its cues as caption clips at their timecodes via add_captions subtitleMediaRef or a user drag onto the timeline; not placeable via add_clips). Anything else is rejected — the caller must transcode externally.\n\nURL imports run in the background and return {mediaRef, status:'downloading'} — poll get_media with ids:[mediaRef] until generationStatus clears, then the asset is usable in add_clips. Path, directory, bytes, and matte imports finish inline with status:'ready'. Costs nothing.",
+        inputSchema: objectSchema(
+            properties: [
+                "source": [
+                    "type": "object",
+                    "description": "Exactly one of url, path, bytes, or matte must be set. mimeType is required when bytes is set; for url it acts as a type-inference override.",
+                    "properties": [
+                        "url": ["type": "string", "description": "HTTPS URL. Pre-signed URLs are fine but must not expire mid-download."],
+                        "path": ["type": "string", "description": "Absolute local file or directory path, readable by the Videro process. Files are referenced in place and must remain available. A directory is imported recursively and its folder structure is replicated as media folders."],
+                        "bytes": ["type": "string", "description": "Base64-encoded media data. Prefer url or path for anything over ~10MB."],
+                        "matte": [
+                            "type": "object",
+                            "description": "Generates a solid-color PNG matte instead of importing a file.",
+                            "properties": [
+                                "hex": ["type": "string", "description": "Hex color, e.g. '#000000' or '#FFFFFF'."],
+                                "aspectRatio": [
+                                    "type": "string",
+                                    "enum": ["Project", "16:9", "9:16", "1:1", "4:3", "9:14", "2.4:1"],
+                                    "description": "Defaults to Project (timeline resolution). Other values use the project's short edge.",
+                                ],
+                            ],
+                            "required": ["hex"],
+                        ],
+                        "mimeType": ["type": "string", "description": "Required when bytes is set. Optional override for url when its path has no usable extension (e.g. signed URLs). Accepted: video/mp4, video/quicktime, audio/mpeg, audio/wav, audio/aac, audio/mp4, image/png, image/jpeg, image/tiff, image/heic, application/x-subrip, text/vtt."],
+                    ],
+                ],
+                "name": ["type": "string", "description": "Display name in the library. Defaults to the filename derived from url/path, or 'Imported asset' for bytes."],
+                "folder": ["type": "string", "description": "Optional destination folder path, e.g. 'B-roll/Sunset'. Created if missing. Omit for the project root."],
+            ],
+            required: ["source"]
+        )
+    )
 
     public static let getTimeline = AgentTool(
         name: .getTimeline,

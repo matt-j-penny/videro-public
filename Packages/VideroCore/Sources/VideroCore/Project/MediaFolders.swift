@@ -114,4 +114,23 @@ public enum FolderPaths {
         }
         return matches.first?.id
     }
+
+    /// The folder at `path`, creating missing segments with `create(name, parentId)`; returns its id and the paths created.
+    public static func resolveOrCreate(
+        _ path: String, folders: [MediaFolder], create: (String, String?) -> String
+    ) throws -> (id: String, created: [String]) {
+        var parent: String?
+        var walked: [String] = []
+        var created: [String] = []
+        for segment in try segments(path) {
+            walked.append(segment)
+            if created.isEmpty, let existing = try childFolder(named: segment, under: parent, folders: folders, path: path) {
+                parent = existing
+            } else {
+                parent = create(segment, parent)
+                created.append(walked.joined(separator: "/"))
+            }
+        }
+        return (parent!, created)
+    }
 }

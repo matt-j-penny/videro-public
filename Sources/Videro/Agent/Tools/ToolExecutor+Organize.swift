@@ -19,20 +19,9 @@ extension ToolExecutor {
 
     /// Resolves path, creating missing folders. Returns id and created paths.
     func resolveOrCreateFolder(path: String, editor: EditorViewModel) throws -> (id: String, created: [String]) {
-        let segments = try FolderPaths.segments(path)
-        var parent: String?
-        var walked: [String] = []
-        var created: [String] = []
-        for segment in segments {
-            walked.append(segment)
-            if let existing = try FolderPaths.childFolder(named: segment, under: parent, folders: editor.folders, path: path) {
-                parent = existing
-            } else {
-                parent = editor.createFolder(name: segment, in: parent)
-                created.append(walked.joined(separator: "/"))
-            }
+        try FolderPaths.resolveOrCreate(path, folders: editor.folders) { name, parent in
+            editor.createFolder(name: name, in: parent)
         }
-        return (parent!, created)
     }
 
     /// Gets 'folder' arg as a path, creating as needed. Defaults to last reference asset's folder.

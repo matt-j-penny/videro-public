@@ -5,6 +5,7 @@ public enum ProjectPackage {
     public static let fileExtension = "videro"
     public static let timelineFilename = "project.json"
     public static let manifestFilename = "media.json"
+    public static let mediaDirectoryName = "media"
 }
 
 extension MediaManifestEntry {
