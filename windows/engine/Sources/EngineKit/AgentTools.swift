@@ -43,7 +43,7 @@ extension Engine {
             timelines: file?.timelines ?? [timeline],
             currentFrame: frame,
             multicamGroups: file?.multicamGroups ?? [],
-            media: manifest.entries.map { AgentMedia(id: $0.id, type: $0.type, hasAudio: $0.hasAudio ?? false) },
+            media: manifest.entries.map(MediaInfo.init(entry:)),
             manifest: manifest,
             ripplesMarkers: true
         )
@@ -83,6 +83,19 @@ extension Engine {
             return try commit(try ClipPropertyTools.setClipProperties(project, args), project: project, requestId: requestId)
         case .setKeyframes:
             return try commit(try ClipPropertyTools.setKeyframes(project, args), project: project, requestId: requestId)
+        case .addClips:
+            return try commit(try PlacementTools.addClips(project, args), project: project, requestId: requestId)
+        case .insertClips:
+            return try commit(try PlacementTools.insertClips(project, args), project: project, requestId: requestId)
+        case .manageTracks:
+            return try commit(try TrackTools.manageTracks(project, args), project: project, requestId: requestId)
+        case .setProjectSettings:
+            let change = try ProjectSettingsTools.setProjectSettings(project, args)
+            var response = try editProject(timelineId: project.timeline.id, actionName: change.actionName, requestId: requestId) {
+                $0.applySettings(change.settings, activeTimelineId: project.timeline.id, sourceDimensions: project.sourceDimensions(of:))
+            }
+            response.toolResult = AgentToolReply(text: change.reply, isError: false)
+            return response
         case .manageMarkers:
             let change = try MarkerTools.change(project, args)
             var receipt: TimelineMarkerChangeReceipt?
@@ -102,7 +115,7 @@ extension Engine {
             return response
         case .undo:
             guard let entry = history.undo() else { throw ToolError("Nothing to undo.") }
-            var response = try restore((entry.before, entry.actionName), requestId: requestId)
+            var response = try restore((entry.before, entry.timelineId, entry.actionName), requestId: requestId)
             response.toolResult = AgentToolReply(
                 text: "Undid the latest action. The timeline is restored to its state before that edit; re-read with get_timeline or get_transcript before editing again.",
                 isError: false
@@ -137,8 +150,14 @@ extension Engine {
     private mutating func commit(_ edit: AgentEdit, project: AgentProjectState, requestId: Int) throws -> EngineResponse {
         let snapshot = MutationReceipt.snapshot(project.timeline)
         let receipt = MutationReceipt.json(edit.timeline, since: snapshot, touched: edit.touched, extra: edit.extra, notes: edit.notes)
-        var response = try self.edit(timelineId: project.timeline.id, actionName: edit.actionName, requestId: requestId) {
-            $0 = edit.timeline
+        guard let index = file?.timelines.firstIndex(where: { $0.id == edit.timeline.id }) else {
+            throw EngineError(code: "timeline_not_found", message: "No timeline \(edit.timeline.id)")
+        }
+        var response = try editProject(timelineId: project.timeline.id, actionName: edit.actionName, requestId: requestId) { timelines in
+            if let settings = edit.settings {
+                timelines.applySettings(settings, activeTimelineId: project.timeline.id, sourceDimensions: project.sourceDimensions(of:))
+            }
+            timelines[index] = edit.timeline
         }
         response.toolResult = AgentToolReply(text: receipt, isError: false)
         return response

@@ -1,6 +1,6 @@
 import Foundation
 
-/// What placing media needs to know about it; the Mac fills it from MediaAsset, other editors from the manifest.
+/// A media library item as editing and agent tools see it; the Mac fills it from MediaAsset, other editors from the manifest.
 public struct MediaInfo: Sendable, Equatable {
     public var id: String
     public var type: ClipType
@@ -8,19 +8,21 @@ public struct MediaInfo: Sendable, Equatable {
     public var hasAudio: Bool
     public var sourceWidth: Int?
     public var sourceHeight: Int?
+    public var sourceFPS: Double?
 
-    public init(id: String, type: ClipType, durationSeconds: Double, hasAudio: Bool, sourceWidth: Int? = nil, sourceHeight: Int? = nil) {
+    public init(id: String, type: ClipType, durationSeconds: Double, hasAudio: Bool, sourceWidth: Int? = nil, sourceHeight: Int? = nil, sourceFPS: Double? = nil) {
         self.id = id
         self.type = type
         self.durationSeconds = durationSeconds
         self.hasAudio = hasAudio
         self.sourceWidth = sourceWidth
         self.sourceHeight = sourceHeight
+        self.sourceFPS = sourceFPS
     }
 
     public init(entry: MediaManifestEntry) {
         self.init(id: entry.id, type: entry.type, durationSeconds: entry.duration, hasAudio: entry.hasAudio ?? false,
-                  sourceWidth: entry.sourceWidth, sourceHeight: entry.sourceHeight)
+                  sourceWidth: entry.sourceWidth, sourceHeight: entry.sourceHeight, sourceFPS: entry.sourceFPS)
     }
 }
 

@@ -96,7 +96,7 @@ public struct AgentTool: @unchecked Sendable {
 public enum SharedToolDefinitions {
     public static let all: [AgentTool] = [
         getTimeline, getMedia, splitClips, removeClips, moveClips, rippleDeleteRanges, setClipProperties, setKeyframes, manageMarkers,
-        undo, getTranscript, removeWords,
+        undo, getTranscript, removeWords, addClips, insertClips, manageTracks, setProjectSettings,
     ]
 
     public static let getTimeline = AgentTool(
@@ -366,6 +366,115 @@ public enum SharedToolDefinitions {
                 ],
                 "folder": ["type": "string", "description": "Optional folder path filter, e.g. 'B-roll/Sunset'. Includes subfolders."],
                 "pending": ["type": "boolean", "description": "Optional. true returns only assets with an unresolved generationStatus."],
+            ]
+        )
+    )
+
+    public static let setProjectSettings = AgentTool(
+        name: .setProjectSettings,
+        description: "Change the project's frame rate, resolution, or aspect ratio. Pass fps, explicit width+height, aspectRatio, or quality. aspectRatio accepts presets or a custom width:height value and preserves the current short-edge resolution unless quality is also supplied. Explicit width/height can't be combined with aspectRatio or quality. The timeline's existing clips are re-fitted automatically: auto-fit transforms recalculate for the new canvas size, and all frame positions/durations rescale when fps changes. Undoable.",
+        inputSchema: objectSchema(
+            properties: [
+                "fps": ["type": "integer", "description": "Frame rate in frames per second. Common values: 24, 25, 30, 48, 50, 60."],
+                "width": ["type": "integer", "description": "Canvas width in pixels. Requires height for an exact resolution. Mutually exclusive with aspectRatio and quality."],
+                "height": ["type": "integer", "description": "Canvas height in pixels. Requires width for an exact resolution. Mutually exclusive with aspectRatio and quality."],
+                "aspectRatio": ["type": "string", "description": "Canvas aspect ratio as width:height, such as '16:9', '3:2', or '2.39:1'. Preserves the current short edge, or uses quality when supplied. Mutually exclusive with width/height."],
+                "quality": ["type": "string", "enum": ["720p", "1080p", "2K", "4K"], "description": "Resolution quality preset — scales the short edge to the target while preserving the current (or specified) aspect ratio."],
+            ]
+        )
+    )
+
+    public static let addClips = AgentTool(
+        name: .addClips,
+        description: "Places one or more media assets on the timeline as a single undoable action. Each entry's asset type must be compatible with its target track (video/image are interchangeable across video/image tracks; audio requires an audio track). When a video asset with audio is placed on a video track, a linked audio clip is automatically created on an audio track (an existing one if available, otherwise a new one). The whole batch is one undo step.\n\ntrackIndex is optional. Omit it on all entries and the tool auto-creates the needed tracks — one shared video track for visual entries (above existing visuals) and one shared audio track for audio entries (appended below existing audio, so linked dialogue on A1 stays put and music/VO land on A2+). To target existing tracks, set trackIndex on every entry. Mixing (some entries specify, others omit) is rejected — split into two calls.\n\nTracks work as layers: clips on the SAME track are sequential — if a new clip's range overlaps an existing clip on that track, the existing clip is trimmed/split/removed to make room, matching the UI's drag-onto-track overwrite behavior.\n\nNESTING: mediaRef may also be a timelineId — the timeline is placed as a single live nested clip (mediaType 'sequence'), with a linked audio clip when the child has audio. Duration defaults to the child's full length; source and endFrame work as for video. Cycles (a timeline containing itself) and empty timelines are rejected.",
+        inputSchema: objectSchema(
+            properties: [
+                "entries": [
+                    "type": "array",
+                    "description": "Clips to add. Each entry is validated up front; one bad entry rejects the whole call with no partial state.",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "mediaRef": ["type": "string", "description": "ID of the media asset from get_media"],
+                            "trackIndex": ["type": "integer", "description": "Optional. Track index (0-based). Omit on every entry to auto-create one shared track per asset zone (video/audio)."],
+                            "startFrame": ["type": "integer", "description": "Timeline frame position to place the clip (project frames)."],
+                            "endFrame": ["type": "integer", "description": "Optional. Occupy timeline frames [startFrame, endFrame) — a gap from get_timeline copies straight in. For stills and frame-exact fills. Mutually exclusive with source."],
+                            "source": ["type": "array", "items": ["type": "number"], "description": "Optional. [startSeconds, endSeconds] — which span of the source to use, in the source seconds search_media hits and inspect_media segments speak. For stills this is the display length in seconds. Omit both for the whole asset. Mutually exclusive with endFrame."],
+                        ],
+                        "required": ["mediaRef", "startFrame"],
+                    ],
+                ],
+            ],
+            required: ["entries"]
+        )
+    )
+
+    public static let insertClips = AgentTool(
+        name: .insertClips,
+        description: "Inserts one or more media assets at a single point and RIPPLES: every clip at or after atFrame is pushed right to open a gap, so nothing is overwritten. This is the non-destructive counterpart to add_clips (which clears the landing region, trimming/splitting/removing whatever's there). Use insert_clips to splice footage in without losing existing clips; use add_clips to fill empty space or deliberately overwrite.\n\nEntries are laid end-to-end starting at atFrame on the target track (entry[0] at atFrame, entry[1] immediately after, ...). The push equals the sum of the entries' durations and is applied to the target track, every sync-locked track, AND the audio track any auto-created linked audio lands on — so a clip and its linked audio stay aligned. As in add_clips, a video asset with audio spawns a linked audio clip. One undoable action; one bad entry rejects the whole call with no partial state.\n\ntrackIndex is required — ripple needs an existing track to push. For placement into empty space, use add_clips.\n\nAs in add_clips, mediaRef may be a timelineId to splice in a nested timeline.",
+        inputSchema: objectSchema(
+            properties: [
+                "trackIndex": ["type": "integer", "description": "Track index (0-based, from get_timeline) to insert into and ripple."],
+                "atFrame": ["type": "integer", "description": "Timeline frame (project frames) where insertion begins. Every clip at or after this frame on rippled tracks shifts right by the total inserted duration."],
+                "entries": [
+                    "type": "array",
+                    "description": "Clips to insert, placed sequentially from atFrame. Validated up front; one bad entry rejects the whole call.",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "mediaRef": ["type": "string", "description": "ID of the media asset from get_media."],
+                            "source": ["type": "array", "items": ["type": "number"], "description": "Optional. [startSeconds, endSeconds] — which span of the source to use, in source seconds; for stills, the display length. Omit for the whole asset. Mutually exclusive with durationFrames."],
+                            "durationFrames": ["type": "integer", "description": "Optional. Exact length in project frames (entries stack end-to-end, so they have lengths, not positions). Mutually exclusive with source."],
+                        ],
+                        "required": ["mediaRef"],
+                    ],
+                ],
+            ],
+            required: ["trackIndex", "atFrame", "entries"]
+        )
+    )
+
+    public static let manageTracks = AgentTool(
+        name: .manageTracks,
+        description: "Reorders, names, configures, or removes tracks in one undoable action. Prefer stable trackId selectors; numeric indexes use the order at call time. Index 0 renders on top, and reorder destinations must stay within the track's video/audio zone. Arrays run reorder → set → remove. User-authored names are returned separately from generated V1/A1 labels. Returns receipts and the resulting track order. Tracks holding multicam clips can't be removed or sync-unlocked.",
+        inputSchema: objectSchema(
+            properties: [
+                "reorder": [
+                    "type": "array",
+                    "description": "Moves, applied in order. Use to fix stacking, e.g. bring a PIP inset's track to index 0.",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "trackId": ["type": "string", "description": "Stable track ID from get_timeline."],
+                            "index": ["type": "integer", "description": "Track to move (0-based, current order)."],
+                            "to": ["type": "integer", "description": "Exact destination index in the same type zone."],
+                        ],
+                        "required": ["to"],
+                    ],
+                ],
+                "set": [
+                    "type": "array",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "trackId": ["type": "string", "description": "Stable track ID from get_timeline."],
+                            "index": ["type": "integer", "description": "Track to change (0-based, current order)."],
+                            "muted": ["type": "boolean", "description": "Silence/unsilence the track's audio."],
+                            "hidden": ["type": "boolean", "description": "Exclude/include a video track in the render."],
+                            "syncLocked": ["type": "boolean", "description": "Whether ripple edits shift this track along."],
+                            "name": [
+                                "type": "string",
+                                "maxLength": TrackName.maximumLength,
+                                "description": "Prefer exactly one short word with no spaces. Avoid generic suffixes: use Main, Brand, Headline, Outro, Product, Dialogue, Music, SFX, Ambience, or Foley; not Main Video, Brand Text, Outro Video, or Audio Bed. Preserve an exact user-supplied name and pass an empty string to clear it.",
+                            ],
+                        ],
+                    ],
+                ],
+                "remove": [
+                    "type": "array",
+                    "description": "Tracks to remove with all their clips. Prefer {trackId}; bare integers are legacy current indexes.",
+                    "items": ["type": ["integer", "object"], "properties": ["trackId": ["type": "string"]]],
+                ],
             ]
         )
     )

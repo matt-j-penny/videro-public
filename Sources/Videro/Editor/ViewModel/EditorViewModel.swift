@@ -632,15 +632,7 @@ final class EditorViewModel {
 
     /// Source pixel dimensions for a clip: asset dims, or the child timeline's for nest carriers.
     func sourceDimensions(for clip: Clip) -> (width: Int, height: Int)? {
-        if let asset = mediaAssets.first(where: { $0.id == clip.mediaRef }),
-           let sw = asset.sourceWidth, let sh = asset.sourceHeight, sw > 0, sh > 0 {
-            return (sw, sh)
-        }
-        if clip.sourceClipType == .sequence, let child = timeline(for: clip.mediaRef),
-           child.width > 0, child.height > 0 {
-            return (child.width, child.height)
-        }
-        return nil
+        clip.sourceDimensions(media: mediaAssets.first { $0.id == clip.mediaRef }.map(MediaInfo.init(asset:)), resolveTimeline: timeline(for:))
     }
 
     /// Source aspect ratio relative to canvas; nil when source dimensions are unknown.

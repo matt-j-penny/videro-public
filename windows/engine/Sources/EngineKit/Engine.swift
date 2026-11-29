@@ -97,9 +97,9 @@ public struct Engine {
                                     transcriptDirectory: URL(fileURLWithPath: transcriptDirectory, isDirectory: true),
                                     requestId: request.id)
             case "undo":
-                return try restore(history.undo().map { ($0.before, $0.actionName) }, requestId: request.id)
+                return try restore(history.undo().map { ($0.before, $0.timelineId, $0.actionName) }, requestId: request.id)
             case "redo":
-                return try restore(history.redo().map { ($0.after, $0.actionName) }, requestId: request.id)
+                return try restore(history.redo().map { ($0.after, $0.timelineId, $0.actionName) }, requestId: request.id)
             case "newProject":
                 guard let path = request.path, !path.isEmpty else {
                     throw EngineError(code: "invalid_request", message: "newProject requires path")
@@ -241,16 +241,30 @@ public struct Engine {
         guard let index = file!.timelines.firstIndex(where: { $0.id == timelineId }) else {
             throw EngineError(code: "timeline_not_found", message: "No timeline \(timelineId)")
         }
-        let before = file!.timelines[index]
         if preview {
+            let before = file!.timelines[index]
             var copy = before
             try change(&copy)
             var response = EngineResponse(id: requestId, ok: true, changed: copy != before, editState: editState)
             response.previewTimeline = timelineSummary(copy)
             return response
         }
-        try change(&file!.timelines[index])
-        let changed = history.record(actionName, before: before, after: file!.timelines[index])
+        return try editProject(timelineId: timelineId, actionName: actionName, requestId: requestId) { timelines in
+            try change(&timelines[index])
+        }
+    }
+
+    /// Changes any of the project's timelines as one undoable action made on `timelineId`.
+    mutating func editProject(
+        timelineId: String,
+        actionName: String,
+        requestId: Int,
+        _ change: (inout [Timeline]) throws -> Void
+    ) throws -> EngineResponse {
+        guard file != nil else { throw EngineError(code: "no_project", message: "Open a project first") }
+        let before = file!.timelines
+        try change(&file!.timelines)
+        let changed = history.record(actionName, timelineId: timelineId, before: before, after: file!.timelines)
         if changed { edited = true }
         return EngineResponse(id: requestId, ok: true, changed: changed, project: projectSummary(), editState: editState)
     }
@@ -479,15 +493,15 @@ public struct Engine {
         return timeline
     }
 
-    mutating func restore(_ snapshot: (timeline: Timeline, actionName: String)?, requestId: Int) throws -> EngineResponse {
+    mutating func restore(_ snapshot: (timelines: [Timeline], timelineId: String, actionName: String)?, requestId: Int) throws -> EngineResponse {
         guard file != nil else { throw EngineError(code: "no_project", message: "Open a project first") }
-        guard let snapshot, let index = file!.timelines.firstIndex(where: { $0.id == snapshot.timeline.id }) else {
+        guard let snapshot else {
             return EngineResponse(id: requestId, ok: true, changed: false, project: projectSummary(), editState: editState)
         }
-        file!.timelines[index] = snapshot.timeline
+        file!.timelines = snapshot.timelines
         edited = true
         var response = EngineResponse(id: requestId, ok: true, changed: true, project: projectSummary(), editState: editState)
-        response.timelineId = snapshot.timeline.id
+        response.timelineId = snapshot.timelineId
         response.actionName = snapshot.actionName
         return response
     }

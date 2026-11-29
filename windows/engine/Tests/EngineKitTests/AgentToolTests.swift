@@ -11,7 +11,7 @@ struct AgentToolTests {
         let timelineId: String
         var engine = Engine()
 
-        init() throws {
+        init(extraMedia: [MediaManifestEntry] = []) throws {
             url = FileManager.default.temporaryDirectory.appendingPathComponent("agent-\(UUID().uuidString).videro", isDirectory: true)
             transcripts = url.appendingPathComponent("transcripts", isDirectory: true)
             try FileManager.default.createDirectory(at: url.appendingPathComponent("media"), withIntermediateDirectories: true)
@@ -24,7 +24,7 @@ struct AgentToolTests {
                 .write(to: url.appendingPathComponent(ProjectPackage.timelineFilename))
             var manifest = MediaManifest()
             manifest.entries = [MediaManifestEntry(id: "m", name: "Talk.m4a", type: .audio,
-                                                   source: .project(relativePath: "media/talk.m4a"), duration: 10, hasAudio: true)]
+                                                   source: .project(relativePath: "media/talk.m4a"), duration: 10, hasAudio: true)] + extraMedia
             try JSONEncoder().encode(manifest).write(to: url.appendingPathComponent(ProjectPackage.manifestFilename))
             _ = engine.handle(line: Self.line(["id": 1, "command": "open", "path": url.path]))
         }
@@ -136,5 +136,94 @@ struct AgentToolTests {
 
         let bad = fixture.call("manage_markers", ["action": "create", "startFrame": -5])
         #expect(bad.toolResult?.isError == true && bad.editState?.undoActionName == "Add Marker (Agent)")
+    }
+
+    private static let portraitVideo = MediaManifestEntry(
+        id: "v", name: "Shot.mov", type: .video, source: .external(absolutePath: "/missing/Shot.mov"), duration: 4,
+        sourceWidth: 1080, sourceHeight: 1920, sourceFPS: 25, hasAudio: true
+    )
+
+    @Test func addClipsPlacesLinkedMediaAndMatchesTheCanvasInOneUndoStep() throws {
+        var fixture = try Fixture(extraMedia: [Self.portraitVideo])
+        defer { fixture.remove() }
+        let response = fixture.call("add_clips", ["entries": [["mediaRef": "v", "startFrame": 30]]])
+        #expect(response.toolResult?.isError == false, "\(response.toolResult?.text ?? "")")
+        #expect(response.editState?.undoActionName == "Add Clip (Agent)")
+        let notes = try #require(try json(response)["notes"] as? [String])
+        #expect(notes.contains { $0.contains("1080×1920") } && notes.contains { $0.contains("25fps") })
+        let timeline = try #require(response.project?.timelines[0])
+        #expect(timeline.width == 1080 && timeline.height == 1920 && timeline.fps == 30)
+        #expect(timeline.tracks.map(\.type) == ["video", "audio", "audio"])
+        #expect(timeline.tracks[0].clips.first?.durationFrames == 120)
+
+        let undo = fixture.call("undo")
+        #expect(undo.project?.timelines[0].tracks.count == 1)
+        #expect(undo.project?.timelines[0].width == 1920)
+    }
+
+    @Test func addClipsRejectsMixedTrackIndexesWithoutAnEdit() throws {
+        var fixture = try Fixture(extraMedia: [Self.portraitVideo])
+        defer { fixture.remove() }
+        let response = fixture.call("add_clips", ["entries": [
+            ["mediaRef": "m", "trackIndex": 0, "startFrame": 300], ["mediaRef": "v", "startFrame": 0],
+        ]])
+        #expect(response.toolResult?.isError == true)
+        #expect(response.toolResult?.text.hasPrefix("Mixed trackIndex") == true)
+        #expect(response.editState?.undoActionName == nil)
+    }
+
+    @Test func insertClipsSplitsAndRipplesAsOneUndoStep() throws {
+        var fixture = try Fixture()
+        defer { fixture.remove() }
+        let response = fixture.call("insert_clips", ["trackIndex": 0, "atFrame": 100, "entries": [["mediaRef": "m", "durationFrames": 30]]])
+        #expect(response.toolResult?.isError == false, "\(response.toolResult?.text ?? "")")
+        #expect(response.editState?.undoActionName == "Insert Clip (Agent)")
+        let clips = try #require(response.project?.timelines[0].tracks[0].clips)
+        #expect(clips.map(\.startFrame) == [0, 100, 130] && response.project?.timelines[0].durationFrames == 330)
+
+        let undo = fixture.call("undo")
+        #expect(undo.project?.timelines[0].tracks[0].clips.count == 1)
+    }
+
+    @Test func insertClipsRejectsAnOutOfRangeTrackWithoutAnEdit() throws {
+        var fixture = try Fixture()
+        defer { fixture.remove() }
+        let response = fixture.call("insert_clips", ["trackIndex": 4, "atFrame": 0, "entries": [["mediaRef": "m"]]])
+        #expect(response.toolResult?.text == "trackIndex 4 out of range (0..0)")
+        #expect(response.editState?.undoActionName == nil)
+    }
+
+    @Test func manageTracksRenamesAndMutesAsOneUndoStep() throws {
+        var fixture = try Fixture()
+        defer { fixture.remove() }
+        let response = fixture.call("manage_tracks", ["set": [["index": 0, "name": " Dialogue ", "muted": true]]])
+        #expect(response.toolResult?.isError == false, "\(response.toolResult?.text ?? "")")
+        #expect(response.editState?.undoActionName == "Manage Tracks (Agent)")
+        let renamed = try #require((try json(response)["renamed"] as? [[String: Any]])?.first)
+        #expect(renamed["name"] as? String == "Dialogue" && renamed["changed"] as? Bool == true)
+        #expect(response.project?.timelines[0].tracks[0].muted == true)
+
+        let undo = fixture.call("undo")
+        #expect(undo.project?.timelines[0].tracks[0].name == nil && undo.project?.timelines[0].tracks[0].muted == false)
+
+        let empty = fixture.call("manage_tracks")
+        #expect(empty.toolResult?.isError == true && empty.editState?.undoActionName == nil)
+    }
+
+    @Test func setProjectSettingsRescalesEveryTimelineAndUndoesAsOneStep() throws {
+        var fixture = try Fixture()
+        defer { fixture.remove() }
+        let response = fixture.call("set_project_settings", ["fps": 60])
+        #expect(response.toolResult?.isError == false, "\(response.toolResult?.text ?? "")")
+        #expect(response.editState?.undoActionName == "Set Project Settings (Agent)")
+        #expect(try json(response)["changed"] as? [String] == ["fps"])
+        #expect(response.project?.timelines[0].fps == 60 && response.project?.timelines[0].durationFrames == 600)
+
+        let undo = fixture.call("undo")
+        #expect(undo.project?.timelines[0].fps == 30 && undo.project?.timelines[0].durationFrames == 300)
+
+        let bad = fixture.call("set_project_settings", ["fps": 0])
+        #expect(bad.toolResult?.text == "fps must be between 1 and 120 (got 0)")
+        #expect(bad.editState?.undoActionName == nil)
     }
 }

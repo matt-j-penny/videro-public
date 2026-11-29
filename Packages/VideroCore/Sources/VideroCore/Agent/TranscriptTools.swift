@@ -5,7 +5,7 @@ extension AgentProjectState {
         Self.canTranscribe(clip, media: media.first { $0.id == clip.mediaRef })
     }
 
-    private static func canTranscribe(_ clip: Clip, media: AgentMedia?) -> Bool {
+    private static func canTranscribe(_ clip: Clip, media: MediaInfo?) -> Bool {
         guard clip.mediaType == .video || clip.mediaType == .audio else { return false }
         guard let media else { return true }
         return media.type == .audio || (media.type == .video && media.hasAudio)

@@ -433,28 +433,18 @@ final class ToolExecutor {
 
     /// Media asset, or a synthetic stand-in when `id` names a timeline (nest insertion).
     func clipSource(_ id: String, editor: EditorViewModel, path: String) throws -> MediaAsset {
-        if let existing = editor.mediaAssets.first(where: { $0.id == id }) {
-            guard existing.type != .subtitle else {
-                throw ToolError("\(path): '\(id)' is a subtitle file and can't be placed as a clip. Use add_captions with subtitleMediaRef to place its cues as captions.")
-            }
-            return existing
-        }
-        guard let child = editor.timeline(for: id) else {
-            throw ToolError("\(path): media asset or timeline not found: \(id)")
-        }
-        if let reason = editor.nestBlockReason(childId: id) {
-            throw ToolError("\(path): \(reason)")
-        }
+        let media = try PlacementTools.clipSource(id, in: editor.agentProjectState, path: path)
+        if let asset = editor.mediaAssets.first(where: { $0.id == id }) { return asset }
         let stand = MediaAsset(
-            id: child.id,
+            id: media.id,
             url: URL(fileURLWithPath: "/dev/null"),
             type: .sequence,
-            name: child.name,
-            duration: Double(child.totalFrames) / Double(editor.timeline.fps)
+            name: editor.timeline(for: id)?.name ?? id,
+            duration: media.durationSeconds
         )
-        stand.sourceWidth = child.width
-        stand.sourceHeight = child.height
-        stand.hasAudio = child.hasAudioClips
+        stand.sourceWidth = media.sourceWidth
+        stand.sourceHeight = media.sourceHeight
+        stand.hasAudio = media.hasAudio
         return stand
     }
 

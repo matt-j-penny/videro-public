@@ -286,6 +286,6 @@ extension MediaInfo {
     @MainActor
     init(asset: MediaAsset) {
         self.init(id: asset.id, type: asset.type, durationSeconds: asset.duration, hasAudio: asset.hasAudio,
-                  sourceWidth: asset.sourceWidth, sourceHeight: asset.sourceHeight)
+                  sourceWidth: asset.sourceWidth, sourceHeight: asset.sourceHeight, sourceFPS: asset.sourceFPS)
     }
 }

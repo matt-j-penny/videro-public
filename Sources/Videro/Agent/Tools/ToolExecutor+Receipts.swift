@@ -7,7 +7,7 @@ extension EditorViewModel {
             timelines: timelines,
             currentFrame: currentFrame,
             multicamGroups: multicamGroups,
-            media: mediaAssets.map { AgentMedia(id: $0.id, type: $0.type, hasAudio: $0.hasAudio) },
+            media: mediaAssets.map(MediaInfo.init(asset:)),
             manifest: mediaManifest,
             ripplesMarkers: rippleTimelineMarkers
         )
@@ -20,6 +20,7 @@ extension ToolExecutor {
         let snapshot = MutationReceipt.snapshot(editor.timeline)
         if edit.timeline.markers != editor.timeline.markers { editor.timelineMarkerPreview = nil }
         editor.undo.perform(edit.actionName) {
+            if let settings = edit.settings { editor.applyTimelineSettings(settings) }
             editor.withTimelineSwap(actionName: edit.actionName) { editor.timeline = edit.timeline }
         }
         editor.pruneStaleSelection()

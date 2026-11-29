@@ -2,7 +2,13 @@ import Foundation
 
 public struct ToolError: Error, Sendable {
     public let message: String
-    public init(_ message: String) { self.message = message }
+    /// Why the editor refused the edit, for the person watching; the agent gets `message`.
+    public let notice: String?
+
+    public init(_ message: String, notice: String? = nil) {
+        self.message = message
+        self.notice = notice
+    }
 }
 
 public struct ToolResult: Sendable {

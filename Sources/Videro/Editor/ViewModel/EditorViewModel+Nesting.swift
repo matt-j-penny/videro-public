@@ -4,9 +4,7 @@ import Foundation
 extension EditorViewModel {
 
     func wouldCreateNestCycle(nesting childId: String, into hostId: String) -> Bool {
-        if childId == hostId { return true }
-        guard let child = timeline(for: childId) else { return false }
-        return child.reachableTimelines(resolve: timeline(for:)).contains { $0.id == hostId }
+        Timeline.nestingCreatesCycle(child: childId, host: hostId, resolve: timeline(for:))
     }
 
     func isVisibleFromActive(_ id: String) -> Bool {
@@ -17,13 +15,7 @@ extension EditorViewModel {
     /// Why `childId` can't nest into the active timeline, or nil if it can.
     func nestBlockReason(childId: String) -> String? {
         guard let child = timeline(for: childId) else { return nil }
-        if child.totalFrames == 0 {
-            return "\"\(child.name)\" is empty. Add clips before nesting it."
-        }
-        if wouldCreateNestCycle(nesting: childId, into: activeTimelineId) {
-            return "Can't nest \"\(child.name)\" — it would contain itself."
-        }
-        return nil
+        return timeline.nestRefusal(for: child, resolve: timeline(for:))
     }
 
     /// Drops `childId` into the active timeline as a single nested clip.

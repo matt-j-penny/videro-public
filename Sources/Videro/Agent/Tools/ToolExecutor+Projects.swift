@@ -87,12 +87,12 @@ extension ToolExecutor {
         }
         let name = args["name"] as? String ?? Project.defaultProjectName
         let settingsArgs = args.filter { ["fps", "aspectRatio", "quality"].contains($0.key) }
-        let settings = try settingsArgs.isEmpty ? nil : validateProjectSettings(settingsArgs)
+        let settings = try settingsArgs.isEmpty ? nil : ProjectSettingsTools.request(settingsArgs)
         let resolvedSettings = try settings?.resolve(for: Timeline())
         let doc = try await AppState.shared.createProject(named: name)
         bindProject(doc)
         if let resolvedSettings {
-            _ = setProjectSettings(doc.editorViewModel, resolvedSettings)
+            doc.editorViewModel.applyTimelineSettings(resolvedSettings)
         }
         notifyNowEditing(doc)
         let result = ToolResult.ok(agentJSONString(projectSnapshot(doc, status: "created")) ?? "{}")

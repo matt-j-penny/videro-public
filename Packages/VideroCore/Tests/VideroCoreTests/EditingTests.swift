@@ -67,38 +67,38 @@ struct RemovingTests {
 
 @Suite("Edit history")
 struct EditHistoryTests {
-    private func timeline(_ name: String) -> Timeline { Timeline(id: "t", name: name) }
+    private func timelines(_ name: String) -> [Timeline] { [Timeline(id: "t", name: name)] }
 
     @Test func undoAndRedoWalkTheSnapshots() {
         var history = EditHistory()
-        history.record("Split Clip", before: timeline("a"), after: timeline("b"))
-        history.record("Remove Clip", before: timeline("b"), after: timeline("c"))
+        history.record("Split Clip", timelineId: "t", before: timelines("a"), after: timelines("b"))
+        history.record("Remove Clip", timelineId: "t", before: timelines("b"), after: timelines("c"))
         #expect(history.undoActionName == "Remove Clip")
         let first = history.undo(), second = history.undo(), third = history.undo()
-        #expect(first?.before.name == "b" && second?.before.name == "a" && third == nil)
+        #expect(first?.before.first?.name == "b" && second?.before.first?.name == "a" && third == nil)
         #expect(history.redoActionName == "Split Clip")
         let redone = history.redo()
-        #expect(redone?.after.name == "b")
+        #expect(redone?.after.first?.name == "b" && redone?.timelineId == "t")
     }
 
     @Test func unchangedEditsAreNotRecorded() {
         var history = EditHistory()
-        let recorded = history.record("Split Clip", before: timeline("a"), after: timeline("a"))
+        let recorded = history.record("Split Clip", timelineId: "t", before: timelines("a"), after: timelines("a"))
         #expect(!recorded)
         #expect(history.undoActionName == nil)
     }
 
     @Test func aNewEditClearsRedo() {
         var history = EditHistory()
-        history.record("One", before: timeline("a"), after: timeline("b"))
+        history.record("One", timelineId: "t", before: timelines("a"), after: timelines("b"))
         _ = history.undo()
-        history.record("Two", before: timeline("a"), after: timeline("c"))
+        history.record("Two", timelineId: "t", before: timelines("a"), after: timelines("c"))
         #expect(history.redoActionName == nil)
     }
 
     @Test func keepsOnlyTheNewestEntriesUpToTheLimit() {
         var history = EditHistory(limit: 2)
-        for i in 0..<5 { history.record("\(i)", before: timeline("\(i)"), after: timeline("\(i + 1)")) }
+        for i in 0..<5 { history.record("\(i)", timelineId: "t", before: timelines("\(i)"), after: timelines("\(i + 1)")) }
         #expect(history.undoStack.map(\.actionName) == ["3", "4"])
     }
 }

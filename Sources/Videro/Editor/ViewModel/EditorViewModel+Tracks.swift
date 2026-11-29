@@ -55,15 +55,9 @@ extension EditorViewModel {
     // MARK: - Reorder
     /// Instantly move the track with `id` to `targetIndex`, clamped to its track type zone. No undo.
     func reorderTrackLive(id: String, to targetIndex: Int) {
-        guard let from = timeline.tracks.firstIndex(where: { $0.id == id }) else { return }
-        let z = zones
-        let isAudio = timeline.tracks[from].type == .audio
-        let lower = isAudio ? z.firstAudioIndex : 0
-        let upper = isAudio ? z.trackCount - 1 : z.firstAudioIndex - 1
-        let dest = max(lower, min(upper, targetIndex))
-        guard dest != from else { return }
-        let track = timeline.tracks.remove(at: from)
-        timeline.tracks.insert(track, at: dest)
+        guard let from = timeline.tracks.firstIndex(where: { $0.id == id }),
+              timeline.zoneClampedIndex(forTrackAt: from, toward: targetIndex) != from else { return }
+        timeline.reorderTrack(id: id, toward: targetIndex)
     }
 
     /// Register a single undo step for a completed live reorder.
@@ -77,7 +71,7 @@ extension EditorViewModel {
         let set = Set(ids)
         guard timeline.tracks.contains(where: { set.contains($0.id) }) else { return }
         withTimelineSwap(actionName: set.count == 1 ? "Remove Track" : "Remove Tracks") {
-            timeline.tracks.removeAll { set.contains($0.id) }
+            timeline.removeTracks(ids: set)
         }
     }
 
