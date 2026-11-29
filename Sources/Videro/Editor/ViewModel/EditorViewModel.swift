@@ -199,7 +199,7 @@ final class EditorViewModel {
     )
 
     let agentService = AgentService()
-    var markerRequestRun: MarkerRequestRun?
+    var markerRequestStream: MarkerRequestStream?
 
     var agentPanelVisible: Bool = {
         UserDefaults.standard.object(forKey: "agentPanelVisible") as? Bool ?? false

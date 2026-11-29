@@ -1,5 +1,5 @@
 import Testing
-@testable import Videro
+import VideroCore
 
 struct MarkerRequestRunTests {
     private func marker(_ id: String, frame: Int = 0, comment: String = "Cut this", status: TimelineMarker.Status = .open) -> TimelineMarker {
@@ -17,7 +17,7 @@ struct MarkerRequestRunTests {
     }
 
     @Test func progressCountsMarkersNoLongerOpen() {
-        let run = MarkerRequestRun(markerIDs: ["a", "b", "c", "d"], streamGeneration: 1)
+        let run = MarkerRequestRun(markerIDs: ["a", "b", "c", "d"])
         let markers = [marker("a", status: .review), marker("b"), marker("c", status: .resolved), marker("other")]
         #expect(run.progress(in: markers) == 0.75)
     }

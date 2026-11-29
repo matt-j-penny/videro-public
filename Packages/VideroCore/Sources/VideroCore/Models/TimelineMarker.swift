@@ -46,6 +46,22 @@ public struct TimelineMarker: Codable, Sendable, Equatable, Hashable, Identifiab
     /// Frames a drag snaps to: both ends of a range, or the marker's frame.
     public var snapFrames: [Int] { isRange ? [startFrame, endFrame] : [startFrame] }
 
+    /// The marker dragged on the ruler so `frame` is its start, or with `movingEnd` its end; never before frame 0 or its start.
+    public func dragged(to frame: Int, movingEnd: Bool) -> TimelineMarker {
+        var marker = self
+        if movingEnd {
+            marker.durationFrames = max(startFrame, frame) - startFrame
+        } else {
+            marker.startFrame = max(0, frame)
+        }
+        return marker
+    }
+
+    /// Offsets from the dragged frame that snap during a ruler drag.
+    public func dragSnapProbes(movingEnd: Bool) -> [Int] {
+        movingEnd ? [0] : [0, durationFrames]
+    }
+
     public func intersects(_ range: Range<Int>) -> Bool {
         isRange
             ? startFrame < range.upperBound && endFrame > range.lowerBound

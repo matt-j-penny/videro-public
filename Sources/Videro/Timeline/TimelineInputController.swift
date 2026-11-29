@@ -423,15 +423,11 @@ final class TimelineInputController {
                 snapIndicatorX = snap.x
                 return snap.frame - snap.probeOffset
             }
-            if drag.adjustsDuration {
-                let end = max(drag.original.startFrame, snapped(frame))
-                drag.value.durationFrames = end - drag.original.startFrame
-            } else {
-                let raw = drag.original.startFrame + frame - drag.grabFrame
-                drag.value.startFrame = max(0, snapped(
-                    raw, probes: [0, drag.value.durationFrames]
-                ))
-            }
+            let target = drag.adjustsDuration ? frame : drag.original.startFrame + frame - drag.grabFrame
+            drag.value = drag.original.dragged(
+                to: snapped(target, probes: drag.original.dragSnapProbes(movingEnd: drag.adjustsDuration)),
+                movingEnd: drag.adjustsDuration
+            )
             dragState = .timelineMarker(drag)
 
         case .moveClip(var drag):
