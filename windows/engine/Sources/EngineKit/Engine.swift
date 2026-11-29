@@ -67,6 +67,11 @@ public struct Engine {
             case "save":
                 try save()
                 return EngineResponse(id: request.id, ok: true, editState: editState)
+            case "audioPlan":
+                guard let timelineId = request.timelineId else {
+                    throw EngineError(code: "invalid_request", message: "audioPlan requires timelineId")
+                }
+                return EngineResponse(id: request.id, ok: true, audioPlan: try audioPlan(timelineId: timelineId))
             case "timecodes":
                 guard let fps = request.fps, fps > 0, let frames = request.frames, frames.count <= 10_000 else {
                     throw EngineError(code: "invalid_request", message: "timecodes requires fps > 0 and at most 10000 frames")
@@ -353,6 +358,35 @@ public struct Engine {
             guard let clip = clips[item.clipId] else { return item.frames.map { _ in nil } }
             return item.frames.map { clip.sourceSeconds(atTimelineFrame: $0, fps: timeline.fps) }
         }
+    }
+
+    func audioPlan(timelineId: String) throws -> AudioPlan {
+        guard let file else { throw EngineError(code: "no_project", message: "Open a project first") }
+        guard let timeline = file.timelines.first(where: { $0.id == timelineId }) else {
+            throw EngineError(code: "timeline_not_found", message: "No timeline \(timelineId)")
+        }
+        let entries = Dictionary(manifest.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var segments: [AudioSegment] = []
+        var skipped: [SkippedAudio] = []
+        for track in timeline.tracks where track.mixesAudio {
+            for clip in track.audioLane {
+                // ponytail: nested and speed-changed audio stay silent until the mixer time-stretches and flattens nests.
+                if clip.sourceClipType == .sequence { skipped.append(.init(clipId: clip.id, reason: .nested)); continue }
+                if clip.speed != 1 || clip.speedCurve != nil { skipped.append(.init(clipId: clip.id, reason: .speed)); continue }
+                guard let url = entries[clip.mediaRef]?.expectedURL(projectURL: projectURL),
+                      FileManager.default.fileExists(atPath: url.path),
+                      let sourceStart = clip.sourceSeconds(atTimelineFrame: clip.startFrame, fps: timeline.fps) else {
+                    skipped.append(.init(clipId: clip.id, reason: .offline)); continue
+                }
+                let gains = (0..<clip.durationFrames).map { Float(clip.volumeAt(frame: clip.startFrame + $0)) }
+                let constant = gains.allSatisfy { $0 == gains.first }
+                segments.append(AudioSegment(
+                    clipId: clip.id, path: url.path, startFrame: clip.startFrame, durationFrames: clip.durationFrames,
+                    sourceStartSeconds: sourceStart, gain: constant ? gains.first : nil, gains: constant ? nil : gains
+                ))
+            }
+        }
+        return AudioPlan(timelineId: timelineId, fps: timeline.fps, segments: segments, skipped: skipped)
     }
 
     private static func placement(of clip: Clip, at frame: Int) -> Placement {

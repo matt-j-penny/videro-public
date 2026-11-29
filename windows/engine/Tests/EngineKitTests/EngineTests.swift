@@ -338,3 +338,38 @@ struct EngineTrimMoveTests {
         #expect(p.send(fields).error == "invalid_request")
     }
 }
+
+@Suite("Engine audio plan")
+struct EngineAudioPlanTests {
+    @Test func plansAudibleClipsWithCoreGainsAndSkipsWhatItCannotPlay() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("audio-\(UUID().uuidString).videro", isDirectory: true)
+        try FileManager.default.createDirectory(at: url.appendingPathComponent("media"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data().write(to: url.appendingPathComponent("media/a.wav"))
+        let steady = Clip(id: "steady", mediaRef: "a", mediaType: .audio, startFrame: 0, durationFrames: 30, trimStartFrame: 15, volume: 0.5)
+        let faded = Clip(id: "faded", mediaRef: "a", mediaType: .audio, startFrame: 30, durationFrames: 30, fadeInFrames: 10)
+        let fast = Clip(id: "fast", mediaRef: "a", mediaType: .audio, startFrame: 60, durationFrames: 30, speed: 2)
+        let offline = Clip(id: "offline", mediaRef: "gone", mediaType: .audio, startFrame: 0, durationFrames: 30)
+        let timeline = Timeline(tracks: [
+            Track(type: .video, clips: [Clip(id: "picture", mediaRef: "a", startFrame: 0, durationFrames: 30)]),
+            Track(type: .audio, clips: [steady, faded, fast]),
+            Track(type: .audio, clips: [offline]),
+            Track(type: .audio, muted: true, clips: [Clip(id: "muted", mediaRef: "a", mediaType: .audio, startFrame: 0, durationFrames: 30)]),
+        ])
+        try JSONEncoder().encode(ProjectFile(timelines: [timeline], activeTimelineId: timeline.id))
+            .write(to: url.appendingPathComponent(ProjectPackage.timelineFilename))
+        var manifest = MediaManifest()
+        manifest.entries = [MediaManifestEntry(id: "a", name: "a", type: .audio, source: .project(relativePath: "media/a.wav"), duration: 10)]
+        try JSONEncoder().encode(manifest).write(to: url.appendingPathComponent(ProjectPackage.manifestFilename))
+
+        var engine = Engine()
+        _ = engine.handle(line: #"{"id":1,"command":"open","path":"\#(url.path)"}"#)
+        let plan = try #require(engine.handle(line: #"{"id":2,"command":"audioPlan","timelineId":"\#(timeline.id)"}"#).audioPlan)
+
+        #expect(plan.segments.map(\.clipId) == ["steady", "faded"])
+        #expect(plan.segments[0].gain == 0.5 && plan.segments[0].gains == nil && plan.segments[0].sourceStartSeconds == 0.5)
+        let fadedGains = try #require(plan.segments[1].gains)
+        #expect(fadedGains.count == 30 && fadedGains[0] < fadedGains[9] && fadedGains[20] == 1)
+        #expect(plan.skipped.map { "\($0.clipId):\($0.reason.rawValue)" } == ["fast:speed", "offline:offline"])
+    }
+}

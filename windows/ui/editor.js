@@ -229,8 +229,38 @@ function setPlayIcon(name) {
 }
 
 function stop() {
+  if (playing) invoke('audio_stop');
   playing = false;
   setPlayIcon('play');
+}
+
+let audioPlanCache = null;
+
+async function audioPlan() {
+  if (audioPlanCache?.timelineId !== timeline.id) {
+    audioPlanCache = (await engine({ command: 'audioPlan', timelineId: timeline.id })).audioPlan;
+  }
+  return audioPlanCache;
+}
+
+const SKIPPED_AUDIO = { speed: 'speed-changed', nested: 'nested', offline: 'offline' };
+
+// Starts the mix at `startFrame`; returns a clock in timeline seconds, from the sound when there is any.
+async function startAudio(startFrame) {
+  const startTime = performance.now(), fps = timeline.fps;
+  const wallClock = () => startFrame / fps + (performance.now() - startTime) / 1000;
+  try {
+    const plan = await audioPlan();
+    await invoke('audio_play', { plan, fromSeconds: startFrame / fps });
+    if (plan.skipped.length) {
+      const reasons = [...new Set(plan.skipped.map((s) => SKIPPED_AUDIO[s.reason]))].join(', ');
+      toast(`${plan.skipped.length} audio clip${plan.skipped.length > 1 ? 's' : ''} silent here (${reasons})`);
+    }
+    return async () => (await invoke('audio_position')) ?? wallClock();
+  } catch (error) {
+    toast(`Playing without sound: ${error.message ?? error}`, true);
+    return wallClock;
+  }
 }
 
 async function play() {
@@ -238,10 +268,12 @@ async function play() {
   if (frame >= timeline.durationFrames - 1) frame = 0;
   playing = true;
   setPlayIcon('pause');
-  const fps = timeline.fps, startFrame = frame, startTime = performance.now();
+  const fps = timeline.fps, startFrame = frame;
+  const clock = await startAudio(startFrame);
+  if (!playing) { invoke('audio_stop'); return; }
   let last = -1;
   while (playing) {
-    const target = startFrame + Math.floor((performance.now() - startTime) / 1000 * fps);
+    const target = Math.max(startFrame, Math.floor((await clock()) * fps));
     if (target >= timeline.durationFrames) { stop(); break; }
     if (target === last) { await new Promise((resolve) => setTimeout(resolve, 4)); continue; }
     frame = target;
@@ -889,6 +921,7 @@ function applyEdit(response) {
   const ids = new Set(timeline.tracks.flatMap((t) => t.clips.map((c) => c.id)));
   selection = new Set([...selection].filter((id) => ids.has(id)));
   sourceTimeCache.clear();
+  audioPlanCache = null;
   $('duration').textContent = timeline.durationTimecode;
   $('inspectorDuration').textContent = clockLabel(timeline.durationFrames / timeline.fps);
   frame = Math.min(frame, Math.max(0, timeline.durationFrames - 1));

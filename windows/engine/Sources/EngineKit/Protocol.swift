@@ -43,6 +43,7 @@ public struct EngineResponse: Encodable, Sendable {
     public var actionName: String?
     /// Trim and move previews: the timeline as it would be.
     public var previewTimeline: TimelineSummary?
+    public var audioPlan: AudioPlan?
     public var frame: FrameLayers?
     public var timecodes: [String]?
     public var sourceTimes: [[Double?]]?
@@ -146,4 +147,29 @@ public struct Placement: Encodable, Sendable {
     public var flipHorizontal: Bool
     public var flipVertical: Bool
     public var opacity: Double
+}
+
+/// What the timeline mix plays: one segment per audible clip, with gain per timeline frame from VideroCore.
+public struct AudioPlan: Encodable, Sendable {
+    public var timelineId: String
+    public var fps: Int
+    public var segments: [AudioSegment]
+    public var skipped: [SkippedAudio]
+}
+
+public struct AudioSegment: Encodable, Sendable {
+    public var clipId: String
+    public var path: String
+    public var startFrame: Int
+    public var durationFrames: Int
+    public var sourceStartSeconds: Double
+    /// Constant gain, or nil when `gains` varies per frame.
+    public var gain: Float?
+    public var gains: [Float]?
+}
+
+public struct SkippedAudio: Encodable, Sendable {
+    public enum Reason: String, Encodable, Sendable { case offline, speed, nested }
+    public var clipId: String
+    public var reason: Reason
 }

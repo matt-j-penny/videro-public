@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod audio;
 mod decoder;
 mod engine;
+mod samples;
 mod waveform;
 
 use ffmpeg_next as ffmpeg;
@@ -52,6 +54,21 @@ fn waveform(waveforms: State<'_, waveform::Waveforms>, path: String) -> Result<R
     Ok(Response::new(peaks.iter().flat_map(|p| p.to_le_bytes()).collect::<Vec<u8>>()))
 }
 
+#[tauri::command(async)]
+fn audio_play(audio: State<'_, audio::Audio>, plan: audio::Plan, from_seconds: f64) -> Result<(), String> {
+    audio.play(plan, from_seconds)
+}
+
+#[tauri::command(async)]
+fn audio_stop(audio: State<'_, audio::Audio>) {
+    audio.stop();
+}
+
+#[tauri::command]
+fn audio_position(audio: State<'_, audio::Audio>) -> Option<f64> {
+    audio.position()
+}
+
 /// A project path passed on the command line, as "Open with" and file associations do.
 #[tauri::command]
 fn launch_project() -> Option<String> {
@@ -66,7 +83,10 @@ fn main() {
         .manage(decoder::Decoders::default())
         .manage(Thumbnails::default())
         .manage(waveform::Waveforms::default())
-        .invoke_handler(tauri::generate_handler![engine_request, media_frame, thumbnail, waveform, launch_project])
+        .manage(audio::Audio::default())
+        .invoke_handler(tauri::generate_handler![
+            engine_request, media_frame, thumbnail, waveform, launch_project, audio_play, audio_stop, audio_position
+        ])
         .run(tauri::generate_context!())
         .expect("failed to run Videro");
 }

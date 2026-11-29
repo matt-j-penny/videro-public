@@ -47,31 +47,13 @@ impl PeakAccumulator {
         }
     }
 
-    /// Loudest channel per sample, in whatever sample format the decoder produced.
+    /// Loudest channel per sample.
     fn push_frame(&mut self, frame: &ffmpeg::frame::Audio) {
-        use ffmpeg::format::sample::{Sample, Type};
-        let samples = frame.samples();
-        let channels = frame.channels() as usize;
         let bucket = (frame.rate() / PEAKS_PER_SECOND).max(1) as usize;
-        if samples == 0 || channels == 0 {
-            return;
-        }
-        let (width, planar, read): (usize, bool, fn(&[u8]) -> f32) = match frame.format() {
-            Sample::U8(t) => (1, t == Type::Planar, |b| (b[0] as f32 - 128.0) / 128.0),
-            Sample::I16(t) => (2, t == Type::Planar, |b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0),
-            Sample::I32(t) => (4, t == Type::Planar, |b| i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f32 / 2147483648.0),
-            Sample::F32(t) => (4, t == Type::Planar, |b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])),
-            Sample::F64(t) => (8, t == Type::Planar, |b| f64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]) as f32),
-            _ => return,
-        };
-        for i in 0..samples {
-            let mut loudest = 0f32;
-            for c in 0..channels {
-                let (plane, offset) = if planar { (c, i * width) } else { (0, (i * channels + c) * width) };
-                loudest = loudest.max(read(&frame.data(plane)[offset..offset + width]).abs());
-            }
+        crate::samples::for_each_sample(frame, |channels| {
+            let loudest = channels.iter().fold(0f32, |m, v| m.max(v.abs()));
             self.push(loudest, bucket);
-        }
+        });
     }
 }
 

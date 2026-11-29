@@ -102,3 +102,18 @@ struct EditHistoryTests {
         #expect(history.undoStack.map(\.actionName) == ["3", "4"])
     }
 }
+
+@Suite("Audio mix")
+struct AudioMixTests {
+    @Test func audioLanesSkipMutedTracksOverlapsAndEmptyClips() {
+        let clips = [
+            Clip(id: "b", mediaRef: "m", mediaType: .audio, startFrame: 50, durationFrames: 50),
+            Clip(id: "a", mediaRef: "m", mediaType: .audio, startFrame: 0, durationFrames: 60),
+            Clip(id: "z", mediaRef: "m", mediaType: .audio, startFrame: 120, durationFrames: 0),
+            Clip(id: "c", mediaRef: "m", mediaType: .audio, startFrame: 130, durationFrames: 10),
+        ]
+        #expect(Track(type: .audio, clips: clips).audioLane.map(\.id) == ["a", "c"])
+        #expect(!Track(type: .audio, muted: true).mixesAudio)
+        #expect(!Track(type: .video).mixesAudio)
+    }
+}
