@@ -121,6 +121,14 @@ struct EngineMarkerTests {
         #expect(p.send(#""command":"markerRequests""#).error == "no_marker_requests")
     }
 
+    @Test func voiceNotesAddToTheDraftWithoutEditingTheTimeline() throws {
+        var engine = Engine()
+        let draft = #"{"id":"m","name":"M","startFrame":0,"durationFrames":0,"color":{"r":0,"g":0,"b":1,"a":1},"comment":"Check audio"}"#
+        let response = engine.handle(line: ##"{"id":1,"command":"applyVoiceNote","marker":\##(draft),"voiceNote":" Tighten  this ","colorHex":"#FF0000"}"##)
+        let marker = try #require(response.marker)
+        #expect(marker.comment == "Check audio\nTighten this" && marker.color == .init(r: 1, g: 0, b: 0, a: 1))
+    }
+
     @Test func typedTimecodesParseWithCore() {
         var engine = Engine()
         let response = engine.handle(line: #"{"id":1,"command":"parseTimecodes","fps":30,"texts":["00:00:01:15","nope"]}"#)

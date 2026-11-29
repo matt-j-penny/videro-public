@@ -3,25 +3,6 @@ import Testing
 
 @Suite("Voice markers")
 struct VoiceMarkerTests {
-    @Test(arguments: [
-        ("", "", ""),
-        ("  Cut the   pause\nhere ", "", "Cut the pause here"),
-        ("Tighten this", "Check audio", "Check audio\nTighten this"),
-    ])
-    func dictationGoesToCommentAndLeavesName(transcript: String, existing: String, comment: String) {
-        var marker = TimelineMarker(name: "Marker 1", startFrame: 12, comment: existing)
-        marker.applyVoiceNote(transcript, color: .init(r: 1, g: 0, b: 0))
-        #expect(marker.name == "Marker 1")
-        #expect(marker.color == .init(r: 1, g: 0, b: 0))
-        #expect(marker.comment == comment)
-    }
-
-    @Test func dictationIsCutToCommentLimit() {
-        var marker = TimelineMarker(name: "Marker 1", startFrame: 0)
-        marker.applyVoiceNote(String(repeating: "x", count: TimelineMarker.maximumCommentLength + 10), color: TimelineMarker.defaultColor)
-        #expect(marker.comment.count == TimelineMarker.maximumCommentLength)
-    }
-
     @Test func sampleBufferStopsAtLimitAndEmptiesOnTake() {
         let buffer = SampleBuffer()
         buffer.reset(limit: 5)

@@ -62,6 +62,15 @@ public struct TimelineMarker: Codable, Sendable, Equatable, Hashable, Identifiab
         movingEnd ? [0] : [0, durationFrames]
     }
 
+    /// Marks the marker as dictated and adds the text to the comment, after any existing comment.
+    public mutating func applyVoiceNote(_ transcript: String, color: TextStyle.RGBA) {
+        self.color = color
+        let text = transcript.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !text.isEmpty else { return }
+        let combined = comment.isEmpty ? text : comment + "\n" + text
+        comment = String(combined.prefix(Self.maximumCommentLength))
+    }
+
     public func intersects(_ range: Range<Int>) -> Bool {
         isRange
             ? startFrame < range.upperBound && endFrame > range.lowerBound

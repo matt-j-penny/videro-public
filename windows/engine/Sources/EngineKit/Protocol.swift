@@ -52,6 +52,9 @@ public struct EngineRequest: Decodable, Sendable {
     public var ripplesMarkers: Bool?
     /// parseTimecodes: what the user typed.
     public var texts: [String]?
+    /// applyVoiceNote: the transcript to add to `marker`, and the colour dictated markers take.
+    public var voiceNote: String?
+    public var colorHex: String?
 }
 
 public enum ClipProperty: String, Decodable, Sendable {
@@ -113,6 +116,8 @@ public struct EngineResponse: Encodable, Sendable {
     public var transcriptsNeeded: [TranscriptJob]?
     /// addMarker: the marker created.
     public var markerId: String?
+    /// applyVoiceNote: the marker with the note added, not yet applied to the timeline.
+    public var marker: TimelineMarker?
     /// parseTimecodes: frames, nil where the text is not a timecode.
     public var frames: [Int?]?
     /// markerRequests: the open markers with comments and the agent prompt asking for them.

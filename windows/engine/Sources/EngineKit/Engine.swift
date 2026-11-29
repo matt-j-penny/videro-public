@@ -128,6 +128,15 @@ public struct Engine {
                 }
                 self.ripplesMarkers = ripplesMarkers
                 return EngineResponse(id: request.id, ok: true)
+            case "applyVoiceNote":
+                guard var marker = request.marker, let note = request.voiceNote,
+                      let color = request.colorHex.flatMap(TextStyle.RGBA.init(hex:)) else {
+                    throw EngineError(code: "invalid_request", message: "applyVoiceNote requires marker, voiceNote and colorHex")
+                }
+                marker.applyVoiceNote(note, color: color)
+                var response = EngineResponse(id: request.id, ok: true)
+                response.marker = marker
+                return response
             case "parseTimecodes":
                 guard let fps = request.fps, fps > 0, let texts = request.texts, texts.count <= 10_000 else {
                     throw EngineError(code: "invalid_request", message: "parseTimecodes requires fps > 0 and at most 10000 texts")

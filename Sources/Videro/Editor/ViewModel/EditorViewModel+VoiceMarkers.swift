@@ -57,17 +57,6 @@ final class VoiceMarkerActivity {
     }
 }
 
-extension TimelineMarker {
-    /// Marks the marker as dictated and adds the text to the comment, after any existing comment.
-    mutating func applyVoiceNote(_ transcript: String, color: TextStyle.RGBA) {
-        self.color = color
-        let text = transcript.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !text.isEmpty else { return }
-        let combined = comment.isEmpty ? text : comment + "\n" + text
-        comment = String(combined.prefix(Self.maximumCommentLength))
-    }
-}
-
 extension EditorViewModel {
     var isVoiceMarkerActive: Bool { voiceMarkerSession != nil }
 
