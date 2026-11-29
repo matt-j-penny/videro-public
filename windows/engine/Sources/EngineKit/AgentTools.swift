@@ -76,6 +76,27 @@ extension Engine {
             return try commit(try ClipTools.moveClips(project, args), project: project, requestId: requestId)
         case .rippleDeleteRanges:
             return try commit(try ClipTools.rippleDeleteRanges(project, args), project: project, requestId: requestId)
+        case .setClipProperties:
+            return try commit(try ClipPropertyTools.setClipProperties(project, args), project: project, requestId: requestId)
+        case .setKeyframes:
+            return try commit(try ClipPropertyTools.setKeyframes(project, args), project: project, requestId: requestId)
+        case .manageMarkers:
+            let change = try MarkerTools.change(project, args)
+            var receipt: TimelineMarkerChangeReceipt?
+            var markerError: Error?
+            var response = try edit(timelineId: project.timeline.id, actionName: change.actionName, requestId: requestId) { timeline in
+                do {
+                    receipt = try timeline.changeMarkers(
+                        creates: change.creates, updates: change.updates, deleteIds: change.deleteIds,
+                        defaultName: { "Marker \($0)" }
+                    )
+                } catch {
+                    markerError = error
+                }
+            }
+            if let markerError { throw MarkerTools.refusal(markerError) }
+            response.toolResult = AgentToolReply(text: MarkerTools.reply(receipt!), isError: false)
+            return response
         case .undo:
             guard let entry = history.undo() else { throw ToolError("Nothing to undo.") }
             var response = try restore((entry.before, entry.actionName), requestId: requestId)

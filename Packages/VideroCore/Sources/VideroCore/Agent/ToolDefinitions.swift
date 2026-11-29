@@ -94,7 +94,10 @@ public struct AgentTool: @unchecked Sendable {
 
 /// Tools whose contracts and implementations both platforms share.
 public enum SharedToolDefinitions {
-    public static let all: [AgentTool] = [getTimeline, splitClips, removeClips, moveClips, rippleDeleteRanges, undo, getTranscript, removeWords]
+    public static let all: [AgentTool] = [
+        getTimeline, splitClips, removeClips, moveClips, rippleDeleteRanges, setClipProperties, setKeyframes, manageMarkers,
+        undo, getTranscript, removeWords,
+    ]
 
     public static let getTimeline = AgentTool(
         name: .getTimeline,
@@ -240,6 +243,114 @@ public enum SharedToolDefinitions {
                 "language": ["type": "string", "description": "Optional BCP-47 speech language for local transcription. Omit to reuse the previous get_transcript language."],
             ],
             required: []
+        )
+    )
+
+    public static let manageMarkers = AgentTool(
+        name: .manageMarkers,
+        description: "Creates, updates, or deletes one persistent timeline marker. A zero duration marks one frame; a positive duration is half-open. Status tracks the review workflow: open is awaiting work, review is ready for user approval, and resolved is accepted. Set review only after applying and verifying the requested edit. Set resolved only when the user explicitly approves or requests it.",
+        inputSchema: objectSchema(
+            properties: [
+                "action": ["type": "string", "enum": ["create", "update", "delete"]],
+                "markerId": ["type": "string", "description": "Required for update/delete. From get_timeline."],
+                "name": ["type": "string", "description": "Omit or leave empty to use the next default name, such as Marker 3."],
+                "startFrame": ["type": "integer", "description": "Timeline frame."],
+                "durationFrames": ["type": "integer", "description": "0 for a point; positive for a range."],
+                "color": ["type": "string", "description": "#RGB, #RRGGBB, or #RRGGBBAA."],
+                "comment": ["type": "string"],
+                "status": ["type": "string", "enum": ["open", "review", "resolved"]],
+            ],
+            required: ["action"]
+        )
+    )
+
+    public static let setClipProperties = AgentTool(
+        name: .setClipProperties,
+        description: "Apply the same generic clip property values to one or more clips in a single undoable action. Pass any combination of durationFrames, trimStartFrame, trimEndFrame, speed, volumeDb, opacity, fades, edgeRounding, edgeSoftness, transform, crop, or blendMode (video/image clips only). For text content, typography, captions, and text animation, use update_text.\n\nNOT for preview layout — split screen, picture-in-picture, grid, sidebar, and any multi-clip canvas arrangement belong to apply_layout, which sets transform and crop together. Do not use transform or crop here (or set_keyframes position/scale/crop) to build those layouts.\n\nAll values apply to every clip in clipIds; for per-clip differences, make separate calls. trimStartFrame/trimEndFrame are offsets from the source media, not the timeline. speed 1.0 is normal, <1.0 slows (clip gets longer on the timeline), >1.0 speeds up. volumeDb is −60 through +15 dB; 0 dB keeps source level and −60 dB is mute. opacity is 0.0–1.0. fadeInFrames/fadeOutFrames are clip-relative lengths; 0 clears that fade, and their sum must fit within the resulting clip duration. Fades multiply existing opacity or volume keyframes instead of replacing them: visual/text clips fade opacity, while audio clips fade gain. Fades are per-clip and don't propagate to linked media — include both the visual clip id and its nested audio.id from get_timeline to fade picture and sound together. edgeRounding and edgeSoftness are 0.0–1.0, where 1 reaches half the shorter visible edge. transform is for rare single-clip tweaks only — 0–1 normalized canvas coords, partial merge; rotation is clockwise degrees; flipHorizontal/flipVertical mirror across the axis.\n\nFor moves and start-frame changes, use move_clips. For animated values (keyframes), use set_keyframes — setting volumeDb, opacity, transform.rotation, or crop here clears any existing keyframe track on that property.\n\nTiming changes (durationFrames, trimStartFrame, trimEndFrame, speed) on a linked clip carry over to its linked partner so audio/video stay in sync — same as the timeline UI. Per-clip fields (volumeDb, opacity, fades, edgeRounding, edgeSoftness, transform, crop, blendMode) don't propagate. trim and speed are skipped for text partners.\n\nTiming fields (trims, durationFrames, speed) are refused on multicam clips — they would slip the clip out of sync; property fields stay editable, and angle changes go through change_cam.",
+        inputSchema: objectSchema(
+            properties: [
+                "clipIds": [
+                    "type": "array",
+                    "description": "Clip IDs to update. The property values below apply to every clip in this list.",
+                    "items": ["type": "string"],
+                ],
+                "durationFrames": ["type": "integer", "description": "New duration in frames."],
+                "trimStartFrame": ["type": "integer", "description": "SOURCE-media offset, NOT a timeline frame: frames trimmed off the start of the source — measured in PROJECT frames (the timeline's fps, same units as startFrame/durationFrames; never the source's own fps). To turn a get_transcript project frame P into this clip's source offset, use trimStartFrame + (P − startFrame) × speed; setting trimStartFrame to that value makes the clip begin at P's source content."],
+                "trimEndFrame": ["type": "integer", "description": "SOURCE-media offset, NOT a timeline frame: frames trimmed off the end of the source, in PROJECT frames. Maps the same way as trimStartFrame via startFrame/speed."],
+                "speed": ["type": "number", "description": "Playback speed multiplier (default 1.0). >1 speeds up, <1 slows down. The clip's timeline length is rescaled to keep the same source content (2x speed → half the frames), unless you also pass durationFrames to set the length explicitly."],
+                "volumeDb": [
+                    "type": "number",
+                    "minimum": VolumeScale.floorDb,
+                    "maximum": VolumeScale.ceilingDb,
+                    "description": "Volume in decibels from −60 through +15. 0 dB keeps source level; −60 dB is mute. Clears existing volume keyframes.",
+                ],
+                "opacity": ["type": "number", "description": "Opacity 0.0-1.0. Clears any existing opacity keyframes."],
+                "fadeInFrames": ["type": "integer", "minimum": 0, "description": "Fade length from the clip's first frame. 0 clears it. Multiplies existing opacity/volume keyframes."],
+                "fadeOutFrames": ["type": "integer", "minimum": 0, "description": "Fade length ending at the clip's last frame. 0 clears it. fadeInFrames + fadeOutFrames must not exceed the resulting clip duration."],
+                "fadeInInterpolation": ["type": "string", "enum": ["linear", "smooth"], "description": "Curve for the fade in. Omit to keep the current curve."],
+                "fadeOutInterpolation": ["type": "string", "enum": ["linear", "smooth"], "description": "Curve for the fade out. Omit to keep the current curve."],
+                "edgeRounding": ["type": "number", "minimum": 0, "maximum": 1, "description": "Video, image, Lottie, and nested timeline clips only. Uniform edge rounding from 0 (square) to 1 (half the shorter visible edge)."],
+                "edgeSoftness": ["type": "number", "minimum": 0, "maximum": 1, "description": "Video, image, Lottie, and nested timeline clips only. Edge feathering from 0 (crisp) to 1 (half the shorter visible edge)."],
+                "transform": [
+                    "type": "object",
+                    "description": "Single-clip only — not for split screen, PIP, or grid (use apply_layout). Partial transform; omitted fields keep current values. Static rotation uses clockwise degrees and clears rotation keyframes.",
+                    "properties": [
+                        "centerX": ["type": "number"],
+                        "centerY": ["type": "number"],
+                        "width": ["type": "number"],
+                        "height": ["type": "number"],
+                        "rotation": ["type": "number", "description": "Clockwise degrees."],
+                        "flipHorizontal": ["type": "boolean", "description": "Mirror across the vertical axis."],
+                        "flipVertical": ["type": "boolean", "description": "Mirror across the horizontal axis."],
+                    ],
+                ],
+                "crop": [
+                    "type": "object",
+                    "description": "Static source crop for video, image, Lottie, and nested timeline clips. Partial; omitted edges keep current values. Insets are 0–1 of the source (left/top/right/bottom). All zeros restore the full source. Clears crop keyframes. Not for split screen/PIP/grid — use apply_layout.",
+                    "properties": [
+                        "left": ["type": "number", "description": "Inset from the source left edge, 0–1."],
+                        "top": ["type": "number", "description": "Inset from the source top edge, 0–1."],
+                        "right": ["type": "number", "description": "Inset from the source right edge, 0–1."],
+                        "bottom": ["type": "number", "description": "Inset from the source bottom edge, 0–1."],
+                    ],
+                ],
+                "blendMode": [
+                    "type": "string",
+                    "enum": BlendMode.allCases.map(\.rawValue),
+                    "description": "Video/image clips only. How the clip composites over the tracks below it (Premiere/Photoshop blend modes). 'normal' is the default (source-over) and clears any blend. Rejected on text/audio clips.",
+                ],
+            ],
+            required: ["clipIds"]
+        )
+    )
+
+    public static let setKeyframes = AgentTool(
+        name: .setKeyframes,
+        description: "Set animated keyframes on one property of one clip. Replaces the existing keyframe track for that property (pass an empty array to clear). Frames are CLIP-RELATIVE offsets (0 = first frame of the clip), so keyframes follow the clip when it moves. Rows are sorted by frame internally and the LAST row for any duplicate frame wins. Values must be finite numbers. Each row is `[frame, ...values, interp?]` where interp ∈ {linear, hold, smooth} (default smooth).\n\nProperties and their value layouts:\n  • volumeDb `[frame, decibels]` — −60 through +15 dB; 0 dB keeps source level and −60 dB is mute\n  • opacity `[frame, value]` — value 0.0–1.0\n  • rotation `[frame, degrees]` — clockwise degrees\n  • position `[frame, topLeftX, topLeftY]` — TOP-LEFT corner in 0–1 normalized canvas coords. NOT the center. (Default static transform centers a full-canvas clip, so top-left of the static is (0, 0); a centered half-size clip has top-left (0.25, 0.25).)\n  • scale `[frame, width, height]` — clip's normalized width and height in 0–1 canvas coords (1.0 = fills the canvas axis), NOT a scale factor. Text clips use this same track; use matching width/height ratios for uniform text scale.\n  • crop `[frame, top, right, bottom, left]` — animated side insets in 0–1 of the source media. Constant crop belongs on set_clip_properties.\n  • blur `[frame, radius]` — whole-layer Gaussian blur from 0–100 px; supported by visual clips including video, images, text, and nested timelines.\n\nMotion keyframes (position/scale/rotation) override the static `transform` value when active.",
+        inputSchema: objectSchema(
+            properties: [
+                "clipId": ["type": "string", "description": "The clip ID."],
+                "property": [
+                    "type": "string",
+                    "enum": ["volumeDb", "opacity", "rotation", "position", "scale", "crop", "blur"],
+                    "description": "Which property's keyframe track to set.",
+                ],
+                "keyframes": [
+                    "type": "array",
+                    "description": "Replacement keyframe rows. Empty array clears the track. Row shape depends on property — see tool description.",
+                    "items": [
+                        "type": "array",
+                        "minItems": 2,
+                        "items": [
+                            "anyOf": [
+                                ["type": "number"],
+                                ["type": "string", "enum": ["linear", "hold", "smooth"]],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            required: ["clipId", "property", "keyframes"]
         )
     )
 

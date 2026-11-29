@@ -1,9 +1,4 @@
 import Foundation
-struct TimelineMarkerChangeReceipt {
-    var created: [TimelineMarker]
-    var updated: [TimelineMarker]
-    var deletedIds: [String]
-}
 extension EditorViewModel {
     func timelineMarker(id: String) -> TimelineMarker? {
         timeline.markers.first { $0.id == id }
@@ -50,13 +45,6 @@ extension EditorViewModel {
         }
     }
 
-    private func nextMarkerName(excludingMarkerId id: String) -> String {
-        let names = Set(timeline.markers.filter { $0.id != id }.map(\.name))
-        var number = 1
-        while names.contains(L10n.string("Marker \(number)")) { number += 1 }
-        return L10n.string("Marker \(number)")
-    }
-
     @discardableResult
     func changeTimelineMarkers(
         creates: [TimelineMarker] = [],
@@ -64,40 +52,21 @@ extension EditorViewModel {
         deleteIds: [String] = [],
         actionName: String
     ) throws -> TimelineMarkerChangeReceipt {
-        let deleteSet = Set(deleteIds)
-        let affectedIds = deleteSet.union(updates.map(\.id))
-        guard deleteSet.count == deleteIds.count else { throw TimelineMarkerValidationError.invalidRange }
         let before = timeline.markers
-        var next = before
-        guard deleteSet.isSubset(of: Set(next.map(\.id))) else {
-            throw TimelineMarkerValidationError.invalidRange
-        }
-
-        var updated: [TimelineMarker] = []
-        for marker in try updates.map(validatedTimelineMarker) {
-            guard !deleteSet.contains(marker.id) else {
-                throw TimelineMarkerValidationError.invalidRange
-            }
-            guard let index = next.firstIndex(where: { $0.id == marker.id }) else {
-                throw TimelineMarkerValidationError.invalidRange
-            }
-            if marker != next[index] { next[index] = marker; updated.append(marker) }
-        }
-
-        next.removeAll { deleteSet.contains($0.id) }
-        let created = try creates.map(validatedTimelineMarker)
-        next += created
-        next.sort { ($0.startFrame, $0.id) < ($1.startFrame, $1.id) }
+        var next = timeline
+        let receipt = try next.changeMarkers(
+            creates: creates, updates: updates, deleteIds: deleteIds,
+            defaultName: { L10n.string("Marker \($0)") }
+        )
+        let affectedIds = Set(deleteIds).union(updates.map(\.id))
         if let preview = timelineMarkerPreview, affectedIds.contains(preview.id) {
             timelineMarkerPreview = nil
         }
-        guard next != before else {
-            return TimelineMarkerChangeReceipt(created: [], updated: [], deletedIds: [])
-        }
-        timeline.markers = next
-        registerTimelineMarkerSwap(undoMarkers: before, redoMarkers: next, actionName: actionName)
-        selectedTimelineMarkerIds.subtract(deleteSet)
-        return TimelineMarkerChangeReceipt(created: created, updated: updated, deletedIds: deleteIds)
+        guard !receipt.isEmpty else { return receipt }
+        timeline.markers = next.markers
+        registerTimelineMarkerSwap(undoMarkers: before, redoMarkers: next.markers, actionName: actionName)
+        selectedTimelineMarkerIds.subtract(deleteIds)
+        return receipt
     }
 
     func deleteSelectedTimelineMarker() {
@@ -110,27 +79,6 @@ extension EditorViewModel {
         } catch {
             refuseWithToast(L10n.string("Couldn't delete marker."))
         }
-    }
-
-    private func validatedTimelineMarker(_ marker: TimelineMarker) throws -> TimelineMarker {
-        let trimmed = marker.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = trimmed.isEmpty ? nextMarkerName(excludingMarkerId: marker.id) : trimmed
-        guard name.count <= TimelineMarker.maximumNameLength,
-              name.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil else {
-            throw TimelineMarkerValidationError.invalidName
-        }
-        guard marker.comment.count <= TimelineMarker.maximumCommentLength else {
-            throw TimelineMarkerValidationError.invalidComment
-        }
-        let end = marker.startFrame.addingReportingOverflow(marker.durationFrames)
-        let components = [marker.color.r, marker.color.g, marker.color.b, marker.color.a]
-        guard marker.startFrame >= 0, marker.durationFrames >= 0, !end.overflow,
-              components.allSatisfy({ $0.isFinite && (0...1).contains($0) }) else {
-            throw TimelineMarkerValidationError.invalidRange
-        }
-        var marker = marker
-        marker.name = name
-        return marker
     }
 
     private func registerTimelineMarkerSwap(

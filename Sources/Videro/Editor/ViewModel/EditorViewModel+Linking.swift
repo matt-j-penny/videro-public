@@ -76,13 +76,7 @@ extension EditorViewModel {
     /// Returns the linked-partner IDs that should receive a timing-style change
     /// (durationFrames, trim, speed) applied uniformly to `clipIds`.
     func timingPropagationPartners(of clipIds: Set<String>) -> Set<String> {
-        var out: Set<String> = []
-        for id in clipIds {
-            for pid in linkedPartnerIds(of: id) where !clipIds.contains(pid) {
-                out.insert(pid)
-            }
-        }
-        return out
+        timeline.timingPropagationPartners(of: clipIds)
     }
 
     // MARK: - Out-of-sync offset

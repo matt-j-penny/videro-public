@@ -111,4 +111,22 @@ struct AgentToolTests {
         #expect(cut.editState?.undoActionName == "Remove Words (Agent)")
         #expect((cut.project?.timelines[0].durationFrames ?? 300) < 300)
     }
+
+    @Test func clipPropertiesAndMarkersAreOneUndoStepEach() throws {
+        var fixture = try Fixture()
+        defer { fixture.remove() }
+        let volume = fixture.call("set_clip_properties", ["clipIds": ["talk"], "volumeDb": -6, "fadeOutFrames": 30])
+        #expect(volume.toolResult?.isError == false, "\(volume.toolResult?.text ?? "")")
+        #expect(volume.editState?.undoActionName == "Set Clip Property (Agent)")
+
+        let marker = fixture.call("manage_markers", ["action": "create", "startFrame": 45, "name": "Check this"])
+        #expect(try json(marker)["created"] != nil)
+        #expect(marker.editState?.undoActionName == "Add Marker (Agent)")
+
+        let unnamed = try json(fixture.call("manage_markers", ["action": "create", "startFrame": 90]))
+        #expect((unnamed["created"] as? [String: Any])?["name"] as? String == "Marker 1")
+
+        let bad = fixture.call("manage_markers", ["action": "create", "startFrame": -5])
+        #expect(bad.toolResult?.isError == true && bad.editState?.undoActionName == "Add Marker (Agent)")
+    }
 }

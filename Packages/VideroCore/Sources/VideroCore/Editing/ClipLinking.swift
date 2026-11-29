@@ -51,3 +51,20 @@ extension Clip {
         return (start, start + Double(durationFrames) * max(speed, 0.0001))
     }
 }
+
+extension Timeline {
+    public func clip(id: String) -> Clip? {
+        location(ofClip: id).map { tracks[$0.trackIndex].clips[$0.clipIndex] }
+    }
+
+    /// Applies `modify` to the clip with `id`, if there is one.
+    public mutating func modifyClip(id: String, _ modify: (inout Clip) -> Void) {
+        guard let loc = location(ofClip: id) else { return }
+        modify(&tracks[loc.trackIndex].clips[loc.clipIndex])
+    }
+
+    /// Linked partners that take a timing change (duration, trim, speed) made to `clipIds`.
+    public func timingPropagationPartners(of clipIds: Set<String>) -> Set<String> {
+        Set(clipIds.flatMap { linkedPartnerIds(of: $0) }).subtracting(clipIds)
+    }
+}
