@@ -28,7 +28,7 @@ public struct EngineRequest: Decodable, Sendable {
     public var trackIndex: Int?
     /// setClipProperty: opacity, volume or position.
     public var property: ClipProperty?
-    /// setClipProperty: opacity (0...1) or volume in dB.
+    /// setClipProperty: opacity (0...1), volume in dB, rotation in degrees, or scale as width in canvas widths.
     public var value: Double?
     /// setClipProperty position: top-left in canvas fractions; a missing axis keeps its value.
     public var x: Double?
@@ -40,7 +40,7 @@ public struct EngineRequest: Decodable, Sendable {
 }
 
 public enum ClipProperty: String, Decodable, Sendable {
-    case opacity, volume, position
+    case opacity, volume, position, rotation, scale
 }
 
 /// A file to import with what probing found; numbers the probe could not read stay nil.
@@ -267,6 +267,9 @@ public struct ClipPropertyValues: Encodable, Sendable {
     public var volumeDb: Double?
     public var x: Double?
     public var y: Double?
+    public var rotation: Double?
+    /// Width in canvas widths; nil for text, which sizes by font.
+    public var scale: Double?
     /// Properties with keyframes, where an edit sets a keyframe at the frame.
     public var animated: [String]
 }

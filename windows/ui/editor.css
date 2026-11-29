@@ -282,3 +282,5 @@ svg { display: block; }
   border-radius: var(--radius-sm); padding: var(--spacing-sm); font: inherit; font-size: var(--font-md); line-height: 1.4; outline: none;
 }
 #agentDraft:focus { border-color: var(--border-divider); }
+
+#clipInspector .row[hidden], #clipInspector .group[hidden] { display: none; }

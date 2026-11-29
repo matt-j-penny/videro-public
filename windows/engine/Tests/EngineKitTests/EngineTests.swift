@@ -585,4 +585,18 @@ struct EngineClipPropertyTests {
         let response = p.send(#""command":"setClipProperty","clipIds":["v"],"frame":50,"property":"opacity","value":1"#)
         #expect(response.changed == false && response.editState?.undoActionName == nil)
     }
+
+    @Test func rotationAndScaleSetTheTransformAsOneStepEach() throws {
+        var p = try Project()
+        defer { p.remove() }
+        let rotate = p.send(#""command":"setClipProperty","clipIds":["v"],"frame":20,"property":"rotation","value":45"#)
+        #expect(rotate.ok && rotate.editState?.undoActionName == "Change Rotation")
+        let scale = p.send(#""command":"setClipProperty","clipIds":["v"],"frame":20,"property":"scale","value":0.25"#)
+        #expect(scale.ok && scale.editState?.undoActionName == "Change Scale")
+        let values = p.values("v", frame: 20)
+        #expect(values?.rotation == 45 && values?.scale == 0.25)
+        #expect(p.values("a")?.scale == nil)
+        let tooBig = p.send(#""command":"setClipProperty","clipIds":["v"],"frame":20,"property":"scale","value":1000"#)
+        #expect(tooBig.error == "invalid_value")
+    }
 }

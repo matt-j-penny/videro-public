@@ -252,11 +252,11 @@ struct KeyframePropertyValueFields: View {
         case .opacity:
             (Clip.opacityRange, 100, "%.0f", "%", 1, "Change Opacity")
         case .rotation:
-            (-3600...3600, 1, "%.0f", "°", 1, "Change Rotation")
+            (Clip.rotationRange, 1, "%.0f", "°", 1, "Change Rotation")
         case .scale:
             clips.allSatisfy { $0.mediaType == .text }
                 ? (12...300, 1, "%.0f", " pt", 1, "Change Text Size")
-                : (0.01...(.infinity), 100, "%.0f", "%", 1, "Change Scale")
+                : (Clip.scaleRange, 100, "%.0f", "%", 1, "Change Scale")
         case .blur:
             (0...100, 1, "%.0f", " px", 1, "Change Blur")
         case .volume:

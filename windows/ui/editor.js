@@ -227,6 +227,8 @@ $('timelineScroll').addEventListener('drop', (e) => {
 const INSPECTOR_FIELDS = {
   propX: { property: 'position', key: 'x', param: 'x', range: 'position', scale: () => timeline.width, digits: 0 },
   propY: { property: 'position', key: 'y', param: 'y', range: 'position', scale: () => timeline.height, digits: 0 },
+  propScale: { property: 'scale', key: 'scale', param: 'value', range: 'scale', scale: () => 100, digits: 0 },
+  propRotation: { property: 'rotation', key: 'rotation', param: 'value', range: 'rotation', scale: () => 1, digits: 0 },
   propOpacity: { property: 'opacity', key: 'opacity', param: 'value', range: 'opacity', scale: () => 100, digits: 0 },
   propVolume: { property: 'volume', key: 'volumeDb', param: 'value', range: 'volumeDb', scale: () => 1, digits: 1 },
 };
@@ -257,11 +259,14 @@ function showInspector(values) {
   for (const [id, field] of Object.entries(INSPECTOR_FIELDS)) {
     const own = values.filter((v) => v[field.key] != null);
     const input = $(id);
-    input.closest('.group').hidden = own.length === 0;
+    input.closest('.row').hidden = own.length === 0;
     const shown = own.map((v) => (v[field.key] * field.scale()).toFixed(field.digits));
     input.dataset.shown = shown.every((v) => v === shown[0]) ? (shown[0] ?? '') : '—';
     if (document.activeElement !== input) input.value = input.dataset.shown;
     input.closest('.number-field').classList.toggle('animated', own.some((v) => v.animated.includes(field.property)));
+  }
+  for (const group of $('clipInspector').querySelectorAll('.group')) {
+    group.hidden = [...group.querySelectorAll('.row')].every((row) => row.hidden);
   }
 }
 

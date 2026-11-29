@@ -228,12 +228,7 @@ extension EditorViewModel {
     }
 
     private func writeRotation(into clip: inout Clip, valueDeg: Double) {
-        if clip.rotationTrack?.isActive == true {
-            guard clip.contains(timelineFrame: activeFrame) else { return }
-            clip.upsertKeyframe(in: \.rotationTrack, frame: activeFrame, value: valueDeg)
-        } else {
-            clip.transform.rotation = valueDeg
-        }
+        clip.setRotation(valueDeg, at: activeFrame)
     }
 
     func applyVolume(clipId: String, valueDb: Double) {
@@ -348,16 +343,7 @@ extension EditorViewModel {
             )
             return
         }
-        let aspect = mediaCanvasAspect(for: clip) ?? 1.0
-        let w = newScale
-        let h = newScale / aspect
-        if clip.scaleTrack?.isActive == true {
-            guard clip.contains(timelineFrame: activeFrame) else { return }
-            clip.upsertKeyframe(in: \.scaleTrack, frame: activeFrame, value: AnimPair(a: w, b: h))
-        } else {
-            clip.transform.width = w
-            clip.transform.height = h
-        }
+        clip.setScale(newScale, at: activeFrame, canvasAspect: mediaCanvasAspect(for: clip) ?? 1.0)
     }
 
     func applyTransform(clipId: String, newTransform: Transform) {

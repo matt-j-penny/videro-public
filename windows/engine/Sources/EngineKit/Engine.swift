@@ -73,6 +73,7 @@ public struct Engine {
                 let bounds = { (range: ClosedRange<Double>) in [range.lowerBound, range.upperBound] }
                 response.propertyRanges = [
                     "opacity": bounds(Clip.opacityRange), "volumeDb": bounds(Clip.volumeDbRange), "position": bounds(Clip.positionRange),
+                    "rotation": bounds(Clip.rotationRange), "scale": bounds(Clip.scaleRange),
                 ]
                 return response
             case "setClipProperty":
@@ -398,7 +399,9 @@ public struct Engine {
                 volumeDb: clip.supportsKeyframes(for: .volume) ? clip.inspectorVolumeDb(at: frame) : nil,
                 x: topLeft?.x,
                 y: topLeft?.y,
-                animated: [AnimatableProperty.opacity, .volume, .position]
+                rotation: clip.supportsKeyframes(for: .rotation) ? clip.rotationAt(frame: frame) : nil,
+                scale: clip.supportsKeyframes(for: .scale) && clip.mediaType != .text ? clip.sizeAt(frame: frame).width : nil,
+                animated: [AnimatableProperty.opacity, .volume, .position, .rotation, .scale]
                     .filter { clip.hasActiveKeyframes(for: $0) }.map(\.rawValue)
             )
         }
@@ -429,13 +432,27 @@ public struct Engine {
                 throw EngineError(code: "invalid_value", message: "position needs x or y between -10 and 10")
             }
             (animatable, actionName, write) = (.position, "Change Position", { $0.setPosition(x: x, y: y, at: frame) })
+        case .rotation:
+            guard let value, value.isFinite, Clip.rotationRange.contains(value) else {
+                throw EngineError(code: "invalid_value", message: "rotation must be between -3600 and 3600 degrees")
+            }
+            (animatable, actionName, write) = (.rotation, "Change Rotation", { $0.setRotation(value, at: frame) })
+        case .scale:
+            guard let value, value.isFinite, Clip.scaleRange.contains(value) else {
+                throw EngineError(code: "invalid_value", message: "scale must be between 0.01 and 100 canvas widths")
+            }
+            let aspects = Dictionary(uniqueKeysWithValues: clipIds.compactMap { id in
+                timeline.clip(id: id).map { (id, canvasAspect(of: $0, in: timeline) ?? 1) }
+            })
+            (animatable, actionName, write) = (.scale, "Change Scale", { $0.setScale(value, at: frame, canvasAspect: aspects[$0.id] ?? 1) })
         }
         var locations: [ClipLocation] = []
         for id in clipIds {
             guard let location = timeline.location(ofClip: id) else {
                 throw EngineError(code: "clip_not_found", message: "No clip \(id)")
             }
-            guard timeline.tracks[location.trackIndex].clips[location.clipIndex].supportsKeyframes(for: animatable) else {
+            let clip = timeline.tracks[location.trackIndex].clips[location.clipIndex]
+            guard clip.supportsKeyframes(for: animatable), property != .scale || clip.mediaType != .text else {
                 throw EngineError(code: "property_unsupported", message: "Clip \(id) has no \(property.rawValue)")
             }
             locations.append(location)
@@ -443,6 +460,15 @@ public struct Engine {
         return try edit(timelineId: timelineId, actionName: actionName, requestId: requestId, preview: preview) { timeline in
             for location in locations { write(&timeline.tracks[location.trackIndex].clips[location.clipIndex]) }
         }
+    }
+
+    /// Source aspect over canvas aspect, from the media's size or a nested timeline's.
+    private func canvasAspect(of clip: Clip, in timeline: Timeline) -> Double? {
+        let size: (Int, Int)? = manifest.entries.first { $0.id == clip.mediaRef }.flatMap { entry in
+            entry.sourceWidth.flatMap { w in entry.sourceHeight.map { (w, $0) } }
+        } ?? file?.timelines.first { $0.id == clip.mediaRef }.map { ($0.width, $0.height) }
+        guard let (w, h) = size, w > 0, h > 0, timeline.width > 0, timeline.height > 0 else { return nil }
+        return (Double(w) / Double(h)) / (Double(timeline.width) / Double(timeline.height))
     }
 
     private func timeline(_ id: String) throws -> Timeline {
