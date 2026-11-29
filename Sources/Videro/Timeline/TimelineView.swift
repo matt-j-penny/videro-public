@@ -1982,7 +1982,8 @@ final class TimelineView: NSView, NSPopoverDelegate {
             targets: targets,
             state: &externalSnapState,
             baseThreshold: Snap.thresholdPixels,
-            pixelsPerFrame: geo.pixelsPerFrame
+            pixelsPerFrame: geo.pixelsPerFrame,
+            onSnap: { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
         ) {
             snapOverlay.setExternalX(snap.x)
             return snap.frame - snap.probeOffset

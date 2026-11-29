@@ -52,14 +52,16 @@ public struct Engine {
                     throw EngineError(code: "invalid_request", message: "trim requires timelineId, clipId, edge (left/right) and deltaFrames")
                 }
                 return try trim(timelineId: timelineId, clipId: clipId, edge: edge, deltaFrames: delta,
-                                linked: request.linked ?? true, preview: request.preview ?? false, requestId: request.id)
+                                linked: request.linked ?? true, preview: request.preview ?? false, snap: request.snap,
+                                requestId: request.id)
             case "move":
                 guard let timelineId = request.timelineId, let clipIds = request.clipIds, let lead = request.leadClipId,
                       clipIds.contains(lead), let delta = request.deltaFrames else {
                     throw EngineError(code: "invalid_request", message: "move requires timelineId, clipIds, leadClipId in clipIds and deltaFrames")
                 }
                 return try move(timelineId: timelineId, clipIds: clipIds, leadClipId: lead, frameDelta: delta,
-                                trackDelta: request.trackDelta ?? 0, preview: request.preview ?? false, requestId: request.id)
+                                trackDelta: request.trackDelta ?? 0, preview: request.preview ?? false, snap: request.snap,
+                                requestId: request.id)
             case "undo":
                 return try restore(history.undo().map { ($0.before, $0.actionName) }, requestId: request.id)
             case "redo":
@@ -224,9 +226,41 @@ public struct Engine {
         }
     }
 
+    /// Snaps `position` (with `probes` offsets) the way the Mac timeline does, against everything not being dragged.
+    private func snapped(
+        _ position: Int, probes: [Int], in timeline: Timeline, excluding: Set<String>, request: SnapRequest?
+    ) -> (position: Int, reply: SnapReply?) {
+        guard let request, request.pixelsPerFrame > 0, request.pixelsPerFrame.isFinite else { return (position, nil) }
+        let targets = SnapEngine.collectTargets(
+            tracks: timeline.tracks,
+            playheadFrame: request.playheadFrame,
+            excludeClipIds: excluding,
+            includePlayhead: true,
+            markerFrames: Array(Set(timeline.markers.flatMap(\.snapFrames))).sorted()
+        )
+        var state = SnapEngine.SnapState(currentlySnappedTo: request.snappedTo, currentProbeOffset: request.probeOffset ?? 0)
+        guard let snap = SnapEngine.findSnap(
+            position: position, probeOffsets: probes, targets: targets, state: &state,
+            baseThreshold: Snap.thresholdPixels, pixelsPerFrame: request.pixelsPerFrame
+        ) else {
+            return (position, SnapReply(frame: nil, snappedTo: nil, probeOffset: 0))
+        }
+        return (snap.frame - snap.probeOffset, SnapReply(frame: snap.frame, snappedTo: state.currentlySnappedTo, probeOffset: state.currentProbeOffset))
+    }
+
     private mutating func trim(
-        timelineId: String, clipId: String, edge: TrimEdge, deltaFrames: Int, linked: Bool, preview: Bool, requestId: Int
+        timelineId: String, clipId: String, edge: TrimEdge, deltaFrames requestedDelta: Int, linked: Bool, preview: Bool,
+        snap: SnapRequest?, requestId: Int
     ) throws -> EngineResponse {
+        var deltaFrames = requestedDelta
+        var snapReply: SnapReply?
+        if let timeline = file?.timelines.first(where: { $0.id == timelineId }), let loc = timeline.location(ofClip: clipId) {
+            let clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
+            let edgeFrame = edge == .left ? clip.startFrame : clip.endFrame
+            let result = snapped(edgeFrame + deltaFrames, probes: [0], in: timeline, excluding: [clipId], request: snap)
+            deltaFrames = result.position - edgeFrame
+            snapReply = result.reply
+        }
         let timelines = file?.timelines ?? []
         let nested: (String) -> Timeline? = { id in timelines.first { $0.id == id } }
         let edits = timelines.first(where: { $0.id == timelineId })?.trimEdits(
@@ -236,18 +270,24 @@ public struct Engine {
             try refuseMulticam(edits.map(\.clipId), in: timeline)
         }
         let batch = Set(edits.map(\.clipId))
-        return try edit(timelineId: timelineId, actionName: edits.count > 1 ? "Trim Clips" : "Trim Clip",
-                        requestId: requestId, preview: preview) { timeline in
+        var response = try edit(timelineId: timelineId, actionName: edits.count > 1 ? "Trim Clips" : "Trim Clip",
+                                requestId: requestId, preview: preview) { timeline in
             for e in edits {
                 timeline.trimClip(id: e.clipId, trimStartFrame: e.trimStartFrame, trimEndFrame: e.trimEndFrame, protecting: batch)
             }
         }
+        response.deltaFrames = deltaFrames
+        response.snap = snapReply
+        return response
     }
 
     /// Rigid drag of `clipIds` led by `leadClipId`, with the Mac editor's pinning and track clamping.
     private mutating func move(
-        timelineId: String, clipIds: [String], leadClipId: String, frameDelta: Int, trackDelta: Int, preview: Bool, requestId: Int
+        timelineId: String, clipIds: [String], leadClipId: String, frameDelta requestedDelta: Int, trackDelta: Int, preview: Bool,
+        snap: SnapRequest?, requestId: Int
     ) throws -> EngineResponse {
+        var frameDelta = requestedDelta
+        var snapReply: SnapReply?
         var moves: [(clipId: String, toTrack: Int, toFrame: Int)] = []
         if let timeline = file?.timelines.first(where: { $0.id == timelineId }),
            let leadLocation = timeline.location(ofClip: leadClipId) {
@@ -256,6 +296,15 @@ public struct Engine {
             let participants: [(clipId: String, trackIndex: Int, frame: Int)] = clipIds.compactMap { id in
                 timeline.location(ofClip: id).map { (id, $0.trackIndex, timeline.tracks[$0.trackIndex].clips[$0.clipIndex].startFrame) }
             }
+            // Any dragged clip's start or end can drive the snap, as on the Mac.
+            let leadStart = timeline.tracks[leadLocation.trackIndex].clips[leadLocation.clipIndex].startFrame
+            let probes = participants.flatMap { p -> [Int] in
+                let clip = timeline.location(ofClip: p.clipId).map { timeline.tracks[$0.trackIndex].clips[$0.clipIndex] }
+                return [p.frame - leadStart, p.frame - leadStart + (clip?.durationFrames ?? 0)]
+            }
+            let result = snapped(leadStart + frameDelta, probes: probes, in: timeline, excluding: Set(clipIds), request: snap)
+            frameDelta = result.position - leadStart
+            snapReply = result.reply
             let clampedTrackDelta = timeline.clampedTrackDelta(
                 movers: participants.filter { !pinned.contains($0.clipId) }.map { ($0.clipId, $0.trackIndex) },
                 proposed: trackDelta
@@ -264,10 +313,13 @@ public struct Engine {
                 participants: participants, frameDelta: frameDelta, trackDelta: clampedTrackDelta, pinned: pinned
             ))
         }
-        return try edit(timelineId: timelineId, actionName: clipIds.count > 1 ? "Move Clips" : "Move Clip",
-                        requestId: requestId, preview: preview) { timeline in
+        var response = try edit(timelineId: timelineId, actionName: clipIds.count > 1 ? "Move Clips" : "Move Clip",
+                                requestId: requestId, preview: preview) { timeline in
             timeline.applyMoves(moves)
         }
+        response.deltaFrames = frameDelta
+        response.snap = snapReply
+        return response
     }
 
     private mutating func restore(_ snapshot: (timeline: Timeline, actionName: String)?, requestId: Int) throws -> EngineResponse {

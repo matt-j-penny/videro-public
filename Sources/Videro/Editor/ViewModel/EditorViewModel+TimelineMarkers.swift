@@ -17,7 +17,7 @@ extension EditorViewModel {
     func timelineMarkerSnapFrames(excludingMarkerIds: Set<String> = []) -> [Int] {
         let frames = displayedTimelineMarkers()
             .filter { !excludingMarkerIds.contains($0.id) }
-            .flatMap { $0.isRange ? [$0.startFrame, $0.endFrame] : [$0.startFrame] }
+            .flatMap(\.snapFrames)
         return Set(frames).sorted()
     }
 

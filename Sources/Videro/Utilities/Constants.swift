@@ -42,12 +42,6 @@ extension TrackSize {
     static let resizeHandleZone: CGFloat = 6
 }
 
-enum Snap {
-    static let thresholdPixels: Double = 8.0
-    static let stickyMultiplier: Double = 1.5
-    static let playheadMultiplier: Double = 1.5
-}
-
 enum Zoom {
     static let min: Double = 0.05
     static let floor: Double = 0.0001

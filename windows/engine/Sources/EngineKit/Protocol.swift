@@ -17,6 +17,8 @@ public struct EngineRequest: Decodable, Sendable {
     public var linked: Bool?
     /// Trim and move: return the result without applying or recording it.
     public var preview: Bool?
+    /// Trim and move: snap the dragged edges to clip edges, markers and the playhead.
+    public var snap: SnapRequest?
     public var fps: Int?
     public var frames: [Int]?
     public var clips: [ClipFrames]?
@@ -44,6 +46,9 @@ public struct EngineResponse: Encodable, Sendable {
     /// Trim and move previews: the timeline as it would be.
     public var previewTimeline: TimelineSummary?
     public var audioPlan: AudioPlan?
+    /// Trim and move: the delta actually used after snapping, and where it snapped.
+    public var deltaFrames: Int?
+    public var snap: SnapReply?
     public var frame: FrameLayers?
     public var timecodes: [String]?
     public var sourceTimes: [[Double?]]?
@@ -172,4 +177,19 @@ public struct SkippedAudio: Encodable, Sendable {
     public enum Reason: String, Encodable, Sendable { case offline, speed, nested }
     public var clipId: String
     public var reason: Reason
+}
+
+public struct SnapRequest: Decodable, Sendable {
+    public var pixelsPerFrame: Double
+    public var playheadFrame: Int
+    /// Sticky state from the previous reply in the same drag.
+    public var snappedTo: Int?
+    public var probeOffset: Int?
+}
+
+public struct SnapReply: Encodable, Sendable, Equatable {
+    /// The frame snapped to, or nil when nothing is in range.
+    public var frame: Int?
+    public var snappedTo: Int?
+    public var probeOffset: Int
 }

@@ -373,3 +373,44 @@ struct EngineAudioPlanTests {
         #expect(plan.skipped.map { "\($0.clipId):\($0.reason.rawValue)" } == ["fast:speed", "offline:offline"])
     }
 }
+
+@Suite("Engine snapping")
+struct EngineSnapTests {
+    private func project() throws -> (URL, String, Engine) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("snap-\(UUID().uuidString).videro", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let timeline = Timeline(tracks: [
+            Track(type: .video, clips: [Clip(id: "a", mediaRef: "m", startFrame: 0, durationFrames: 100, trimEndFrame: 100)]),
+            Track(type: .video, clips: [Clip(id: "b", mediaRef: "m", startFrame: 200, durationFrames: 50)]),
+        ])
+        try JSONEncoder().encode(ProjectFile(timelines: [timeline], activeTimelineId: timeline.id))
+            .write(to: url.appendingPathComponent(ProjectPackage.timelineFilename))
+        var engine = Engine()
+        _ = engine.handle(line: #"{"id":1,"command":"open","path":"\#(url.path)"}"#)
+        return (url, timeline.id, engine)
+    }
+
+    @Test func movesSnapAnyDraggedEdgeToNearbyEdges() throws {
+        var (url, id, engine) = try project()
+        defer { try? FileManager.default.removeItem(at: url) }
+        // b's start lands 4 frames after a's end; 1 px per frame is within the 8 px threshold.
+        let response = engine.handle(line: #"{"id":2,"command":"move","timelineId":"\#(id)","clipIds":["b"],"leadClipId":"b","deltaFrames":-96,"preview":true,"snap":{"pixelsPerFrame":1,"playheadFrame":500}}"#)
+        #expect(response.deltaFrames == -100)
+        #expect(response.snap == SnapReply(frame: 100, snappedTo: 100, probeOffset: 0))
+    }
+
+    @Test func trimsSnapTheMovingEdgeToThePlayhead() throws {
+        var (url, id, engine) = try project()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let response = engine.handle(line: #"{"id":2,"command":"trim","timelineId":"\#(id)","clipId":"a","edge":"right","deltaFrames":45,"snap":{"pixelsPerFrame":1,"playheadFrame":150}}"#)
+        #expect(response.deltaFrames == 50 && response.snap?.frame == 150)
+        #expect(response.project?.timelines[0].tracks[0].clips[0].durationFrames == 150)
+    }
+
+    @Test func farFromEverythingNothingSnaps() throws {
+        var (url, id, engine) = try project()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let response = engine.handle(line: #"{"id":2,"command":"move","timelineId":"\#(id)","clipIds":["b"],"leadClipId":"b","deltaFrames":-60,"preview":true,"snap":{"pixelsPerFrame":1,"playheadFrame":500}}"#)
+        #expect(response.deltaFrames == -60 && response.snap?.frame == nil)
+    }
+}

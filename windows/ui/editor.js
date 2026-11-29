@@ -674,6 +674,15 @@ function drawPlayhead() {
   ctx.strokeStyle = css('--accent-playhead');
   ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height / dpr); ctx.stroke();
+  const snapFrame = drag?.snap?.frame;
+  if (snapFrame != null) {
+    const sx = Math.round(snapFrame * pxPerFrame - scrollX) + 0.5;
+    ctx.save();
+    ctx.strokeStyle = css('--snap-line');
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, canvas.height / dpr); ctx.stroke();
+    ctx.restore();
+  }
   drawRuler();
 }
 
@@ -787,7 +796,7 @@ $('clips').addEventListener('pointerup', () => {
   const finished = drag;
   drag = null;
   previewTimeline = null;
-  if (finished?.active && (finished.deltaFrames !== 0 || finished.trackDelta !== 0)) {
+  if (finished?.active && ((finished.appliedDelta ?? finished.deltaFrames) !== 0 || finished.trackDelta !== 0)) {
     runEdit(dragRequest(finished, false));
   } else {
     drawTimeline();
@@ -802,10 +811,15 @@ function cancelDrag() {
   return true;
 }
 
+// Previews snap and report the delta they used; the commit replays exactly that delta.
 function dragRequest(d, preview) {
+  const deltaFrames = preview ? d.deltaFrames : (d.appliedDelta ?? d.deltaFrames);
+  const snap = preview
+    ? { pixelsPerFrame: pxPerFrame, playheadFrame: frame, snappedTo: d.snap?.snappedTo ?? null, probeOffset: d.snap?.probeOffset ?? 0 }
+    : undefined;
   return d.kind === 'trim'
-    ? { command: 'trim', clipId: d.leadId, edge: d.edge, deltaFrames: d.deltaFrames, preview }
-    : { command: 'move', clipIds: d.clipIds, leadClipId: d.leadId, deltaFrames: d.deltaFrames, trackDelta: d.trackDelta, preview };
+    ? { command: 'trim', clipId: d.leadId, edge: d.edge, deltaFrames, preview, snap }
+    : { command: 'move', clipIds: d.clipIds, leadClipId: d.leadId, deltaFrames, trackDelta: d.trackDelta, preview, snap };
 }
 
 async function requestPreview() {
@@ -819,6 +833,8 @@ async function requestPreview() {
       const response = await engine({ timelineId: timeline.id, ...dragRequest(current, true) });
       if (drag === current) {
         previewTimeline = response.previewTimeline;
+        drag.appliedDelta = response.deltaFrames;
+        drag.snap = response.snap;
         drawTimeline();
       }
     }

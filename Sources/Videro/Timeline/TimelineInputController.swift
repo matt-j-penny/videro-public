@@ -391,7 +391,8 @@ final class TimelineInputController {
                 targets: targets,
                 state: &snapState,
                 baseThreshold: Snap.thresholdPixels,
-                pixelsPerFrame: geometry.pixelsPerFrame
+                pixelsPerFrame: geometry.pixelsPerFrame,
+            onSnap: Self.snapHaptic
             ) {
                 snapIndicatorX = snap.x
                 rangeEndFrame = snap.frame
@@ -413,7 +414,8 @@ final class TimelineInputController {
                 guard let snap = SnapEngine.findSnap(
                     position: position, probeOffsets: probes, targets: targets,
                     state: &snapState, baseThreshold: Snap.thresholdPixels,
-                    pixelsPerFrame: geometry.pixelsPerFrame
+                    pixelsPerFrame: geometry.pixelsPerFrame,
+            onSnap: Self.snapHaptic
                 ) else {
                     snapIndicatorX = nil
                     return position
@@ -461,7 +463,8 @@ final class TimelineInputController {
                 targets: targets,
                 state: &snapState,
                 baseThreshold: Snap.thresholdPixels,
-                pixelsPerFrame: geometry.pixelsPerFrame
+                pixelsPerFrame: geometry.pixelsPerFrame,
+            onSnap: Self.snapHaptic
             ) {
                 snapIndicatorX = snap.x
                 drag.deltaFrames = (snap.frame - snap.probeOffset) - drag.lead.originalFrame
@@ -498,7 +501,8 @@ final class TimelineInputController {
                 targets: targets,
                 state: &snapState,
                 baseThreshold: Snap.thresholdPixels,
-                pixelsPerFrame: geometry.pixelsPerFrame
+                pixelsPerFrame: geometry.pixelsPerFrame,
+            onSnap: Self.snapHaptic
             ) {
                 snapIndicatorX = snap.x
                 snappedStart = snap.frame
@@ -530,7 +534,8 @@ final class TimelineInputController {
                 targets: targets,
                 state: &snapState,
                 baseThreshold: Snap.thresholdPixels,
-                pixelsPerFrame: geometry.pixelsPerFrame
+                pixelsPerFrame: geometry.pixelsPerFrame,
+            onSnap: Self.snapHaptic
             ) {
                 snapIndicatorX = snap.x
                 snappedEnd = snap.frame
@@ -901,7 +906,8 @@ final class TimelineInputController {
                 targets: targets,
                 state: &razorSnapState,
                 baseThreshold: Snap.thresholdPixels,
-                pixelsPerFrame: geometry.pixelsPerFrame
+                pixelsPerFrame: geometry.pixelsPerFrame,
+            onSnap: Self.snapHaptic
             ) {
                 razorPreviewFrame = snap.frame
             } else {
@@ -946,6 +952,10 @@ final class TimelineInputController {
             view.setHoveredClipId(nil)
         }
         NSCursor.arrow.set()
+    }
+
+    private static func snapHaptic() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
 
     static func trimEdge(localX: CGFloat, clipWidth: CGFloat) -> TrimEdge? {
@@ -1125,7 +1135,8 @@ final class TimelineInputController {
             targets: targets,
             state: &snapState,
             baseThreshold: Snap.thresholdPixels,
-            pixelsPerFrame: geometry.pixelsPerFrame
+            pixelsPerFrame: geometry.pixelsPerFrame,
+            onSnap: Self.snapHaptic
         ) {
             candidate = snap.frame
             snapIndicatorX = snap.x

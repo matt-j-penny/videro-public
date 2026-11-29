@@ -1,26 +1,48 @@
-import AppKit
 import Foundation
 
-enum SnapEngine {
+/// Snap distances in screen points, shared by every editor.
+public enum Snap {
+    public static let thresholdPixels: Double = 8.0
+    public static let stickyMultiplier: Double = 1.5
+    public static let playheadMultiplier: Double = 1.5
+}
+
+public enum SnapEngine {
 
     // MARK: - Types
 
-    struct SnapTarget {
-        let frame: Int
-        let kind: Kind
-        enum Kind { case playhead, clipEdge, beat, marker }
+    public struct SnapTarget {
+        public let frame: Int
+        public let kind: Kind
+
+        public init(frame: Int, kind: Kind) {
+            self.frame = frame
+            self.kind = kind
+        }
+        public enum Kind { case playhead, clipEdge, beat, marker }
     }
 
-    struct SnapResult {
-        let frame: Int
-        let probeOffset: Int // which probe snapped (0=start, duration=end)
-        let x: Double // snap indicator pixel position
+    public struct SnapResult {
+        public let frame: Int
+        public let probeOffset: Int // which probe snapped (0=start, duration=end)
+        public let x: Double // snap indicator pixel position
+
+        public init(frame: Int, probeOffset: Int, x: Double) {
+            self.frame = frame
+            self.probeOffset = probeOffset
+            self.x = x
+        }
     }
 
     /// Mutable state that persists across drag events for sticky snap behavior.
-    struct SnapState {
-        var currentlySnappedTo: Int?
-        var currentProbeOffset: Int = 0 // which probe is sticky
+    public struct SnapState {
+        public var currentlySnappedTo: Int?
+        public var currentProbeOffset: Int = 0 // which probe is sticky
+
+        public init(currentlySnappedTo: Int? = nil, currentProbeOffset: Int = 0) {
+            self.currentlySnappedTo = currentlySnappedTo
+            self.currentProbeOffset = currentProbeOffset
+        }
     }
 
     // MARK: - Target collection
@@ -28,7 +50,7 @@ enum SnapEngine {
     /// Collects all clip edges, and optionally the playhead, as snap targets.
     /// Pass `excludeClipIds` to skip clips being dragged.
     /// Pass `includePlayhead: true` when the playhead itself is NOT what's being moved.
-    static func collectTargets(
+    public static func collectTargets(
         tracks: [Track],
         playheadFrame: Int = 0,
         excludeClipIds: Set<String> = [],
@@ -63,13 +85,14 @@ enum SnapEngine {
 
     /// Snap position(s) to nearest target, with sticky behavior and playhead priority.
     /// Tests one or more probe positions (e.g., clip start and end) against all targets.
-    static func findSnap(
+    public static func findSnap(
         position: Int,
         probeOffsets: [Int] = [0],
         targets: [SnapTarget],
         state: inout SnapState,
         baseThreshold: Double,
-        pixelsPerFrame: Double
+        pixelsPerFrame: Double,
+        onSnap: () -> Void = {}
     ) -> SnapResult? {
         let baseFrameThreshold = baseThreshold / pixelsPerFrame
 
@@ -102,7 +125,7 @@ enum SnapEngine {
         }
 
         guard let best else { return nil }
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        onSnap()
         state.currentlySnappedTo = best.target.frame
         state.currentProbeOffset = best.probeOffset
         return SnapResult(frame: best.target.frame, probeOffset: best.probeOffset, x: Double(best.target.frame) * pixelsPerFrame)

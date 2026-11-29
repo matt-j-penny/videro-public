@@ -39,6 +39,8 @@ public struct TimelineMarker: Codable, Sendable, Equatable, Hashable, Identifiab
 
     public var endFrame: Int { startFrame + durationFrames }
     public var isRange: Bool { durationFrames > 0 }
+    /// Frames a drag snaps to: both ends of a range, or the marker's frame.
+    public var snapFrames: [Int] { isRange ? [startFrame, endFrame] : [startFrame] }
 
     public func intersects(_ range: Range<Int>) -> Bool {
         isRange
