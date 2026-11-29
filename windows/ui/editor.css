@@ -255,7 +255,7 @@ svg { display: block; }
 
 #workspaceRow { flex: 1; min-height: 0; display: flex; }
 #workspaceRow > #workspace { min-width: 0; }
-#agentPanel { width: 340px; flex: none; margin: 0 4px 4px 0; }
+#agentPanel { width: 340px; flex: none; margin: 0 0 4px 4px; }
 #agentPanel[hidden] { display: none; }
 .agent-header { display: flex; align-items: center; gap: var(--spacing-xs); height: var(--panel-header-height); padding: 0 var(--spacing-sm) 0 var(--spacing-sm-md); flex: none; }
 .agent-header .spacer { flex: 1; }

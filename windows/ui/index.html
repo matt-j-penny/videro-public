@@ -39,6 +39,28 @@
 </main>
 
 <div id="workspaceRow">
+<aside class="card" id="agentPanel" hidden>
+  <div class="card-header agent-header">
+    <span class="inspector-title">Agent</span>
+    <span class="spacer"></span>
+    <select id="agentModel" title="Model">
+      <option value="sonnet">Sonnet</option>
+      <option value="opus">Opus</option>
+      <option value="fable">Fable</option>
+    </select>
+    <button class="icon-button" id="agentNewChat" data-icon="plus" title="New Chat"></button>
+  </div>
+  <div id="agentMessages"></div>
+  <div id="agentSpeechModel" hidden>
+    <span id="agentSpeechModelText">Transcripts need the on-device speech model (490 MB).</span>
+    <button class="capsule" id="agentSpeechModelDownload">Download</button>
+  </div>
+  <div id="agentStatus" hidden></div>
+  <div class="agent-input">
+    <textarea id="agentDraft" rows="3" placeholder="Ask the agent to edit your timeline" spellcheck="true"></textarea>
+    <button class="capsule" id="agentSend">Send</button>
+  </div>
+</aside>
 <main id="workspace" hidden>
   <section class="card" id="mediaCard">
     <div class="panel-header title-tabs"><span class="title-tab active">Media</span></div>
@@ -169,28 +191,6 @@
   </section>
 </main>
 
-<aside class="card" id="agentPanel" hidden>
-  <div class="card-header agent-header">
-    <span class="inspector-title">Agent</span>
-    <span class="spacer"></span>
-    <select id="agentModel" title="Model">
-      <option value="sonnet">Sonnet</option>
-      <option value="opus">Opus</option>
-      <option value="fable">Fable</option>
-    </select>
-    <button class="icon-button" id="agentNewChat" data-icon="plus" title="New Chat"></button>
-  </div>
-  <div id="agentMessages"></div>
-  <div id="agentSpeechModel" hidden>
-    <span id="agentSpeechModelText">Transcripts need the on-device speech model (490 MB).</span>
-    <button class="capsule" id="agentSpeechModelDownload">Download</button>
-  </div>
-  <div id="agentStatus" hidden></div>
-  <div class="agent-input">
-    <textarea id="agentDraft" rows="3" placeholder="Ask the agent to edit your timeline" spellcheck="true"></textarea>
-    <button class="capsule" id="agentSend">Send</button>
-  </div>
-</aside>
 </div>
 
 <div id="exportSheet" hidden>
