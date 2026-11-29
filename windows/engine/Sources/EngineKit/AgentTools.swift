@@ -132,6 +132,25 @@ extension Engine {
                 lastTranscriptSession = session
                 return reply(requestId, .ok(json))
             }
+        case .addTexts:
+            return try commit(try TextTools.addTexts(project, args, measure: measurer(requestId)), project: project, requestId: requestId)
+        case .updateText:
+            return try commit(try TextTools.updateText(project, args, measure: measurer(requestId)), project: project, requestId: requestId)
+        case .addCaptions:
+            let request = try CaptionTools.request(project, args)
+            guard let scope = request.scope else {
+                throw ToolError("add_captions: subtitle files can't be placed as captions in Videro for Windows yet. Omit subtitleMediaRef to caption spoken audio.")
+            }
+            if let language = request.language { throw ToolError("add_captions: language '\(language)' can't be forced here; transcription detects it.") }
+            if request.censorProfanity { throw ToolError("add_captions: censorProfanity isn't available here; on-device transcription can't mask profanity yet.") }
+            let session = TranscriptSession(language: nil, scope: scope, project: project)
+            switch try cachedTranscripts(for: session, project: project, directory: transcriptDirectory, requestId: requestId) {
+            case .missing(let response): return response
+            case .found(let set):
+                let measure = measurer(requestId)
+                let specs = try CaptionSpecBuilder.build(try CaptionTools.specInput(project, request, transcripts: set), measure: measure)
+                return try commit(try CaptionTools.captionEdit(project, request, specs: specs, measure: measure), project: project, requestId: requestId)
+            }
         case .removeWords:
             let request = try TranscriptTools.removeWordsRequest(args)
             let session = try TranscriptTools.removeWordsSession(project, request, remembered: lastTranscriptSession, language: nil)
@@ -144,6 +163,11 @@ extension Engine {
         default:
             return reply(requestId, .error("Unknown tool: \(tool.rawValue)"))
         }
+    }
+
+    /// Text measurement by the host app, which owns the fonts its preview draws with.
+    private func measurer(_ requestId: Int) -> TextMeasurer {
+        { [host] in try host.measureText($0, requestId: requestId) }
     }
 
     /// Records the edit as one undoable action and reports what changed in get_timeline shapes.

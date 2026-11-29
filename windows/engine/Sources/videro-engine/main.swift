@@ -20,7 +20,7 @@ if CommandLine.arguments.dropFirst().first == "chat" {
     exit(0)
 }
 
-var engine = Engine()
+var engine = Engine(host: .standardIO)
 while let line = readLine(strippingNewline: true) {
     guard !line.isEmpty else { continue }
     write(engine.handle(line: line))

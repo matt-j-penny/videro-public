@@ -5,13 +5,14 @@ import VideroCore
 
 @Suite("Engine agent tools")
 struct AgentToolTests {
-    private struct Fixture {
+    struct Fixture {
         let url: URL
         let transcripts: URL
         let timelineId: String
-        var engine = Engine()
+        var engine: Engine
 
-        init(extraMedia: [MediaManifestEntry] = []) throws {
+        init(extraMedia: [MediaManifestEntry] = [], host: HostLink = .unavailable) throws {
+            engine = Engine(host: host)
             url = FileManager.default.temporaryDirectory.appendingPathComponent("agent-\(UUID().uuidString).videro", isDirectory: true)
             transcripts = url.appendingPathComponent("transcripts", isDirectory: true)
             try FileManager.default.createDirectory(at: url.appendingPathComponent("media"), withIntermediateDirectories: true)

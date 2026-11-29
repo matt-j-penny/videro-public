@@ -10,8 +10,12 @@ public struct Engine {
     var edited = false
     /// The last get_transcript, so remove_words can check its word indices still apply.
     var lastTranscriptSession: TranscriptSession?
+    /// Where callbacks such as text measurement go while a request is handled.
+    let host: HostLink
 
-    public init() {}
+    public init(host: HostLink = .unavailable) {
+        self.host = host
+    }
 
     public mutating func handle(line: String) -> EngineResponse {
         let request: EngineRequest
