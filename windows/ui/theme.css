@@ -58,6 +58,15 @@
   --fill-active: rgba(255, 255, 255, 0.10);
   --fill-active-hover: rgba(255, 255, 255, 0.15);
 
+  --media-overlay-fill: rgba(0, 0, 0, 0.55);
+  --media-overlay-border: rgba(255, 255, 255, 0.15);
+  --icon-sm-md: 20px;
+  --anim-hover: 0.15s;
+  --anim-transition: 0.2s;
+
+  --templates-tile-min-width: 120px;
+  --templates-preview-long-side: 420;
+
   --panel-header-height: 30px;
   --toolbar-height: 36px;
   --panel-gap: 9px;

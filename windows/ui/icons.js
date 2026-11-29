@@ -35,6 +35,9 @@ const ICON_PATHS = {
   sidebarLeft: '<rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.8" fill="none"/><path d="M6 2.8v10.4" fill="none"/>',
   sidebarRight: '<rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.8" fill="none"/><path d="M10 2.8v10.4" fill="none"/>',
   bubble: '<path d="M3.5 2.8h9a1.7 1.7 0 0 1 1.7 1.7v5.2a1.7 1.7 0 0 1-1.7 1.7H7.2L4 14v-2.6h-.5a1.7 1.7 0 0 1-1.7-1.7V4.5a1.7 1.7 0 0 1 1.7-1.7z" fill="none"/>',
+  star: '<path d="m8 2.2 1.75 3.6 3.95.55-2.86 2.77.68 3.93L8 11.2l-3.52 1.85.68-3.93L2.3 6.35l3.95-.55z" fill="none"/>',
+  starFill: '<path d="m8 2.2 1.75 3.6 3.95.55-2.86 2.77.68 3.93L8 11.2l-3.52 1.85.68-3.93L2.3 6.35l3.95-.55z" class="f"/>',
+  xmarkCircle: '<circle cx="8" cy="8" r="6" class="f"/><path d="m5.9 5.9 4.2 4.2M10.1 5.9l-4.2 4.2" fill="none" stroke="var(--background-surface)"/>',
   folder: '<path d="M1.8 4.2a1.2 1.2 0 0 1 1.2-1.2h3.2l1.5 1.6H13a1.2 1.2 0 0 1 1.2 1.2v6.6a1.2 1.2 0 0 1-1.2 1.2H3a1.2 1.2 0 0 1-1.2-1.2z" fill="none"/>',
 };
 

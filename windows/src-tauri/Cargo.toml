@@ -19,6 +19,7 @@ tar = "0.4"
 ureq = "2.12"
 rustybuzz = "0.20.1"
 fontdb = "0.24.0"
+percent-encoding = "2"
 
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }

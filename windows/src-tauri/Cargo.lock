@@ -4744,6 +4744,7 @@ dependencies = [
  "cpal",
  "ffmpeg-next",
  "fontdb",
+ "percent-encoding",
  "rustybuzz",
  "serde",
  "serde_json",

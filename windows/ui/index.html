@@ -63,17 +63,31 @@
 </aside>
 <main id="workspace" hidden>
   <section class="card" id="mediaCard">
-    <div class="panel-header title-tabs"><span class="title-tab active">Media</span></div>
-    <div class="media-toolbar">
-      <button class="import-capsule" id="importMedia">Import</button>
-      <span class="spacer"></span>
-      <span class="media-count" id="mediaCount"></span>
+    <div class="panel-header title-tabs">
+      <button class="title-tab active" data-section="mediaSection">Media</button>
+      <button class="title-tab" data-section="templatesSection">Templates</button>
     </div>
-    <div class="media-grid" id="mediaGrid"></div>
-    <div class="media-empty" id="mediaEmpty">
-      <span class="empty-icon" data-icon="folder"></span>
-      <strong>No media yet</strong>
-      <span>Import files to start editing</span>
+    <div class="panel-section" id="mediaSection">
+      <div class="media-toolbar">
+        <button class="import-capsule" id="importMedia">Import</button>
+        <span class="spacer"></span>
+        <span class="media-count" id="mediaCount"></span>
+      </div>
+      <div class="media-grid" id="mediaGrid"></div>
+      <div class="media-empty" id="mediaEmpty">
+        <span class="empty-icon" data-icon="folder"></span>
+        <strong>No media yet</strong>
+        <span>Import files to start editing</span>
+      </div>
+    </div>
+    <div class="panel-section" id="templatesSection" hidden>
+      <label class="search-field">
+        <span data-icon="magnifier"></span>
+        <input id="templateSearch" placeholder="Search" spellcheck="false">
+        <button id="templateSearchClear" data-icon="xmarkCircle" title="Clear search" hidden></button>
+      </label>
+      <div class="templates-grid" id="templatesGrid"></div>
+      <div class="templates-message" id="templatesMessage" hidden></div>
     </div>
   </section>
   <section class="card" id="previewCard">
@@ -201,10 +215,17 @@
   </div>
 </div>
 
+<div class="template-preview" id="templatePreview" hidden>
+  <iframe id="templatePreviewFrame" sandbox="allow-scripts allow-same-origin" tabindex="-1"></iframe>
+  <div class="template-preview-name" id="templatePreviewName"></div>
+  <div class="template-preview-description" id="templatePreviewDescription"></div>
+</div>
+
 <script src="icons.js"></script>
 <script src="font-matching.js"></script>
 <script src="text.js"></script>
 <script src="editor.js"></script>
 <script src="agent.js"></script>
+<script src="templates.js"></script>
 </body>
 </html>

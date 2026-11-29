@@ -8,7 +8,21 @@ const agent = {
   busy: false,
   claudeInstalled: false,
   view: '',
+  templateMentions: [],
 };
+
+// Puts a template's @token in the draft, as "Add to chat" does on the Mac; its context goes with the message.
+async function attachTemplateMention(template) {
+  if ($('agentPanel').hidden) await $('toggleAgent').onclick();
+  const draft = $('agentDraft');
+  agent.templateMentions = agent.templateMentions.filter((m) => draft.value.includes(`@${m.id}`));
+  if (!agent.templateMentions.some((m) => m.id === template.id)) {
+    const needsSpace = draft.value && !/[ \n]$/.test(draft.value);
+    draft.value += `${needsSpace ? ' ' : ''}@${template.id} `;
+    agent.templateMentions.push({ id: template.id, name: template.name, htmlPath: template.htmlPath });
+  }
+  draft.focus();
+}
 
 function syncAgentView(force = false) {
   if (!timeline || (playing && !force)) return;
@@ -104,12 +118,14 @@ async function sendAgent() {
   stop();
   syncAgentView(true);
   $('agentDraft').value = '';
+  const templateMentions = agent.templateMentions;
+  agent.templateMentions = [];
   agent.messages.push({ role: 'user', text });
   agent.reply = { role: 'assistant', text: '' };
   agent.messages.push(agent.reply);
   setAgentBusy(true);
   try {
-    await invoke('agent_send', { conversationId: agent.conversationId, text, history, model: $('agentModel').value });
+    await invoke('agent_send', { conversationId: agent.conversationId, text, history, model: $('agentModel').value, templateMentions });
   } catch (error) {
     const message = String(error).startsWith('claude_not_installed')
       ? 'Claude Code isn’t installed. Install it from claude.com/claude-code and sign in, then try again.'
