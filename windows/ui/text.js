@@ -3,32 +3,17 @@
 
 const REFERENCE_CANVAS_HEIGHT = 1080;
 const LINE_HEIGHT = 1.2;
-const FONT_WEIGHTS = {
-  thin: 100, ultralight: 200, extralight: 200, light: 300, regular: 400, book: 400, roman: 400, medium: 500,
-  semibold: 600, demibold: 600, bold: 700, extrabold: 800, heavy: 800, black: 900,
-};
-// Mac system fonts a project may name, and what stands in for them elsewhere.
-const SYSTEM_FONT_FALLBACKS = {
-  Helvetica: '"Helvetica Neue", Helvetica, Arial',
-  HelveticaNeue: '"Helvetica Neue", Helvetica, Arial',
-  Arial: 'Arial',
-  Menlo: 'Menlo, Consolas, "Cascadia Mono", monospace',
-  Courier: '"Courier New", Courier, monospace',
-  Georgia: 'Georgia, serif',
-  Times: '"Times New Roman", Times, serif',
-  Futura: 'Futura, "Century Gothic", sans-serif',
-  Avenir: 'Avenir, "Segoe UI", sans-serif',
-  AvenirNext: '"Avenir Next", Avenir, "Segoe UI", sans-serif',
-};
+const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
 
 function cssFont(style, sizePx) {
   const [family, variant = ''] = style.fontName.split('-');
   const condensed = /condensed/i.test(variant);
-  const named = FONT_WEIGHTS[variant.replace(/italic|oblique|condensed/gi, '').toLowerCase() || 'regular'] ?? 400;
+  const named = FONT_MATCHING.weights[variant.replace(/italic|oblique|condensed/gi, '').toLowerCase() || 'regular'] ?? 400;
   // The Mac sets the bold and italic traits from the flags, so SemiBold and heavier fall to Regular without isBold.
   const isBoldFace = named >= 600;
   const weight = style.isBold ? (isBoldFace ? named : 700) : (isBoldFace ? 400 : named);
-  const families = [`"${family}"`, SYSTEM_FONT_FALLBACKS[family], 'system-ui', 'sans-serif'].filter(Boolean).join(', ');
+  const families = [family, ...(FONT_MATCHING.systemFallbacks[family] ?? []), ...FONT_MATCHING.genericFallbacks]
+    .map((name) => (GENERIC_FAMILIES.has(name) ? name : `"${name}"`)).join(', ');
   return `${style.isItalic ? 'italic ' : ''}${condensed ? 'condensed ' : ''}${weight} ${sizePx}px ${families}`;
 }
 

@@ -6,6 +6,7 @@ mod decoder;
 mod engine;
 mod export;
 mod samples;
+mod text_measure;
 mod transcribe;
 mod waveform;
 
@@ -238,11 +239,28 @@ fn transcribe_media_cancel(transcriber: State<'_, transcribe::Transcriber>) {
     transcriber.cancel_transcriptions();
 }
 
+/// The fonts the window ships (`fonts/<Family>/*.ttf`, copied by scripts/copy-fonts.mjs), from the app's embedded assets.
+fn bundled_fonts(app: &AppHandle) -> Vec<(String, Vec<u8>)> {
+    let resolver = app.asset_resolver();
+    let paths: Vec<String> = resolver.iter().map(|(path, _)| path.to_string()).collect();
+    paths
+        .into_iter()
+        .filter_map(|path| {
+            let relative = path.trim_start_matches('/').strip_prefix("fonts/")?.to_string();
+            let (family, file) = relative.split_once('/')?;
+            let lower = file.to_ascii_lowercase();
+            if !(lower.ends_with(".ttf") || lower.ends_with(".otf")) {
+                return None;
+            }
+            Some((family.to_string(), resolver.get(path.clone())?.bytes))
+        })
+        .collect()
+}
+
 fn main() {
     ffmpeg::init().expect("failed to initialize ffmpeg");
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(engine::Engine::default())
         .manage(decoder::Decoders::default())
         .manage(Thumbnails::default())
         .manage(waveform::Waveforms::default())
@@ -253,6 +271,9 @@ fn main() {
         .manage(agent::AgentView::default())
         .manage(agent::Chats::default())
         .setup(|app| {
+            let handle = app.handle().clone();
+            let fonts = text_measure::Fonts::new(move || bundled_fonts(&handle));
+            app.manage(engine::Engine::new(Box::new(move |callback| fonts.answer(callback))));
             agent::start_mcp_server(app.handle().clone());
             Ok(())
         })
