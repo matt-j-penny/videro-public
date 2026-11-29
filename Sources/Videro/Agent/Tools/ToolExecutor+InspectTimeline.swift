@@ -82,7 +82,7 @@ extension ToolExecutor {
                 ["frame": frame, "clips": Self.visibleClips(at: frame, in: timeline)]
             },
         ]
-        guard let metaJSON = Self.jsonString(meta) else { throw ToolError("Failed to encode metadata") }
+        guard let metaJSON = agentJSONString(meta) else { throw ToolError("Failed to encode metadata") }
         return ToolResult(content: imageBlocks + [.text(metaJSON)], isError: false)
     }
 

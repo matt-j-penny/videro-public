@@ -2,20 +2,15 @@ import Foundation
 
 // Purpose: Given this source clip fragment, which transcript words/segments should become caption phrases?
 enum CaptionTranscriptMapper {
-    static func sourceSpan(for clip: Clip) -> (start: Double, end: Double) {
-        let start = Double(clip.trimStartFrame)
-        return (start, start + Double(clip.durationFrames) * max(clip.speed, 0.0001))
-    }
-
     static func sourceUnion(for mediaRef: String, clips: [Clip], fps: Int, paddingSeconds: Double = 1.0) -> ClosedRange<Double>? {
         let rate = Double(fps)
-        let spans = clips.filter { $0.mediaRef == mediaRef }.map { sourceSpan(for: $0) }
+        let spans = clips.filter { $0.mediaRef == mediaRef }.map { $0.visibleSourceFrames }
         guard rate > 0, let lo = spans.map(\.start).min(), let hi = spans.map(\.end).max(), hi > lo else { return nil }
         return max(lo / rate - paddingSeconds, 0)...(hi / rate + paddingSeconds)
     }
 
     static func spokenWordCount(in clip: Clip, result: TranscriptionResult, fps: Int) -> Int {
-        let visible = sourceSpan(for: clip)
+        let visible = clip.visibleSourceFrames
         let rate = Double(fps)
         return result.words.reduce(0) { count, word in
             guard let start = word.start, let end = word.end else { return count }
@@ -33,7 +28,7 @@ enum CaptionTranscriptMapper {
         fits: (String) -> Bool
     ) -> [CaptionBuilder.Phrase] {
         let hasWordTimings = result.words.contains { $0.start != nil && $0.end != nil }
-        let source = sourceSpan(for: clip)
+        let source = clip.visibleSourceFrames
         let rate = Double(fps)
         guard rate > 0 else { return [] }
         let visibleStart = source.start / rate

@@ -73,7 +73,7 @@ struct RemoveWordsParamTests {
     }
 
     @Test func parsesMixedSpans() throws {
-        let spans = try ToolExecutor.parseWordSpans([3, [12, 18], 40])
+        let spans = try TranscriptTools.parseWordSpans([3, [12, 18], 40])
         #expect(spans.count == 3)
         #expect(spans[0].0 == 3 && spans[0].1 == 3)
         #expect(spans[1].0 == 12 && spans[1].1 == 18)
@@ -81,22 +81,22 @@ struct RemoveWordsParamTests {
     }
 
     @Test func parsesWordMatches() throws {
-        let matches = try ToolExecutor.parseWordMatches(["Um,", " uh ", "HMM"])
+        let matches = try TranscriptTools.parseWordMatches(["Um,", " uh ", "HMM"])
         #expect(matches == ["um", "uh", "hmm"])
     }
 
     @Test func rejectsEmptyMatches() {
         #expect(throws: ToolError.self) {
-            _ = try ToolExecutor.parseWordMatches(["..."])
+            _ = try TranscriptTools.parseWordMatches(["..."])
         }
     }
 
     @Test func rejectsRememberedScopeFromAnotherTimeline() async {
         let h = ToolHarness()
         h.executor.lastTranscriptSession = TranscriptSession(
-            context: .init(preferredLocale: nil),
+            language: nil,
             scope: .automatic,
-            editor: h.editor
+            project: h.editor.agentProjectState
         )
         let second = Fixtures.timeline()
         h.editor.timelines.append(second)
@@ -116,9 +116,9 @@ struct RemoveWordsParamTests {
         ]))
         let scope = TranscriptionScope.track(id: "deleted-track")
         h.executor.lastTranscriptSession = TranscriptSession(
-            context: .init(preferredLocale: nil),
+            language: nil,
             scope: scope,
-            editor: h.editor
+            project: h.editor.agentProjectState
         )
         h.editor.timeline.tracks = []
 
@@ -134,9 +134,9 @@ struct RemoveWordsParamTests {
         let h = ToolHarness(timeline: Fixtures.timeline(tracks: [Fixtures.audioTrack(clips: [clip])]))
         let scope = TranscriptionScope.automatic
         h.executor.lastTranscriptSession = TranscriptSession(
-            context: .init(preferredLocale: nil),
+            language: nil,
             scope: scope,
-            editor: h.editor
+            project: h.editor.agentProjectState
         )
         h.editor.timeline.tracks[0].clips[0].startFrame = 10
 
@@ -150,9 +150,9 @@ struct RemoveWordsParamTests {
     @Test func textMatchesFallBackToAutomaticOnAnotherTimeline() async {
         let h = ToolHarness()
         h.executor.lastTranscriptSession = TranscriptSession(
-            context: .init(preferredLocale: nil),
+            language: nil,
             scope: .automatic,
-            editor: h.editor
+            project: h.editor.agentProjectState
         )
         let second = Fixtures.timeline()
         h.editor.timelines.append(second)
@@ -168,17 +168,17 @@ struct RemoveWordsParamTests {
         let clip = Fixtures.clip(id: "voice", mediaType: .audio, start: 0, duration: 30)
         let h = ToolHarness(timeline: Fixtures.timeline(tracks: [Fixtures.audioTrack(clips: [clip])]))
         let session = TranscriptSession(
-            context: .init(preferredLocale: nil),
+            language: nil,
             scope: .automatic,
-            editor: h.editor
+            project: h.editor.agentProjectState
         )
 
         h.editor.timeline.tracks[0].clips[0].volume = 0.5
         h.editor.timeline.tracks[0].clips[0].transform.centerX = 0.25
-        #expect(session.hasSameWordMapping(in: h.editor))
+        #expect(session.hasSameWordMapping(in: h.editor.agentProjectState))
 
         h.editor.timeline.tracks[0].clips[0].trimStartFrame = 1
-        #expect(!session.hasSameWordMapping(in: h.editor))
+        #expect(!session.hasSameWordMapping(in: h.editor.agentProjectState))
     }
 }
 

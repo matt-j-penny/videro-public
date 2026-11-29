@@ -60,7 +60,7 @@ extension ToolExecutor {
         if let visible {
             payload["visible"] = ["name": visible.displayName ?? Project.defaultProjectName, "path": visible.fileURL?.path ?? ""]
         }
-        return .ok(Self.jsonString(payload) ?? "{}")
+        return .ok(agentJSONString(payload) ?? "{}")
     }
 
     private func openProject(_ args: [String: Any]) async throws -> ToolResult {
@@ -76,7 +76,7 @@ extension ToolExecutor {
         let doc = try await AppState.shared.openProjectAsync(at: url)
         bindProject(doc)
         notifyNowEditing(doc)
-        let result = ToolResult.ok(Self.jsonString(projectSnapshot(doc, status: "active")) ?? "{}")
+        let result = ToolResult.ok(agentJSONString(projectSnapshot(doc, status: "active")) ?? "{}")
         return await shorteningIds(in: result, editor: doc.editorViewModel)
     }
 
@@ -95,7 +95,7 @@ extension ToolExecutor {
             _ = setProjectSettings(doc.editorViewModel, resolvedSettings)
         }
         notifyNowEditing(doc)
-        let result = ToolResult.ok(Self.jsonString(projectSnapshot(doc, status: "created")) ?? "{}")
+        let result = ToolResult.ok(agentJSONString(projectSnapshot(doc, status: "created")) ?? "{}")
         return await shorteningIds(in: result, editor: doc.editorViewModel)
     }
 
@@ -142,7 +142,7 @@ extension ToolExecutor {
                 "path": visible.fileURL?.path ?? "",
             ]
         }
-        return .ok(Self.jsonString(payload) ?? "{}")
+        return .ok(agentJSONString(payload) ?? "{}")
     }
 
     private enum ProjectSelector {

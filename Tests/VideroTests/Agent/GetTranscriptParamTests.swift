@@ -35,7 +35,7 @@ struct GetTranscriptParamTests {
         )
 
         #expect(scope == .track(id: "second-track"))
-        #expect(scope.targets(in: h.editor).map(\.id) == ["second"])
+        #expect(scope.targets(in: h.editor.agentProjectState).map(\.id) == ["second"])
         #expect(scope.captionRequest(in: h.editor).sourceClipIds == ["second"])
     }
 
@@ -75,7 +75,7 @@ struct GetTranscriptParamTests {
         )
 
         #expect(scope == .clips(ids: ["room"]))
-        #expect(scope.targets(in: h.editor).map(\.id) == ["room"])
+        #expect(scope.targets(in: h.editor.agentProjectState).map(\.id) == ["room"])
     }
 
     @Test func trackIndexValidationIsSharedByTranscriptAndCaptions() async {

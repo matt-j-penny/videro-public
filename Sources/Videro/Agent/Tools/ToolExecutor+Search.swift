@@ -27,7 +27,7 @@ extension ToolExecutor {
             payload["spoken"] = await spokenResults(editor, query: query, limit: limit, restrict: restrict)
         }
 
-        guard let json = Self.jsonString(roundJSONFloatingPointNumbers(payload, toPlaces: 3)) else {
+        guard let json = agentJSONString(roundJSONFloatingPointNumbers(payload, toPlaces: 3)) else {
             throw ToolError("search_media: failed to encode results")
         }
         return .ok(json)

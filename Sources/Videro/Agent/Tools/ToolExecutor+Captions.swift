@@ -75,10 +75,9 @@ extension ToolExecutor {
                     || transform?.rotationX != nil || transform?.rotationY != nil {
                     editor.commitClipProperties(clipIds: ids, actionName: "Transform Captions (Agent)") { clip in
                         if let x = transform?.x {
-                            clip.transform.centerX = Self.textCenterX(
+                            clip.transform.centerX = style.alignment.centerX(
                                 anchorX: x,
-                                width: clip.transform.width,
-                                alignment: style.alignment
+                                width: clip.transform.width
                             )
                         }
                         if let rotation = transform?.rotation {

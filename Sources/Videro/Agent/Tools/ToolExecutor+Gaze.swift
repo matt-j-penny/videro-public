@@ -130,7 +130,7 @@ extension ToolExecutor {
         ]
         if runs.count > Self.analyzeGazeRunLimit { out["totalRuns"] = runs.count }
         if !unmeasuredClipIds.isEmpty { out["unmeasuredClipIds"] = unmeasuredClipIds }
-        return .ok(Self.jsonString(out) ?? "{}")
+        return .ok(agentJSONString(out) ?? "{}")
     }
 
     private static func round2(_ value: Double) -> NSDecimalNumber {

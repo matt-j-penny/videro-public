@@ -138,7 +138,7 @@ extension ToolExecutor {
         guard let group = editor.multicamGroup(id: groupId) else {
             throw ToolError("No multicam group '\(groupId)'. get_timeline lists multicamGroups.")
         }
-        let window = try Self.frameWindow(args)
+        let window = try TimelineReading.frameWindow(args)
         let payload: [String: Any] = [
             "groupId": groupId,
             "name": group.name,
@@ -146,7 +146,7 @@ extension ToolExecutor {
             "program": editor.multicamProgramRows(groupId: groupId, window: window),
             "trackIndexes": editor.multicamTrackIndexes(of: groupId).sorted(),
         ]
-        return .ok(Self.jsonString(roundJSONFloatingPointNumbers(payload, toPlaces: 3)) ?? "{}")
+        return .ok(agentJSONString(roundJSONFloatingPointNumbers(payload, toPlaces: 3)) ?? "{}")
     }
 
     // MARK: - Helpers

@@ -52,7 +52,7 @@ extension ToolExecutor {
             if !folderPaths.isEmpty { payload["folders"] = folderPaths }
             payload["timelines"] = timelineEntries(editor, detailed: true)
         }
-        guard let json = Self.jsonString(roundJSONFloatingPointNumbers(payload, toPlaces: 3)) else {
+        guard let json = agentJSONString(roundJSONFloatingPointNumbers(payload, toPlaces: 3)) else {
             throw ToolError("Failed to encode media library")
         }
         return .ok(json)
@@ -124,7 +124,7 @@ extension ToolExecutor {
         meta["cues"] = cues.prefix(Self.subtitleInspectCueLimit).map { cue in
             ["startSeconds": cue.startSeconds, "endSeconds": cue.endSeconds, "text": cue.text] as [String: Any]
         }
-        guard let metaJSON = Self.jsonString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
+        guard let metaJSON = agentJSONString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
             throw ToolError("Failed to encode metadata")
         }
         return .ok(metaJSON)
@@ -163,7 +163,7 @@ extension ToolExecutor {
             meta["imageProperties"] = props
         }
 
-        guard let metaJSON = Self.jsonString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
+        guard let metaJSON = agentJSONString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
             throw ToolError("Failed to encode metadata")
         }
         return ToolResult(
@@ -225,7 +225,7 @@ extension ToolExecutor {
         }
         if let mapping { meta["timelineMapping"] = Self.timelineMappingMeta(clip: mapping.clip, fps: mapping.fps) }
 
-        guard let metaJSON = Self.jsonString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
+        guard let metaJSON = agentJSONString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
             throw ToolError("Failed to encode metadata")
         }
         return ToolResult(content: imageBlocks + [.text(metaJSON)], isError: false)
@@ -291,7 +291,7 @@ extension ToolExecutor {
             Self.compositeJPEG(frame.image).map { .image(base64: $0.base64EncodedString(), mediaType: "image/jpeg") }
         }
         guard !imageBlocks.isEmpty else { throw ToolError("Failed to encode Lottie frames") }
-        guard let metaJSON = Self.jsonString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
+        guard let metaJSON = agentJSONString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
             throw ToolError("Failed to encode metadata")
         }
         return ToolResult(content: imageBlocks + [.text(metaJSON)], isError: false)
@@ -331,7 +331,7 @@ extension ToolExecutor {
         )
         for (k, v) in transcription { meta[k] = v }
         if let mapping { meta["timelineMapping"] = Self.timelineMappingMeta(clip: mapping.clip, fps: mapping.fps) }
-        guard let metaJSON = Self.jsonString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
+        guard let metaJSON = agentJSONString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
             throw ToolError("Failed to encode metadata")
         }
         return .ok(metaJSON)

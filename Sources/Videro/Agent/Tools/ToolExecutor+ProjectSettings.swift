@@ -106,7 +106,7 @@ extension ToolExecutor {
         } else if changed.contains("fps") {
             payload["note"] = "Clip frames rescaled to \(newFPS)fps — re-read get_timeline before frame-based edits."
         }
-        return .ok(Self.jsonString(payload) ?? "{}")
+        return .ok(agentJSONString(payload) ?? "{}")
     }
 
     /// Syncs timeline resolution with the first clip if needed; returns a note if changed, nil otherwise.

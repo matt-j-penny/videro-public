@@ -71,7 +71,7 @@ extension ToolExecutor {
             }
             payload["capturedFrom"] = capturedFrom
         }
-        guard let json = Self.jsonString(roundJSONFloatingPointNumbers(payload, toPlaces: 3)) else {
+        guard let json = agentJSONString(roundJSONFloatingPointNumbers(payload, toPlaces: 3)) else {
             throw ToolError("Failed to encode capture receipt.")
         }
         return .ok(json)

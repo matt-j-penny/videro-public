@@ -24,15 +24,15 @@ struct TimelineToolsTests {
 
     @Test func frameWindowToleratesZeroFilledOptionalParams() throws {
         // OpenAI models fill omitted optional params with zeros.
-        #expect(try ToolExecutor.frameWindow(["startFrame": 0, "endFrame": 0]) == nil)
-        #expect(try ToolExecutor.frameWindow(["endFrame": 0]) == nil)
-        #expect(try ToolExecutor.frameWindow(["startFrame": 0]) == nil)
-        #expect(try ToolExecutor.frameWindow([:]) == nil)
-        #expect(try ToolExecutor.frameWindow(["startFrame": 30, "endFrame": 0]) == 30..<Int.max)
-        #expect(try ToolExecutor.frameWindow(["startFrame": 0, "endFrame": 90]) == 0..<90)
-        #expect(try ToolExecutor.frameWindow(["startFrame": 30, "endFrame": 90]) == 30..<90)
+        #expect(try TimelineReading.frameWindow(["startFrame": 0, "endFrame": 0]) == nil)
+        #expect(try TimelineReading.frameWindow(["endFrame": 0]) == nil)
+        #expect(try TimelineReading.frameWindow(["startFrame": 0]) == nil)
+        #expect(try TimelineReading.frameWindow([:]) == nil)
+        #expect(try TimelineReading.frameWindow(["startFrame": 30, "endFrame": 0]) == 30..<Int.max)
+        #expect(try TimelineReading.frameWindow(["startFrame": 0, "endFrame": 90]) == 0..<90)
+        #expect(try TimelineReading.frameWindow(["startFrame": 30, "endFrame": 90]) == 30..<90)
         #expect(throws: ToolError.self) {
-            try ToolExecutor.frameWindow(["startFrame": 90, "endFrame": 30])
+            try TimelineReading.frameWindow(["startFrame": 90, "endFrame": 30])
         }
     }
 
@@ -58,7 +58,7 @@ struct TimelineToolsTests {
             Fixtures.audioTrack(clips: [audio]),
         ]))
 
-        let tracks = ToolExecutor.focusedRawTracks(h.editor, clipIds: [visual.id])
+        let tracks = TimelineReading.focusedRawTracks(h.editor.timeline, clipIds: [visual.id])
         let ids = Set(tracks.flatMap { track in
             (track["clips"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? []
         })
@@ -77,7 +77,7 @@ struct TimelineToolsTests {
             Fixtures.videoTrack(clips: [first, second, unrelated]),
         ]))
 
-        let tracks = ToolExecutor.focusedRawTracks(h.editor, clipIds: [first.id])
+        let tracks = TimelineReading.focusedRawTracks(h.editor.timeline, clipIds: [first.id])
         let ids = Set(tracks.flatMap { track in
             (track["clips"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? []
         })

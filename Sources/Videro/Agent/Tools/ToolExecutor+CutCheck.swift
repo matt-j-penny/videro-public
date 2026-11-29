@@ -78,7 +78,7 @@ extension ToolExecutor {
         if report.loudCuts.count > limit { out["totalLoudCuts"] = report.loudCuts.count }
         if report.pauses.count > limit { out["totalLongPauses"] = report.pauses.count }
         if !unmeasuredClipIds.isEmpty { out["unmeasuredClipIds"] = unmeasuredClipIds }
-        return .ok(Self.jsonString(out) ?? "{}")
+        return .ok(agentJSONString(out) ?? "{}")
     }
 
     private func checkCutsTrackIndex(_ editor: EditorViewModel, _ args: [String: Any]) throws -> Int {

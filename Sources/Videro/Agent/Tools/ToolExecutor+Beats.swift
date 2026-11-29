@@ -35,7 +35,7 @@ extension ToolExecutor {
         if !downbeats.isEmpty { out["downbeats"] = downbeats.map(Self.r2) }
         let bpm = range == nil ? analysis.bpm : (BeatDetector.estimateBPM(beats) ?? 0)
         if bpm > 0 { out["bpm"] = NSDecimalNumber(string: String(format: "%.1f", bpm)) }
-        guard let json = Self.jsonString(out) else { throw ToolError("Failed to encode result.") }
+        guard let json = agentJSONString(out) else { throw ToolError("Failed to encode result.") }
         return .ok(json)
     }
 

@@ -12,7 +12,7 @@ extension EditorViewModel {
     func displayedTimelineMarkers(preview: TimelineMarker? = nil) -> [TimelineMarker] {
         timeline.markers
             .map { $0.id == preview?.id ? preview ?? $0 : $0 }
-            .sorted { ($0.startFrame, $0.id) < ($1.startFrame, $1.id) }
+            .sorted(by: TimelineMarker.displayOrder)
     }
     func timelineMarkerSnapFrames(excludingMarkerIds: Set<String> = []) -> [Int] {
         let frames = displayedTimelineMarkers()

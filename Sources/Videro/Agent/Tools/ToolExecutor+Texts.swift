@@ -438,7 +438,7 @@ extension ToolExecutor {
         )
         let width = Double(natural.width) / canvas.w
         return Transform(
-            centerX: transform.x.map { Self.textCenterX(anchorX: $0, width: width, alignment: style.alignment) } ?? 0.5,
+            centerX: transform.x.map { style.alignment.centerX(anchorX: $0, width: width) } ?? 0.5,
             centerY: transform.y ?? 0.5,
             width: width,
             height: Double(natural.height) / canvas.h,
@@ -446,22 +446,6 @@ extension ToolExecutor {
             rotationX: transform.rotationX ?? 0,
             rotationY: transform.rotationY ?? 0
         )
-    }
-
-    static func textAnchorX(centerX: Double, width: Double, alignment: TextStyle.Alignment) -> Double {
-        switch alignment {
-        case .left: centerX - width / 2
-        case .center: centerX
-        case .right: centerX + width / 2
-        }
-    }
-
-    static func textCenterX(anchorX: Double, width: Double, alignment: TextStyle.Alignment) -> Double {
-        switch alignment {
-        case .left: anchorX + width / 2
-        case .center: anchorX
-        case .right: anchorX - width / 2
-        }
     }
 
     func addTexts(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {
@@ -659,10 +643,9 @@ extension ToolExecutor {
         editor.undo.perform(actionName) {
             editor.commitClipProperties(clipIds: clipIds) { clip in
                 let originalStyle = clip.textStyle ?? TextStyle()
-                let originalAnchorX = Self.textAnchorX(
+                let originalAnchorX = originalStyle.alignment.anchorX(
                     centerX: clip.transform.centerX,
-                    width: clip.transform.width,
-                    alignment: originalStyle.alignment
+                    width: clip.transform.width
                 )
                 if let content {
                     if clip.textContent != content {
@@ -690,10 +673,9 @@ extension ToolExecutor {
                 }
                 let updatedStyle = clip.textStyle ?? TextStyle()
                 if shouldFitToContent || textStylePatch?.alignment != nil || transform?.x != nil {
-                    clip.transform.centerX = Self.textCenterX(
+                    clip.transform.centerX = updatedStyle.alignment.centerX(
                         anchorX: transform?.x ?? originalAnchorX,
-                        width: clip.transform.width,
-                        alignment: updatedStyle.alignment
+                        width: clip.transform.width
                     )
                 }
                 if let y = transform?.y {

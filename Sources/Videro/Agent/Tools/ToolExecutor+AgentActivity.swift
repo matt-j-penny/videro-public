@@ -126,7 +126,7 @@ extension ToolExecutor {
     ) -> Range<Int>? {
         let window: Range<Int>?
         do {
-            window = try Self.frameWindow(args)
+            window = try TimelineReading.frameWindow(args)
         } catch {
             return nil
         }

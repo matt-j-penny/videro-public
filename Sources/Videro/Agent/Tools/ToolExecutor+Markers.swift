@@ -79,10 +79,10 @@ extension ToolExecutor {
             throw ToolError("Marker frames must be non-negative integer ranges and every ID must exist.")
         }
         var payload: [String: Any] = [:]
-        if let marker = receipt.created.first { payload["created"] = Self.timelineMarkerDict(marker) }
-        if let marker = receipt.updated.first { payload["updated"] = Self.timelineMarkerDict(marker) }
+        if let marker = receipt.created.first { payload["created"] = TimelineReading.timelineMarkerDict(marker) }
+        if let marker = receipt.updated.first { payload["updated"] = TimelineReading.timelineMarkerDict(marker) }
         if let id = receipt.deletedIds.first { payload["deletedMarkerId"] = id }
         if payload.isEmpty { payload["noOp"] = true }
-        return .ok(Self.jsonString(payload) ?? "{}")
+        return .ok(agentJSONString(payload) ?? "{}")
     }
 }

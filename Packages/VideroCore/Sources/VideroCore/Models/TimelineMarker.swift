@@ -37,6 +37,10 @@ public struct TimelineMarker: Codable, Sendable, Equatable, Hashable, Identifiab
         self.status = status
     }
 
+    public static func displayOrder(_ a: TimelineMarker, _ b: TimelineMarker) -> Bool {
+        (a.startFrame, a.id) < (b.startFrame, b.id)
+    }
+
     public var endFrame: Int { startFrame + durationFrames }
     public var isRange: Bool { durationFrames > 0 }
     /// Frames a drag snaps to: both ends of a range, or the marker's frame.

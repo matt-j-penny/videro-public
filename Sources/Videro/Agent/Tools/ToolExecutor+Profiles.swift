@@ -33,7 +33,7 @@ extension ToolExecutor {
             if rows.isEmpty {
                 payload["note"] = "No editing profiles yet. The user can create or import one in Settings, Profiles."
             }
-            return .ok(Self.jsonString(payload) ?? "{}")
+            return .ok(agentJSONString(payload) ?? "{}")
         case "get":
             let profile: EditingProfile?
             if let reference = args.string("profile"), !reference.isEmpty {
@@ -58,7 +58,7 @@ extension ToolExecutor {
                 payload["variants"] = profile.variants.mapValues(\.foundationObject)
                 payload["note"] = "Each variant overrides the matching section values for that platform or format; everything it doesn't mention comes from sections."
             }
-            return .ok(Self.jsonString(payload) ?? "{}")
+            return .ok(agentJSONString(payload) ?? "{}")
         default:
             return .error("editing_profiles.action must be 'list' or 'get'.")
         }

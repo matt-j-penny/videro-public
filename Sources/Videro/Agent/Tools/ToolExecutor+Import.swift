@@ -73,7 +73,7 @@ extension ToolExecutor {
             guard summary.assetCount > 0 else {
                 throw ToolError("No supported media found in folder: \(path)")
             }
-            return .ok(Self.jsonString([
+            return .ok(agentJSONString([
                 "status": "ready",
                 "imported": summary.assetCount,
                 "folders": summary.folderCount,
@@ -104,7 +104,7 @@ extension ToolExecutor {
             throw ToolError("Could not read media file: \(fileURL.lastPathComponent)")
         }
 
-        return .ok(Self.jsonString([
+        return .ok(agentJSONString([
             "mediaRef": asset.id,
             "name": asset.name,
             "type": type.rawValue,
@@ -135,7 +135,7 @@ extension ToolExecutor {
             applyImportMetadata(editor: editor, asset: asset, name: name, folderId: folderId)
             return asset
         }
-        return .ok(Self.jsonString([
+        return .ok(agentJSONString([
             "mediaRef": asset.id,
             "name": asset.name,
             "type": asset.type.rawValue,
@@ -202,7 +202,7 @@ extension ToolExecutor {
             await Self.downloadImportedAsset(asset: placeholder, remoteURL: url, editor: editor)
         }
 
-        return .ok(Self.jsonString([
+        return .ok(agentJSONString([
             "mediaRef": placeholder.id,
             "type": type.rawValue,
             "status": "downloading",
@@ -347,7 +347,7 @@ extension ToolExecutor {
             aspect = .project
         }
         let asset = try await editor.createMatte(hex: hex, aspect: aspect, folderId: folderId, name: name)
-        return .ok(Self.jsonString([
+        return .ok(agentJSONString([
             "mediaRef": asset.id,
             "name": asset.name,
             "type": asset.type.rawValue,

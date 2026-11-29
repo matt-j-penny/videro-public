@@ -1,19 +1,5 @@
 import AppKit
 
-struct RippleRangesReport: Sendable {
-    let removedFrames: Int
-    let clearedTracks: Int
-    let shiftedClips: Int
-    let anchorTrackIndex: Int
-    let resultingFragments: [(clipId: String, startFrame: Int, durationFrames: Int)]
-    let removedClipIds: [String]
-}
-
-enum RippleRangesOutcome: Sendable {
-    case ok(RippleRangesReport)
-    case refused(String)
-}
-
 /// Ripple editing syncs trims, deletes, and inserts across tracks.
 extension EditorViewModel {
 
@@ -206,7 +192,7 @@ extension EditorViewModel {
                     clips: track.clips,
                     removedRanges: globalRemovedRanges
                 )
-                if let reason = validateShifts(trackIndex: ti, shifts: shiftsByTrack[ti] ?? []) {
+                if let reason = timeline.shiftRefusal(trackIndex: ti, shifts: shiftsByTrack[ti] ?? []) {
                     refuseRipple(reason: reason)
                     return
                 }
@@ -223,13 +209,7 @@ extension EditorViewModel {
 
     @discardableResult
     func applyShifts(_ shifts: [ClipShift]) -> Int {
-        var applied = 0
-        for shift in shifts {
-            guard let loc = findClip(id: shift.clipId) else { continue }
-            timeline.tracks[loc.trackIndex].clips[loc.clipIndex].startFrame = shift.newStartFrame
-            applied += 1
-        }
-        return applied
+        timeline.applyShifts(shifts)
     }
 
     private func applyRippledMarkers(_ next: [TimelineMarker]) {
@@ -248,93 +228,23 @@ extension EditorViewModel {
 
     /// Ripple-deletes frame ranges on a track, including linked and sync-locked tracks. Tracks in `ignoreSyncLockTrackIndices` are unlocked for this call.
     func rippleDeleteRangesOnTrack(trackIndex: Int, ranges: [FrameRange], ignoreSyncLockTrackIndices: Set<Int> = []) -> RippleRangesOutcome {
-        guard timeline.tracks.indices.contains(trackIndex) else {
-            return .refused("Track index out of range: \(trackIndex)")
-        }
-        let ignoredTrackIds = Set(ignoreSyncLockTrackIndices.compactMap {
-            timeline.tracks.indices.contains($0) ? timeline.tracks[$0].id : nil
-        })
-        let merged = RippleEngine.mergeRanges(ranges.filter { $0.length > 0 })
-        guard !merged.isEmpty else { return .refused("No non-empty ranges to delete") }
-        let totalRemoved = merged.reduce(0) { $0 + $1.length }
-
-        let anchorTrackId = timeline.tracks[trackIndex].id
-        var clearTrackIds: Set<String> = [anchorTrackId]
-        for track in timeline.tracks where track.syncLocked && !ignoredTrackIds.contains(track.id) {
-            clearTrackIds.insert(track.id)
-        }
-        // Ensure all linked partners of affected clips are included to keep A/V in sync.
-        var frontier = clearTrackIds
-        while !frontier.isEmpty {
-            var added: Set<String> = []
-            for tid in frontier {
-                guard let ti = timeline.tracks.firstIndex(where: { $0.id == tid }) else { continue }
-                for clip in timeline.tracks[ti].clips
-                where clip.linkGroupId != nil && merged.contains(where: { $0.start < clip.endFrame && $0.end > clip.startFrame }) {
-                    for pid in linkedPartnerIds(of: clip.id) {
-                        guard let l = findClip(id: pid) else { continue }
-                        let partnerTid = timeline.tracks[l.trackIndex].id
-                        if clearTrackIds.insert(partnerTid).inserted { added.insert(partnerTid) }
-                    }
-                }
-            }
-            frontier = added
-        }
-
-        let shiftingIds = clearTrackIds.union(
-            timeline.tracks.filter { $0.syncLocked && !ignoredTrackIds.contains($0.id) }.map(\.id)
+        var next = timeline
+        let outcome = next.rippleDeleteRanges(
+            onTrack: trackIndex,
+            ranges: ranges,
+            ignoringSyncLockOf: ignoreSyncLockTrackIndices,
+            ripplingMarkers: rippleTimelineMarkers,
+            multicamGroups: multicamGroups
         )
-        if let reason = multicamAtomicityViolation(shiftingTrackIds: shiftingIds) {
+        switch outcome {
+        case .refused(let reason):
             mediaPanelToast = MediaPanelToast(stringLiteral: reason)
-            return .refused(reason)
+        case .ok:
+            if next.markers != timeline.markers { timelineMarkerPreview = nil }
+            withTimelineSwap(actionName: "Ripple Delete") { timeline = next }
+            pruneStaleSelection()
         }
-
-        // Refuse up front if a sync-locked follower can't absorb the shift after clearing.
-        for ti in timeline.tracks.indices {
-            let track = timeline.tracks[ti]
-            guard !clearTrackIds.contains(track.id), track.syncLocked, !ignoredTrackIds.contains(track.id) else { continue }
-            let shifts = RippleEngine.computeRippleShiftsForRanges(clips: track.clips, removedRanges: merged)
-            if let reason = validateShifts(trackIndex: ti, shifts: shifts) {
-                return .refused(reason)
-            }
-        }
-
-        let anchorBeforeIds = Set(timeline.tracks[trackIndex].clips.map(\.id))
-
-        var shiftedClips = 0
-        withTimelineSwap(actionName: "Ripple Delete") {
-            for tid in clearTrackIds {
-                guard let ti = timeline.tracks.firstIndex(where: { $0.id == tid }) else { continue }
-                for r in merged {
-                    clearRegion(trackIndex: ti, start: r.start, end: r.end, prune: false)
-                }
-            }
-            for ti in timeline.tracks.indices {
-                let track = timeline.tracks[ti]
-                guard clearTrackIds.contains(track.id) || (track.syncLocked && !ignoredTrackIds.contains(track.id)) else { continue }
-                let shifts = RippleEngine.computeRippleShiftsForRanges(clips: track.clips, removedRanges: merged)
-                shiftedClips += applyShifts(shifts)
-                sortClips(trackIndex: ti)
-            }
-            applyRippledMarkers(RippleEngine.rippleMarkers(timeline.markers, closing: [merged]))
-        }
-
-        // Anchor track's post-cut layout (surviving + new fragments) so the caller needn't re-read.
-        let anchorTi = timeline.tracks.firstIndex { $0.id == anchorTrackId } ?? trackIndex
-        let afterClips = timeline.tracks[anchorTi].clips
-        let afterIds = Set(afterClips.map(\.id))
-        let fragments = afterClips
-            .filter { afterIds.subtracting(anchorBeforeIds).contains($0.id) || anchorBeforeIds.contains($0.id) }
-            .sorted { $0.startFrame < $1.startFrame }
-            .map { (clipId: $0.id, startFrame: $0.startFrame, durationFrames: $0.durationFrames) }
-        return .ok(RippleRangesReport(
-            removedFrames: totalRemoved,
-            clearedTracks: clearTrackIds.count,
-            shiftedClips: shiftedClips,
-            anchorTrackIndex: anchorTi,
-            resultingFragments: fragments,
-            removedClipIds: Array(anchorBeforeIds.subtracting(afterIds))
-        ))
+        return outcome
     }
 
     func rippleDeleteSelectedGap() {
@@ -354,7 +264,7 @@ extension EditorViewModel {
                 clips: timeline.tracks[ti].clips,
                 removedRanges: [gap.range]
             )
-            if let reason = validateShifts(trackIndex: ti, shifts: shifts) { return reason }
+            if let reason = timeline.shiftRefusal(trackIndex: ti, shifts: shifts) { return reason }
         }
         return nil
     }
@@ -554,27 +464,6 @@ extension EditorViewModel {
 
     // MARK: - Validation
 
-    /// Dry-run: returns a blocking reason (collision or negative startFrame) or nil if safe.
-    fileprivate func validateShifts(trackIndex: Int, shifts: [ClipShift]) -> String? {
-        guard !shifts.isEmpty, timeline.tracks.indices.contains(trackIndex) else { return nil }
-        let track = timeline.tracks[trackIndex]
-        let label = timelineTrackDisplayLabel(at: trackIndex)
-        let shiftMap = Dictionary(uniqueKeysWithValues: shifts.map { ($0.clipId, $0.newStartFrame) })
-        var intervals: [FrameRange] = []
-        for clip in track.clips {
-            let start = shiftMap[clip.id] ?? clip.startFrame
-            if start < 0 {
-                return "Sync-locked track \"\(label)\" would move past the timeline start."
-            }
-            intervals.append(FrameRange(start: start, end: start + clip.durationFrames))
-        }
-        intervals.sort { $0.start < $1.start }
-        for i in 1..<intervals.count where intervals[i].start < intervals[i-1].end {
-            return "Sync-locked track \"\(label)\" doesn't have room to ripple."
-        }
-        return nil
-    }
-
     /// Refuse a ripple edit: beep + log.
     fileprivate func refuseRipple(reason: String) {
         mediaPanelToast = MediaPanelToast(stringLiteral: reason)
@@ -603,21 +492,6 @@ extension EditorViewModel {
     }
 
     func multicamAtomicityViolation(shiftingTrackIds: Set<String>) -> String? {
-        var groupTracks: [String: Set<String>] = [:]
-        for track in timeline.tracks {
-            for gid in Set(track.clips.compactMap(\.multicamGroupId)) {
-                groupTracks[gid, default: []].insert(track.id)
-            }
-        }
-        for (gid, trackIds) in groupTracks {
-            let moving = trackIds.intersection(shiftingTrackIds)
-            guard !moving.isEmpty, moving != trackIds else { continue }
-            let name = multicamGroup(id: gid)?.name ?? "Multicam"
-            let stranded = timeline.tracks.indices
-                .filter { !shiftingTrackIds.contains(timeline.tracks[$0].id) && trackIds.contains(timeline.tracks[$0].id) }
-                .map { timelineTrackDisplayLabel(at: $0) }
-            return "Can't shift part of multicam group \"\(name)\" — \(stranded.joined(separator: ", ")) would stay behind and desync."
-        }
-        return nil
+        timeline.multicamAtomicityViolation(shiftingTrackIds: shiftingTrackIds, groups: multicamGroups)
     }
 }

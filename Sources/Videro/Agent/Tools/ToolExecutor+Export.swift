@@ -299,7 +299,7 @@ extension ToolExecutor {
     }
 
     private func jsonResult(_ payload: [String: Any], tool: String = "export_project") throws -> ToolResult {
-        guard let json = Self.jsonString(payload) else {
+        guard let json = agentJSONString(payload) else {
             throw ToolError("\(tool): failed to encode export report")
         }
         return .ok(json)

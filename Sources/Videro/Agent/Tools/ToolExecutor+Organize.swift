@@ -209,7 +209,7 @@ extension ToolExecutor {
         if !warnings.isEmpty { payload["warnings"] = warnings }
         if editor.activeTimelineId != activeBefore {
             payload["notes"] = ["Active timeline changed — re-read get_timeline."]
-            return .ok(Self.jsonString(payload) ?? "{}")
+            return .ok(agentJSONString(payload) ?? "{}")
         }
         return mutationResult(editor, since: snapshot, extra: payload)
     }

@@ -58,7 +58,7 @@ struct ShortIdTests {
     @Test func prefixExtendsPastSharedRun() {
         let a = uuid("ABCD1234")
         let b = "ABCD1234-FFFF-0000-0000-000000000000"
-        let map = ToolExecutor.shortIdMap([a, b])
+        let map = AgentIds.shortIdMap([a, b])
         // They share 8 chars, so each prefix must extend past the shared run to stay distinct.
         #expect(map[a] != map[b])
         #expect(map[a]!.count > 8)
@@ -66,6 +66,6 @@ struct ShortIdTests {
 
     @Test func unsharedIdGetsFloorLength() {
         let id = uuid("ABCD1234")
-        #expect(ToolExecutor.shortIdMap([id, uuid("EEEE9999")])[id] == "ABCD1234")
+        #expect(AgentIds.shortIdMap([id, uuid("EEEE9999")])[id] == "ABCD1234")
     }
 }

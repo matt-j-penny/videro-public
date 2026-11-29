@@ -138,7 +138,7 @@ extension ToolExecutor {
         guard await skillStore.delete(skill) else {
             throw ToolError("Could not remove skill '\(id)'.")
         }
-        return .ok(Self.jsonString([
+        return .ok(agentJSONString([
             "status": "removed",
             "id": skill.id,
             "name": skill.name,
@@ -202,6 +202,6 @@ extension ToolExecutor {
             ],
         ]
         if let changed { payload["changed"] = changed }
-        return .ok(Self.jsonString(payload) ?? "{}")
+        return .ok(agentJSONString(payload) ?? "{}")
     }
 }

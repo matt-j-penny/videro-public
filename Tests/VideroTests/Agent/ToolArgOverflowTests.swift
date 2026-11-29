@@ -37,10 +37,10 @@ struct ToolArgOverflowTests {
 
     @Test @MainActor func parseWordSpansHandlesLargeValuesWithoutCrashing() throws {
         // 2e9 is a valid Int and must still parse (the freeze is fixed by bounding the loop at the use site).
-        let spans = try ToolExecutor.parseWordSpans([[0, 2_000_000_000]])
+        let spans = try TranscriptTools.parseWordSpans([[0, 2_000_000_000]])
         #expect(spans.first?.1 == 2_000_000_000)
         // Out-of-range doubles are coerced without trapping; the property under test is "does not crash".
-        let huge = try ToolExecutor.parseWordSpans([1e19])
+        let huge = try TranscriptTools.parseWordSpans([1e19])
         #expect(huge.count == 1)
     }
 }

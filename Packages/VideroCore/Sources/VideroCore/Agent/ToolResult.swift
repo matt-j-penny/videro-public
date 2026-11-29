@@ -1,35 +1,30 @@
 import Foundation
-import MCP
 
-struct ToolResult: Sendable {
-    enum Block: Sendable {
+public struct ToolError: Error, Sendable {
+    public let message: String
+    public init(_ message: String) { self.message = message }
+}
+
+public struct ToolResult: Sendable {
+    public enum Block: Sendable {
         case text(String)
         case image(base64: String, mediaType: String)
     }
 
-    let content: [Block]
-    let isError: Bool
+    public let content: [Block]
+    public let isError: Bool
 
-    static func ok(_ text: String) -> ToolResult {
+    public init(content: [Block], isError: Bool) {
+        self.content = content
+        self.isError = isError
+    }
+
+    public static func ok(_ text: String) -> ToolResult {
         ToolResult(content: [.text(text)], isError: false)
     }
 
-    static func error(_ message: String) -> ToolResult {
+    public static func error(_ message: String) -> ToolResult {
         ToolResult(content: [.text(message)], isError: true)
-    }
-}
-
-extension ToolResult {
-    func toMCPResult() -> CallTool.Result {
-        let mapped: [Tool.Content] = content.map { block in
-            switch block {
-            case .text(let s):
-                return .text(text: s, annotations: nil, _meta: nil)
-            case .image(let base64, let mime):
-                return .image(data: base64, mimeType: mime, annotations: nil, _meta: nil)
-            }
-        }
-        return .init(content: mapped, isError: isError ? true : nil)
     }
 }
 
