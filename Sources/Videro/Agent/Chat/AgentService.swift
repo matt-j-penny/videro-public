@@ -698,7 +698,7 @@ final class AgentService {
         sessions[idx].updatedAt = Date()
         if sessions[idx].title == "New chat",
            let first = messages.first(where: { $0.role == .user }) {
-            sessions[idx].title = Self.title(from: first)
+            sessions[idx].title = ChatSession.title(from: first)
         }
     }
 
@@ -754,119 +754,5 @@ final class AgentService {
         }
         return out
     }
-
-    private static func title(from message: AgentMessage) -> String {
-        for block in message.blocks {
-            if case let .text(s) = block {
-                let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty { return String(trimmed.prefix(40)) }
-            }
-        }
-        return "New chat"
-    }
 }
 
-struct AgentMessage: Identifiable, Codable {
-    enum Role: String, Codable { case user, assistant, system }
-    let id: UUID
-    let role: Role
-    var blocks: [AgentContentBlock]
-    var mentions: [AgentMention]
-    var contextHint: String?
-
-    init(id: UUID = UUID(), role: Role, blocks: [AgentContentBlock], mentions: [AgentMention] = [], contextHint: String? = nil) {
-        self.id = id
-        self.role = role
-        self.blocks = blocks
-        self.mentions = mentions
-        self.contextHint = contextHint
-    }
-}
-
-enum AgentContentBlock: Codable, Sendable {
-    case thinking(text: String, signature: String)
-    case redactedThinking(data: String)
-    case openAIReasoning(
-        summary: String,
-        encryptedContent: String,
-        itemID: String?,
-        model: AgentModel
-    )
-    case text(String)
-    case toolUse(id: String, name: String, inputJSON: String)
-    case toolResult(toolUseId: String, content: [ToolResult.Block], isError: Bool)
-
-    private enum Kind: String, Codable {
-        case thinking, redactedThinking, openAIReasoning, text, toolUse, toolResult
-    }
-    private enum CodingKeys: String, CodingKey {
-        case kind, text, signature, data, id, name, input, toolUseId, content, isError
-        case summary, encryptedContent, itemID, model
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        switch try c.decode(Kind.self, forKey: .kind) {
-        case .thinking:
-            self = .thinking(
-                text: try c.decode(String.self, forKey: .text),
-                signature: try c.decode(String.self, forKey: .signature)
-            )
-        case .redactedThinking:
-            self = .redactedThinking(data: try c.decode(String.self, forKey: .data))
-        case .openAIReasoning:
-            self = .openAIReasoning(
-                summary: try c.decode(String.self, forKey: .summary),
-                encryptedContent: try c.decode(String.self, forKey: .encryptedContent),
-                itemID: try c.decodeIfPresent(String.self, forKey: .itemID),
-                model: try c.decode(AgentModel.self, forKey: .model)
-            )
-        case .text:
-            self = .text(try c.decode(String.self, forKey: .text))
-        case .toolUse:
-            self = .toolUse(
-                id: try c.decode(String.self, forKey: .id),
-                name: try c.decode(String.self, forKey: .name),
-                inputJSON: try c.decode(String.self, forKey: .input)
-            )
-        case .toolResult:
-            self = .toolResult(
-                toolUseId: try c.decode(String.self, forKey: .toolUseId),
-                content: try c.decode([ToolResult.Block].self, forKey: .content),
-                isError: try c.decode(Bool.self, forKey: .isError)
-            )
-        }
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        switch self {
-        case .thinking(let text, let signature):
-            try c.encode(Kind.thinking, forKey: .kind)
-            try c.encode(text, forKey: .text)
-            try c.encode(signature, forKey: .signature)
-        case .redactedThinking(let data):
-            try c.encode(Kind.redactedThinking, forKey: .kind)
-            try c.encode(data, forKey: .data)
-        case .openAIReasoning(let summary, let encryptedContent, let itemID, let model):
-            try c.encode(Kind.openAIReasoning, forKey: .kind)
-            try c.encode(summary, forKey: .summary)
-            try c.encode(encryptedContent, forKey: .encryptedContent)
-            try c.encodeIfPresent(itemID, forKey: .itemID)
-            try c.encode(model, forKey: .model)
-        case .text(let s):
-            try c.encode(Kind.text, forKey: .kind)
-            try c.encode(s, forKey: .text)
-        case .toolUse(let id, let name, let inputJSON):
-            try c.encode(Kind.toolUse, forKey: .kind)
-            try c.encode(id, forKey: .id)
-            try c.encode(name, forKey: .name)
-            try c.encode(inputJSON, forKey: .input)
-        case .toolResult(let toolUseId, let content, let isError):
-            try c.encode(Kind.toolResult, forKey: .kind)
-            try c.encode(toolUseId, forKey: .toolUseId)
-            try c.encode(content, forKey: .content)
-            try c.encode(isError, forKey: .isError)
-        }
-    }
-}

@@ -31,7 +31,7 @@ private struct AgentStreamReducer: Sendable {
                 summary: existing + chunk,
                 encryptedContent: "",
                 itemID: nil,
-                model: model
+                model: model.rawValue
             ))
         case .reasoningComplete(let itemID, let summary, let encryptedContent):
             let existing = takeStreamingReasoningSummary()
@@ -39,7 +39,7 @@ private struct AgentStreamReducer: Sendable {
                 summary: summary.isEmpty ? existing : summary,
                 encryptedContent: encryptedContent,
                 itemID: itemID,
-                model: model
+                model: model.rawValue
             ))
         case .textDelta(let chunk):
             if case .text(let existing)? = blocks.last {
@@ -72,7 +72,7 @@ private struct AgentStreamReducer: Sendable {
 
     private mutating func takeStreamingReasoningSummary() -> String {
         guard case .openAIReasoning(let summary, _, _, let existingModel)? = blocks.last,
-              existingModel == model else { return "" }
+              existingModel == model.rawValue else { return "" }
         blocks.removeLast()
         return summary
     }

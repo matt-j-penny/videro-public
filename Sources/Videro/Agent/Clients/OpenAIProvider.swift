@@ -57,7 +57,7 @@ enum OpenAIRequestBody {
                     case .thinking, .redactedThinking:
                         continue
                     case .openAIReasoning(let summary, let encryptedContent, let itemID, let reasoningModel):
-                        guard reasoningModel == model, !encryptedContent.isEmpty else { continue }
+                        guard reasoningModel == model.rawValue, !encryptedContent.isEmpty else { continue }
                         flushMessage()
                         var item: [String: Any] = [
                             "type": "reasoning",
