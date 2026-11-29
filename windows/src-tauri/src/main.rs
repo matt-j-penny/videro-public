@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod agent;
 mod audio;
 mod decoder;
 mod engine;
@@ -249,11 +250,17 @@ fn main() {
         .manage(ExportDecoders::default())
         .manage(export::Exports::default())
         .manage(transcribe::Transcriber::default())
+        .manage(agent::AgentView::default())
+        .manage(agent::Chats::default())
+        .setup(|app| {
+            agent::start_mcp_server(app.handle().clone());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             engine_request, media_frame, thumbnail, waveform, launch_project, audio_play, audio_stop, audio_position,
             probe_media, export_media_frame, export_start, export_frame, export_finish, export_cancel,
             transcription_model_status, transcription_model_install, transcription_model_cancel, transcribe_media,
-            transcribe_media_cancel
+            transcribe_media_cancel, agent::agent_view, agent::agent_status, agent::agent_send, agent::agent_cancel
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Videro");

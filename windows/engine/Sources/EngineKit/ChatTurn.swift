@@ -19,15 +19,20 @@ public struct ChatTurnRequest: Decodable, Sendable {
 
 /// Lines a chat turn reports back, one JSON object each.
 public enum ChatTurnEvent: Encodable, Equatable, Sendable {
+    /// Claude Code is running as this process, so the app can stop it.
+    case started(pid: Int32)
     case text(String)
     case done(sessionId: String?, modelId: String?)
     case failed(message: String, signedOut: Bool)
 
-    private enum CodingKeys: String, CodingKey { case type, text, sessionId, modelId, message, signedOut }
+    private enum CodingKeys: String, CodingKey { case type, pid, text, sessionId, modelId, message, signedOut }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         switch self {
+        case .started(let pid):
+            try c.encode("started", forKey: .type)
+            try c.encode(pid, forKey: .pid)
         case .text(let text):
             try c.encode("text", forKey: .type)
             try c.encode(text, forKey: .text)
@@ -79,6 +84,7 @@ public enum ChatTurn {
         process.standardError = stderr
         do {
             try process.run()
+            emit(.started(pid: process.processIdentifier))
             try stdin.fileHandleForWriting.write(contentsOf: try input(request))
             try stdin.fileHandleForWriting.close()
         } catch {

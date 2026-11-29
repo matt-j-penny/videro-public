@@ -47,6 +47,15 @@ Select clips to edit their position, opacity and volume in the inspector; type a
 
 Closing or opening another project with unsaved changes asks first. Don't edit the same project in the Mac app and here at the same time: the last save wins.
 
+## Agent
+
+The Agent panel (the speech-bubble button) chats through the user's own Claude Code on their Claude subscription, the Mac's default agent. Claude Code edits through Videro's MCP server on `127.0.0.1:19789/mcp`, the same address and tool contracts as the Mac.
+
+- The tools are the ones VideroCore shares with the Mac: `get_timeline`, `split_clips`, `remove_clips`, `move_clips`, `ripple_delete_ranges`, `undo`, `get_transcript` and `remove_words`. Their code, contracts and receipts are the Mac's; the engine runs them, and each edit is one undo step in the same history as manual edits.
+- Tools act on the timeline and playhead in front of the user. A tool that needs transcripts gets them from the cache in the app's cache folder, transcribing on device first when needed; without the speech model it asks the user to download it in the panel.
+- `videro-engine chat` runs one Claude Code turn with the Mac's launch arguments and stream parsing, so the app can stop Claude Code itself on Stop.
+- The MCP server listens on loopback only and refuses browser origins. If another app holds the port, chat refuses to start rather than reach that app. `VIDERO_MCP_PORT` moves the port for development beside the Mac app.
+
 ## Transcription
 
 Speech is transcribed on device with Parakeet TDT 0.6B v3 (int8) through sherpa-onnx, in the transcript JSON the Mac writes, so the agent's transcript tools work unchanged.
@@ -80,3 +89,6 @@ VIDERO_PARAKEET_MODEL_DIR=<model folder> VIDERO_SPEECH_CLIP=<clip> cargo test --
 - Audio for speed-changed and nested clips.
 - Scale, rotation and keyframe editing in the inspector.
 - Export settings, HDR export, and export faster than about 6 frames per second at 1080p.
+- Agent tools beyond the eight above (text, captions, color, effects, import, export, multicam, markers, inspect_timeline images), API-key and Codex chats, skills, chat history that survives a relaunch, and remove_silence.
+- remove_words cuts are not yet nudged into quiet audio as on the Mac, so edges can land a frame or two differently.
+- Forcing a transcript language: the model detects it.

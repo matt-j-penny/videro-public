@@ -1,0 +1,164 @@
+// Agent panel: chats run through the user's Claude Code, which edits through Videro's MCP server.
+const { listen } = window.__TAURI__.event;
+
+const agent = {
+  conversationId: crypto.randomUUID(),
+  messages: [],
+  reply: null,
+  busy: false,
+  claudeInstalled: false,
+  view: '',
+};
+
+function syncAgentView(force = false) {
+  if (!timeline || (playing && !force)) return;
+  const key = `${timeline.id}:${frame}`;
+  if (key === agent.view && !force) return;
+  agent.view = key;
+  invoke('agent_view', { timelineId: timeline.id, frame });
+}
+
+function escapeHTML(text) {
+  return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+// Paragraphs, `code`, **bold**, and the dimmed "_Using tool…_" lines Claude Code's tool calls become.
+function agentMarkdown(text) {
+  return text.split(/\n{2,}/).map((paragraph) => {
+    const line = paragraph.trim();
+    if (!line) return '';
+    if (/^_Using .+…_$/.test(line)) return `<p class="tool-line">${escapeHTML(line.slice(1, -1))}</p>`;
+    const html = escapeHTML(line)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>');
+    return `<p>${html}</p>`;
+  }).join('');
+}
+
+function renderAgent() {
+  const list = $('agentMessages');
+  if (!agent.messages.length) {
+    list.innerHTML = agent.claudeInstalled
+      ? '<div class="agent-empty">Ask for an edit, like “cut the ums” or “remove the first ten seconds”.</div>'
+      : '<div class="agent-empty">The agent runs on Claude Code. Install it from claude.com/claude-code and sign in, then reopen this panel.</div>';
+    return;
+  }
+  list.innerHTML = agent.messages.map((m) => {
+    if (m.role === 'user') return `<div class="agent-message user">${escapeHTML(m.text)}</div>`;
+    if (m.role === 'error') return `<div class="agent-message error">${escapeHTML(m.text)}</div>`;
+    const pending = m === agent.reply && agent.busy ? ' pending' : '';
+    return `<div class="agent-message${pending}">${agentMarkdown(m.text)}</div>`;
+  }).join('');
+  list.scrollTop = list.scrollHeight;
+}
+
+function setAgentBusy(busy) {
+  agent.busy = busy;
+  $('agentSend').textContent = busy ? 'Stop' : 'Send';
+  renderAgent();
+}
+
+function finishAgentTurn(error) {
+  if (agent.reply && !agent.reply.text) agent.messages.splice(agent.messages.indexOf(agent.reply), 1);
+  if (error) agent.messages.push({ role: 'error', text: error });
+  agent.reply = null;
+  setAgentBusy(false);
+}
+
+async function sendAgent() {
+  if (agent.busy) { invoke('agent_cancel'); return; }
+  const text = $('agentDraft').value.trim();
+  if (!text || !timeline) return;
+  const history = agent.messages.filter((m) => m.role !== 'error').map((m) => ({ role: m.role, text: m.text }));
+  stop();
+  syncAgentView(true);
+  $('agentDraft').value = '';
+  agent.messages.push({ role: 'user', text });
+  agent.reply = { role: 'assistant', text: '' };
+  agent.messages.push(agent.reply);
+  setAgentBusy(true);
+  try {
+    await invoke('agent_send', { conversationId: agent.conversationId, text, history, model: $('agentModel').value });
+  } catch (error) {
+    const message = String(error).startsWith('claude_not_installed')
+      ? 'Claude Code isn’t installed. Install it from claude.com/claude-code and sign in, then try again.'
+      : String(error);
+    finishAgentTurn(message);
+  }
+}
+
+listen('agent-chat', ({ payload }) => {
+  if (payload.conversationId !== agent.conversationId || !agent.reply) return;
+  const event = payload.event;
+  if (event.type === 'text') {
+    agent.reply.text += event.text;
+    renderAgent();
+  } else if (event.type === 'done') {
+    finishAgentTurn();
+  } else if (event.type === 'failed') {
+    finishAgentTurn(event.signedOut
+      ? 'Claude Code isn’t signed in. Run claude in a terminal to sign in, then try again.'
+      : event.message);
+  } else if (event.type === 'stopped') {
+    finishAgentTurn('Stopped.');
+  }
+});
+
+listen('agent-edit', ({ payload }) => applyEdit(payload));
+
+listen('agent-transcribing', ({ payload }) => {
+  $('agentStatus').hidden = !payload;
+  $('agentStatus').textContent = payload ? `Transcribing ${payload}…` : '';
+});
+
+listen('agent-needs-speech-model', () => { $('agentSpeechModel').hidden = false; });
+
+listen('transcription-model-progress', ({ payload }) => showSpeechModelStatus(payload));
+
+function showSpeechModelStatus(status) {
+  const button = $('agentSpeechModelDownload');
+  if (status.state === 'downloading') {
+    $('agentSpeechModelText').textContent = `Downloading the speech model… ${Math.round(status.fraction * 100)}%`;
+    button.textContent = 'Cancel';
+  } else if (status.state === 'installed') {
+    $('agentSpeechModel').hidden = true;
+  } else {
+    $('agentSpeechModelText').textContent = status.state === 'failed'
+      ? `The speech model didn’t download: ${status.message}`
+      : 'Transcripts need the on-device speech model (490 MB).';
+    button.textContent = 'Download';
+  }
+}
+
+$('agentSpeechModelDownload').onclick = async () => {
+  if ($('agentSpeechModelDownload').textContent === 'Cancel') { invoke('transcription_model_cancel'); return; }
+  try {
+    showSpeechModelStatus(await invoke('transcription_model_install'));
+  } catch (error) {
+    if (!String(error).startsWith('cancelled')) toast(String(error), true);
+  }
+};
+
+$('agentSend').onclick = sendAgent;
+$('agentDraft').addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAgent(); }
+});
+
+$('agentNewChat').onclick = () => {
+  if (agent.busy) return;
+  agent.conversationId = crypto.randomUUID();
+  agent.messages = [];
+  renderAgent();
+};
+
+$('toggleAgent').onclick = async () => {
+  const panel = $('agentPanel');
+  panel.hidden = !panel.hidden;
+  $('toggleAgent').classList.toggle('dim', panel.hidden);
+  if (panel.hidden) return;
+  agent.claudeInstalled = (await invoke('agent_status')).claudeInstalled;
+  renderAgent();
+  $('agentDraft').focus();
+};

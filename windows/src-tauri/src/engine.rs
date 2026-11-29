@@ -22,7 +22,7 @@ impl Drop for Process {
 #[derive(Default)]
 pub struct Engine(Mutex<Option<Process>>);
 
-fn engine_path() -> PathBuf {
+pub fn engine_path() -> PathBuf {
     if let Some(path) = std::env::var_os("VIDERO_ENGINE_PATH") {
         return PathBuf::from(path);
     }

@@ -114,6 +114,7 @@ async function loadProject(request) {
   updateEditState(project.editState);
   $('home').hidden = true;
   $('workspace').hidden = false;
+  $('toggleAgent').disabled = false;
   $('exportButton').disabled = false;
   renderMedia();
   selectTimeline(project.activeTimelineId);
@@ -427,6 +428,7 @@ function stop() {
   playing = false;
   setPlayIcon('play');
   syncInspector();
+  syncAgentView();
 }
 
 let audioPlanCache = null;
@@ -863,6 +865,7 @@ function drawRulerPlayhead(ctx) {
 function drawPlayhead() {
   if (!timeline) return;
   syncInspector();
+  syncAgentView();
   const canvas = $('overlay');
   const ctx = canvas.getContext('2d');
   const dpr = window.devicePixelRatio || 1;

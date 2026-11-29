@@ -1,0 +1,371 @@
+use crate::{engine, transcribe};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Videro's MCP port, the same as the Mac app's; VIDERO_MCP_PORT moves it for development beside the Mac app.
+fn mcp_port() -> u16 {
+    std::env::var("VIDERO_MCP_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(19789)
+}
+
+/// Whether this app's MCP server is listening; chats must not reach another app on the same port.
+static MCP_LISTENING: AtomicBool = AtomicBool::new(false);
+const MAX_BODY: usize = 16 * 1024 * 1024;
+
+/// The timeline and playhead the user is looking at; agent tools act on them.
+#[derive(Default)]
+pub struct AgentView(Mutex<Option<(String, i64)>>);
+
+/// Claude Code session per chat, so follow-ups continue the same conversation, and the running turn.
+#[derive(Default)]
+pub struct Chats {
+    sessions: Mutex<HashMap<String, String>>,
+    running: Mutex<Option<Running>>,
+}
+
+struct Running {
+    engine: std::process::Child,
+    claude_pid: Option<u32>,
+}
+
+#[tauri::command]
+pub fn agent_view(view: State<'_, AgentView>, timeline_id: String, frame: i64) {
+    *view.0.lock().unwrap() = Some((timeline_id, frame.max(0)));
+}
+
+/// Serves MCP over HTTP on loopback only; each request is answered on its own thread.
+pub fn start_mcp_server(app: AppHandle) {
+    std::thread::spawn(move || {
+        let port = mcp_port();
+        let listener = match TcpListener::bind(("127.0.0.1", port)) {
+            Ok(listener) => listener,
+            Err(e) => {
+                eprintln!("mcp: cannot listen on 127.0.0.1:{port}: {e}");
+                let _ = app.emit("agent-mcp-failed", format!("{e}"));
+                return;
+            }
+        };
+        MCP_LISTENING.store(true, Ordering::Relaxed);
+        for stream in listener.incoming().flatten() {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                if let Err(e) = serve(stream, &app) {
+                    eprintln!("mcp: {e}");
+                }
+            });
+        }
+    });
+}
+
+fn serve<R: Runtime>(mut stream: TcpStream, app: &AppHandle<R>) -> std::io::Result<()> {
+    let mut reader = BufReader::new(stream.try_clone()?);
+    let mut request_line = String::new();
+    reader.read_line(&mut request_line)?;
+    let mut headers = HashMap::new();
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line)? == 0 || line == "\r\n" || line == "\n" {
+            break;
+        }
+        if let Some((name, value)) = line.split_once(':') {
+            headers.insert(name.trim().to_ascii_lowercase(), value.trim().to_string());
+        }
+    }
+    let method = request_line.split_whitespace().next().unwrap_or("");
+    // A browser page must not drive the editor: only local origins, or none, may call.
+    if let Some(origin) = headers.get("origin") {
+        if !["http://localhost", "http://127.0.0.1", "tauri://localhost"].iter().any(|o| origin.starts_with(o)) {
+            return respond(&mut stream, "403 Forbidden", None);
+        }
+    }
+    if method != "POST" {
+        return respond(&mut stream, "405 Method Not Allowed", None);
+    }
+    let length: usize = headers.get("content-length").and_then(|v| v.parse().ok()).unwrap_or(0);
+    if length > MAX_BODY {
+        return respond(&mut stream, "413 Payload Too Large", None);
+    }
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body)?;
+    let message: Value = match serde_json::from_slice(&body) {
+        Ok(message) => message,
+        Err(_) => return respond(&mut stream, "400 Bad Request", Some(&rpc_error(Value::Null, -32700, "Parse error"))),
+    };
+    match handle(&message, app) {
+        Some(reply) => respond(&mut stream, "200 OK", Some(&reply)),
+        None => respond(&mut stream, "202 Accepted", None),
+    }
+}
+
+fn respond(stream: &mut TcpStream, status: &str, body: Option<&Value>) -> std::io::Result<()> {
+    let body = body.map(|b| b.to_string()).unwrap_or_default();
+    let content_type = if body.is_empty() { "" } else { "Content-Type: application/json\r\n" };
+    write!(stream, "HTTP/1.1 {status}\r\n{content_type}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())?;
+    stream.flush()
+}
+
+fn rpc_error(id: Value, code: i64, message: &str) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
+}
+
+/// Answers one JSON-RPC message; notifications get no reply.
+fn handle<R: Runtime>(message: &Value, app: &AppHandle<R>) -> Option<Value> {
+    let id = message.get("id")?.clone();
+    let method = message["method"].as_str().unwrap_or("");
+    let params = &message["params"];
+    let result = match method {
+        "initialize" => json!({
+            "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
+            "capabilities": {"tools": {"listChanged": false}},
+            "serverInfo": {"name": "videro", "version": env!("CARGO_PKG_VERSION")},
+        }),
+        "ping" => json!({}),
+        "tools/list" => match list_tools(app) {
+            Ok(tools) => json!({"tools": tools}),
+            Err(e) => return Some(rpc_error(id, -32603, &e)),
+        },
+        "tools/call" => {
+            let Some(name) = params["name"].as_str() else {
+                return Some(rpc_error(id, -32602, "tools/call requires name"));
+            };
+            let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let (text, is_error) = call_tool(app, name, &arguments);
+            json!({"content": [{"type": "text", "text": text}], "isError": is_error})
+        }
+        _ => return Some(rpc_error(id, -32601, &format!("Method not found: {method}"))),
+    };
+    Some(json!({"jsonrpc": "2.0", "id": id, "result": result}))
+}
+
+fn list_tools<R: Runtime>(app: &AppHandle<R>) -> Result<Value, String> {
+    let response = app.state::<engine::Engine>().request(json!({"command": "listTools"}))?;
+    let tools = response["toolsJSON"].as_str().ok_or("engine_protocol: listTools without tools")?;
+    serde_json::from_str(tools).map_err(|e| format!("engine_protocol: {e}"))
+}
+
+/// Runs a tool in the engine, transcribing any media it needs first, and tells the editor when the timeline changed.
+fn call_tool<R: Runtime>(app: &AppHandle<R>, name: &str, arguments: &Value) -> (String, bool) {
+    let Some((timeline_id, frame)) = app.state::<AgentView>().0.lock().unwrap().clone() else {
+        return ("No project is open in Videro. Open one, then try again.".into(), true);
+    };
+    let transcripts = match app.path().app_cache_dir() {
+        Ok(dir) => dir.join("Transcripts"),
+        Err(e) => return (format!("Videro can't find its cache folder: {e}"), true),
+    };
+    if let Err(e) = std::fs::create_dir_all(&transcripts) {
+        return (format!("Videro can't create its transcript cache: {e}"), true);
+    }
+    let request = json!({
+        "command": "callTool", "tool": name, "arguments": arguments.to_string(),
+        "timelineId": timeline_id, "frame": frame, "transcriptDirectory": transcripts.to_string_lossy(),
+    });
+    let engine = app.state::<engine::Engine>();
+    let mut transcribed = false;
+    loop {
+        let response = match engine.request(request.clone()) {
+            Ok(response) => response,
+            Err(e) => return (format!("The Videro engine stopped: {e}"), true),
+        };
+        if response["error"] == "transcripts_required" && !transcribed {
+            if let Err(e) = transcribe_jobs(app, &response["transcriptsNeeded"]) {
+                return (e, true);
+            }
+            transcribed = true;
+            continue;
+        }
+        if response["ok"] != true {
+            return (response["message"].as_str().unwrap_or("The tool failed.").to_string(), true);
+        }
+        if response["changed"] == true {
+            let _ = app.emit("agent-edit", &response);
+        }
+        let result = &response["toolResult"];
+        return (result["text"].as_str().unwrap_or_default().to_string(), result["isError"] == true);
+    }
+}
+
+fn transcribe_jobs<R: Runtime>(app: &AppHandle<R>, jobs: &Value) -> Result<(), String> {
+    let model = transcribe::model_dir(&app.path().app_data_dir().map_err(|e| e.to_string())?);
+    let transcriber = app.state::<transcribe::Transcriber>();
+    if !matches!(transcriber.status(&model), transcribe::ModelStatus::Installed) {
+        let _ = app.emit("agent-needs-speech-model", ());
+        return Err("Transcription needs Videro's on-device speech model, which isn't downloaded. Ask the user to download it from the Agent panel, then try again.".into());
+    }
+    for job in jobs.as_array().into_iter().flatten() {
+        let (Some(path), Some(out)) = (job["path"].as_str(), job["outPath"].as_str()) else { continue };
+        let name = PathBuf::from(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let _ = app.emit("agent-transcribing", &name);
+        let transcript = transcriber.transcribe(&model, path, None).map_err(|e| format!("Couldn't transcribe {name}: {e}"))?;
+        transcribe::write_transcript(&transcript, &PathBuf::from(out))?;
+    }
+    let _ = app.emit("agent-transcribing", "");
+    Ok(())
+}
+
+/// Where the user's Claude Code CLI is installed, if anywhere.
+fn claude_path() -> Option<PathBuf> {
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)?;
+    let name = if cfg!(windows) { "claude.exe" } else { "claude" };
+    let mut candidates = vec![home.join(".local/bin").join(name), home.join(".claude/local").join(name)];
+    if !cfg!(windows) {
+        candidates.extend(["/opt/homebrew/bin/claude", "/usr/local/bin/claude"].map(PathBuf::from));
+    }
+    if let Some(path) = std::env::var_os("PATH") {
+        candidates.extend(std::env::split_paths(&path).map(|dir| dir.join(name)));
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[tauri::command]
+pub fn agent_status() -> Value {
+    json!({"claudeInstalled": claude_path().is_some()})
+}
+
+#[derive(Deserialize)]
+pub struct ChatMessage {
+    role: String,
+    text: String,
+}
+
+/// Starts one chat turn; its text arrives as `agent-chat` events ending in `done` or `failed`.
+#[tauri::command]
+pub fn agent_send(
+    app: AppHandle,
+    chats: State<'_, Chats>,
+    conversation_id: String,
+    text: String,
+    history: Vec<ChatMessage>,
+    model: String,
+) -> Result<(), String> {
+    if !["sonnet", "opus", "fable"].contains(&model.as_str()) {
+        return Err(format!("unknown_model: {model}"));
+    }
+    let claude = claude_path().ok_or("claude_not_installed")?;
+    if !MCP_LISTENING.load(Ordering::Relaxed) {
+        return Err(format!("mcp_unavailable: port {} is in use by another app", mcp_port()));
+    }
+    let mut running = chats.running.lock().unwrap();
+    if running.is_some() {
+        return Err("chat_busy".into());
+    }
+    let working = app.path().app_data_dir().map_err(|e| e.to_string())?.join("ClaudeCode");
+    std::fs::create_dir_all(&working).map_err(|e| format!("folder_unavailable: {e}"))?;
+    let resume = chats.sessions.lock().unwrap().get(&conversation_id).cloned();
+    let request = json!({
+        "claudePath": claude.to_string_lossy(), "workingDirectory": working.to_string_lossy(),
+        "mcpURL": format!("http://127.0.0.1:{}/mcp", mcp_port()), "modelAlias": model, "resumeId": resume,
+        "history": history.iter().map(|m| json!({"role": m.role, "text": m.text})).collect::<Vec<_>>(), "text": text,
+    });
+    let mut cmd = Command::new(engine::engine_path());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let mut child = cmd
+        .arg("chat")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .map_err(|e| format!("engine_unavailable: {e}"))?;
+    let mut stdin = child.stdin.take().unwrap();
+    writeln!(stdin, "{request}").map_err(|e| format!("engine_unavailable: {e}"))?;
+    drop(stdin);
+    let stdout = child.stdout.take().unwrap();
+    *running = Some(Running { engine: child, claude_pid: None });
+    drop(running);
+
+    std::thread::spawn(move || {
+        let chats = app.state::<Chats>();
+        let mut finished = false;
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            let Ok(event) = serde_json::from_str::<Value>(&line) else { continue };
+            match event["type"].as_str() {
+                Some("started") => {
+                    if let Some(running) = chats.running.lock().unwrap().as_mut() {
+                        running.claude_pid = event["pid"].as_u64().map(|p| p as u32);
+                    }
+                    continue;
+                }
+                Some("done") => {
+                    finished = true;
+                    if let Some(session) = event["sessionId"].as_str() {
+                        chats.sessions.lock().unwrap().insert(conversation_id.clone(), session.to_string());
+                    }
+                }
+                // A session Claude Code no longer has shouldn't block the chat forever.
+                Some("failed") => {
+                    finished = true;
+                    chats.sessions.lock().unwrap().remove(&conversation_id);
+                }
+                _ => {}
+            }
+            let _ = app.emit("agent-chat", json!({"conversationId": conversation_id, "event": event}));
+        }
+        if let Some(mut running) = chats.running.lock().unwrap().take() {
+            let _ = running.engine.wait();
+        }
+        if !finished {
+            let _ = app.emit("agent-chat", json!({"conversationId": conversation_id, "event": {"type": "stopped"}}));
+        }
+    });
+    Ok(())
+}
+
+/// Stops the running turn, Claude Code included, so it makes no further edits.
+#[tauri::command]
+pub fn agent_cancel(chats: State<'_, Chats>) {
+    let Some(running) = chats.running.lock().unwrap().as_mut().map(|r| (r.engine.id(), r.claude_pid)) else { return };
+    let (engine_pid, claude_pid) = running;
+    for pid in claude_pid.into_iter().chain([engine_pid]) {
+        if cfg!(windows) {
+            let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).status();
+        } else {
+            let _ = Command::new("kill").arg(pid.to_string()).status();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notifications_get_no_reply_and_unknown_methods_an_error() {
+        let app = tauri::test::mock_app();
+        assert!(handle(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}), app.handle()).is_none());
+        let reply = handle(&json!({"jsonrpc": "2.0", "id": 7, "method": "resources/list"}), app.handle()).unwrap();
+        assert_eq!(reply["error"]["code"], -32601);
+        assert_eq!(reply["id"], 7);
+    }
+
+    #[test]
+    fn initialize_echoes_the_protocol_and_offers_tools() {
+        let app = tauri::test::mock_app();
+        let reply = handle(
+            &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}}),
+            app.handle(),
+        )
+        .unwrap();
+        assert_eq!(reply["result"]["protocolVersion"], "2025-03-26");
+        assert!(reply["result"]["capabilities"]["tools"].is_object());
+        assert_eq!(reply["result"]["serverInfo"]["name"], "videro");
+    }
+
+    #[test]
+    fn tool_calls_without_an_open_project_are_refused() {
+        let app = tauri::test::mock_app();
+        app.manage(AgentView::default());
+        let (text, is_error) = call_tool(app.handle(), "get_timeline", &json!({}));
+        assert!(is_error && text.contains("No project is open"));
+    }
+}

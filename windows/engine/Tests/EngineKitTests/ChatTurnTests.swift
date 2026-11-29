@@ -45,7 +45,8 @@ struct ChatTurnTests {
 
         var events: [ChatTurnEvent] = []
         ChatTurn.run(request(claudePath: script.path, directory: directory.path)) { events.append($0) }
-        #expect(events == [.text("Done."), .done(sessionId: "s9", modelId: "claude-sonnet-5")])
+        guard case .started = events.first else { Issue.record("expected a start, got \(events)"); return }
+        #expect(Array(events.dropFirst()) == [.text("Done."), .done(sessionId: "s9", modelId: "claude-sonnet-5")])
     }
 
     @Test func reportsAClaudeCodeThatStopsWithoutReplying() {

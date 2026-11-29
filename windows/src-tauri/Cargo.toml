@@ -17,3 +17,6 @@ sherpa-onnx = "2.0.3"
 bzip2 = "0.6"
 tar = "0.4"
 ureq = "2.12"
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
