@@ -41,6 +41,10 @@ cd windows && npm install && npx tauri dev --release
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y |
 | Save | Ctrl+S |
 
+Select clips to edit their position, opacity and volume in the inspector; type a value and press Enter (Escape reverts). Animated properties, shown in orange, get a keyframe at the playhead, as on the Mac.
+
+**Export** writes the active timeline to an H.264 MP4 with the same compositor as the preview. It uses the first H.264 encoder the FFmpeg build has (Media Foundation, NVENC, Quick Sync or AMF on Windows), and falls back to MPEG-4. The file is staged beside the destination and moved into place only when finished.
+
 Closing or opening another project with unsaved changes asks first. Don't edit the same project in the Mac app and here at the same time: the last save wins.
 
 ## Tests
@@ -55,10 +59,9 @@ cd windows/src-tauri && cargo test --release
 
 ## Not there yet
 
-- Ripple trim, slip, duplicate-on-drag, snapping, and moving to a new track.
+- Ripple trim, slip, duplicate-on-drag and moving to a new track.
 - Trimming or moving multicam clips.
-- Importing media and creating projects.
-- Text, nested timelines, Lottie and subtitles in the preview; effects, crop, masks and blend modes.
-- Audio playback.
-- Clip details in the inspector.
-- Export.
+- Nested timelines, Lottie and subtitles in the preview; effects, crop, masks, blend modes and text animation.
+- Audio for speed-changed and nested clips.
+- Scale, rotation and keyframe editing in the inspector.
+- Export settings, HDR export, and export faster than about 6 frames per second at 1080p.

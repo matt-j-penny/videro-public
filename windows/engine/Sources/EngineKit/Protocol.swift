@@ -127,6 +127,7 @@ public struct TimelineSummary: Encodable, Sendable {
     public var durationFrames: Int
     public var durationTimecode: String
     public var outputColorSpace: String
+    public var outputColorSpaceName: String
     public var tracks: [TrackSummary]
 }
 

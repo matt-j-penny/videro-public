@@ -54,6 +54,11 @@ function wrapLines(ctx, content, maxWidth) {
   return lines;
 }
 
+/// The CSS font a text layer draws with on a canvas `canvasHeight` pixels tall.
+function textLayerFont(text, canvasHeight) {
+  return cssFont(text.style, text.style.fontSize * canvasHeight / REFERENCE_CANVAS_HEIGHT);
+}
+
 /// Draws `text` centred on the origin inside a `w`×`h` box, for a canvas `canvasHeight` pixels tall.
 function drawTextLayer(ctx, text, w, h, canvasHeight) {
   const style = text.style;
@@ -79,7 +84,7 @@ function drawTextLayer(ctx, text, w, h, canvasHeight) {
   }
   if (!text.content) return;
 
-  const font = cssFont(style, size);
+  const font = textLayerFont(text, canvasHeight);
   // Canvas text never triggers an @font-face load; ask for it, and the editor repaints on `loadingdone`.
   if (!document.fonts.check(font, text.content)) document.fonts.load(font, text.content);
   ctx.save();

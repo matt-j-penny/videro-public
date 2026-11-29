@@ -114,6 +114,7 @@ async function loadProject(request) {
   updateEditState(project.editState);
   $('home').hidden = true;
   $('workspace').hidden = false;
+  $('exportButton').disabled = false;
   renderMedia();
   selectTimeline(project.activeTimelineId);
 }
@@ -300,7 +301,7 @@ function selectTimeline(id) {
   $('inspectorDuration').textContent = clockLabel(timeline.durationFrames / timeline.fps);
   $('settingResolution').textContent = `${timeline.width} × ${timeline.height}`;
   $('settingFps').textContent = `${timeline.fps} fps`;
-  $('settingOutput').textContent = timeline.outputColorSpace;
+  $('settingOutput').textContent = timeline.outputColorSpaceName;
   renderTimelineTabs();
   $('zoom').value = 0;
   // Not requestAnimationFrame: it is paused while the window is in the background.
@@ -343,24 +344,39 @@ function layoutPreview() {
   return false;
 }
 
-async function layerImage(layer) {
+async function layerImage(layer, width, height, command = 'media_frame') {
   if (layer.status !== 'ready' || layer.text) return null;
-  const pixels = await invoke('media_frame', { path: layer.path, t: layer.sourceSeconds, width: decodeWidth, height: decodeHeight });
-  return createImageBitmap(new ImageData(new Uint8ClampedArray(pixels), decodeWidth, decodeHeight));
+  const pixels = await invoke(command, { path: layer.path, t: layer.sourceSeconds, width, height });
+  return createImageBitmap(new ImageData(new Uint8ClampedArray(pixels), width, height));
 }
 
 async function renderFrame(target) {
   const result = (await engine({ command: 'frame', timelineId: timeline.id, frame: target })).frame;
   const failures = [];
-  const images = await Promise.all(result.layers.map((layer) => layerImage(layer).catch((error) => { failures.push(error); return null; })));
+  const images = await Promise.all(result.layers.map((layer) =>
+    layerImage(layer, decodeWidth, decodeHeight).catch((error) => { failures.push(error); return null; })));
   if (!timeline || result.timelineId !== timeline.id) return;
 
-  const ctx = $('preview').getContext('2d');
-  const W = decodeWidth, H = decodeHeight;
+  compositeLayers($('preview').getContext('2d'), decodeWidth, decodeHeight, result.layers, images);
+
+  $('timecode').textContent = result.timecode;
+  const progress = timeline.durationFrames > 1 ? target / (timeline.durationFrames - 1) : 0;
+  $('scrubProgress').style.width = `${progress * 100}%`;
+  $('scrubThumb').style.left = `${progress * 100}%`;
+  const unsupported = result.layers.filter((l) => l.status === 'unsupported').length;
+  const offline = result.layers.filter((l) => l.status === 'offline').length;
+  if (failures.length) toast(failures[0].message ?? String(failures[0]), true);
+  else if (offline) toast(`${offline} offline layer${offline > 1 ? 's' : ''}`, true);
+  else if (unsupported) toast(`${unsupported} layer${unsupported > 1 ? 's' : ''} not shown in this preview yet`);
+  else toast(null);
+}
+
+/// Draws a frame's layers bottom-up on a `W`×`H` canvas; preview and export share it. Closes the images.
+function compositeLayers(ctx, W, H, layers, images) {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
-  for (let i = result.layers.length - 1; i >= 0; i--) {
-    const layer = result.layers[i], p = layer.placement;
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const layer = layers[i], p = layer.placement;
     const w = p.width * W, h = p.height * H;
     ctx.save();
     ctx.globalAlpha = p.opacity;
@@ -379,17 +395,6 @@ async function renderFrame(target) {
     }
     ctx.restore();
   }
-
-  $('timecode').textContent = result.timecode;
-  const progress = timeline.durationFrames > 1 ? target / (timeline.durationFrames - 1) : 0;
-  $('scrubProgress').style.width = `${progress * 100}%`;
-  $('scrubThumb').style.left = `${progress * 100}%`;
-  const unsupported = result.layers.filter((l) => l.status === 'unsupported').length;
-  const offline = result.layers.filter((l) => l.status === 'offline').length;
-  if (failures.length) toast(failures[0].message ?? String(failures[0]), true);
-  else if (offline) toast(`${offline} offline layer${offline > 1 ? 's' : ''}`, true);
-  else if (unsupported) toast(`${unsupported} layer${unsupported > 1 ? 's' : ''} not shown in this preview yet`);
-  else toast(null);
 }
 
 async function requestFrame(target) {
@@ -1076,6 +1081,11 @@ $('toggleInspector').onclick = () => {
 };
 
 document.addEventListener('keydown', (e) => {
+  if (exporting) {
+    e.preventDefault();
+    if (e.key === 'Escape') exporting.cancelled = true;
+    return;
+  }
   if (!timeline || e.target.tagName === 'INPUT') return;
   if (e.key === 'Escape' && cancelDrag()) { e.preventDefault(); return; }
   const command = e.metaKey || e.ctrlKey;
@@ -1189,6 +1199,60 @@ async function save() {
   }
 }
 
+// MARK: Export
+
+let exporting = null;
+
+/// Renders every frame with the preview compositor at full size and encodes it with the timeline mix.
+async function exportTimeline() {
+  if (!timeline || exporting) return;
+  if (timeline.durationFrames === 0) { toast('Add clips to the timeline to export it'); return; }
+  if (timeline.outputColorSpace !== 'rec709') { toast('HDR timelines can only be exported on the Mac for now', true); return; }
+  const path = await window.__TAURI__.dialog.save({
+    title: 'Export', defaultPath: `${timeline.name}.mp4`, filters: [{ name: 'MPEG-4 Movie', extensions: ['mp4'] }],
+  });
+  if (!path) return;
+  stop();
+  const source = timeline, W = source.width, H = source.height, total = source.durationFrames;
+  const job = exporting = { cancelled: false };
+  $('exportTitle').textContent = `Exporting ${source.name}`;
+  $('exportProgress').style.width = '0';
+  $('exportStatus').textContent = '';
+  $('exportSheet').hidden = false;
+  let started = false;
+  try {
+    const plan = await audioPlan();
+    await invoke('export_start', { path, width: W, height: H, fps: source.fps, totalFrames: total, plan });
+    started = true;
+    const ctx = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true });
+    for (let f = 0; f < total; f++) {
+      if (job.cancelled) break;
+      const result = (await engine({ command: 'frame', timelineId: source.id, frame: f })).frame;
+      const missing = result.layers.find((layer) => !layer.text && layer.status !== 'ready');
+      if (missing) throw new Error(`The clip at ${result.timecode} is ${missing.status}, so it can't be exported`);
+      await Promise.all(result.layers.filter((l) => l.text).map((l) => document.fonts.load(textLayerFont(l.text, H), l.text.content)));
+      const images = await Promise.all(result.layers.map((layer) => layerImage(layer, W, H, 'export_media_frame')));
+      compositeLayers(ctx, W, H, result.layers, images);
+      await invoke('export_frame', new Uint8Array(ctx.getImageData(0, 0, W, H).data.buffer));
+      $('exportProgress').style.width = `${(f + 1) / total * 100}%`;
+      $('exportStatus').textContent = `${f + 1} of ${total} frames`;
+    }
+    if (job.cancelled) { await invoke('export_cancel'); toast('Export cancelled'); return; }
+    const unreadable = await invoke('export_finish');
+    const silent = plan.skipped.length + unreadable.length;
+    toast(silent ? `Exported. Audio from ${silent} clip${silent > 1 ? 's' : ''} isn't in it yet` : `Exported ${projectName(path)}`, silent > 0);
+  } catch (error) {
+    if (started) await invoke('export_cancel');
+    toast(`Export failed: ${error.message ?? error}`, true);
+  } finally {
+    exporting = null;
+    $('exportSheet').hidden = true;
+  }
+}
+
+$('exportButton').onclick = exportTimeline;
+$('exportCancel').onclick = () => { if (exporting) exporting.cancelled = true; };
+
 async function confirmDiscard() {
   if (!editState.edited) return true;
   return window.__TAURI__.dialog.ask("Your changes to this project will be lost if you don't save them.", {
@@ -1202,7 +1266,8 @@ $('toolSelect').onclick = () => setTool('select');
 $('toolRazor').onclick = () => setTool('razor');
 
 window.__TAURI__.window.getCurrentWindow().onCloseRequested(async (event) => {
-  if (!(await confirmDiscard())) event.preventDefault();
+  if (!(await confirmDiscard())) { event.preventDefault(); return; }
+  if (exporting) { exporting.cancelled = true; await invoke('export_cancel'); }
 });
 
 function clockLabel(seconds) {

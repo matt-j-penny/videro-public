@@ -3,6 +3,7 @@
 mod audio;
 mod decoder;
 mod engine;
+mod export;
 mod samples;
 mod waveform;
 
@@ -28,6 +29,69 @@ fn media_frame(
         return Err(format!("invalid frame request {width}x{height} at {t}"));
     }
     decoders.frame(&path, t, width, height).map(Response::new)
+}
+
+/// Export decodes full-size frames with its own decoders so the preview's stay warm.
+#[derive(Default)]
+struct ExportDecoders(decoder::Decoders);
+
+#[tauri::command(async)]
+fn export_media_frame(
+    decoders: State<'_, ExportDecoders>,
+    path: String,
+    t: f64,
+    width: u32,
+    height: u32,
+) -> Result<Response, String> {
+    if width == 0 || height == 0 || width > 7680 || height > 4320 || !t.is_finite() || t < 0.0 {
+        return Err(format!("invalid frame request {width}x{height} at {t}"));
+    }
+    decoders.0.frame(&path, t, width, height).map(Response::new)
+}
+
+#[tauri::command(async)]
+fn export_start(
+    exports: State<'_, export::Exports>,
+    path: String,
+    width: u32,
+    height: u32,
+    fps: u32,
+    total_frames: i64,
+    plan: audio::Plan,
+) -> Result<(), String> {
+    let mut current = exports.0.lock().unwrap();
+    if current.is_some() {
+        return Err("export_in_progress".into());
+    }
+    *current = Some(export::Session::start(std::path::Path::new(&path), width, height, total_frames, plan, fps)?);
+    Ok(())
+}
+
+/// The body is the next frame as raw RGBA bytes.
+#[tauri::command(async)]
+fn export_frame(exports: State<'_, export::Exports>, request: tauri::ipc::Request<'_>) -> Result<i64, String> {
+    let tauri::ipc::InvokeBody::Raw(rgba) = request.body() else {
+        return Err("invalid_frame: expected raw bytes".into());
+    };
+    let mut current = exports.0.lock().unwrap();
+    let session = current.as_mut().ok_or("no_export")?;
+    let written = session.write_frame(rgba);
+    if written.is_err() {
+        *current = None;
+    }
+    written
+}
+
+/// Finishes the file; returns audio files that could not be read and are silent in it.
+#[tauri::command(async)]
+fn export_finish(exports: State<'_, export::Exports>) -> Result<Vec<String>, String> {
+    let session = exports.0.lock().unwrap().take().ok_or("no_export")?;
+    session.finish()
+}
+
+#[tauri::command(async)]
+fn export_cancel(exports: State<'_, export::Exports>) {
+    exports.0.lock().unwrap().take();
 }
 
 /// Filmstrip thumbnails use their own decoders so they never disturb preview playback.
@@ -123,9 +187,11 @@ fn main() {
         .manage(Thumbnails::default())
         .manage(waveform::Waveforms::default())
         .manage(audio::Audio::default())
+        .manage(ExportDecoders::default())
+        .manage(export::Exports::default())
         .invoke_handler(tauri::generate_handler![
             engine_request, media_frame, thumbnail, waveform, launch_project, audio_play, audio_stop, audio_position,
-            probe_media
+            probe_media, export_media_frame, export_start, export_frame, export_finish, export_cancel
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Videro");

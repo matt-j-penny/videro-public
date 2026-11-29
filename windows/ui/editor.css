@@ -239,3 +239,16 @@ svg { display: block; }
 .media-empty strong { font-size: var(--font-title1); font-weight: 300; letter-spacing: -0.5px; color: var(--text-primary); margin-top: var(--spacing-lg); }
 .media-empty .empty-icon { color: var(--text-tertiary); transform: scale(2.4); }
 #timelineScroll.drop-target { box-shadow: inset 0 0 0 2px rgba(236, 236, 236, 0.6); }
+
+/* Export */
+#exportSheet { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); z-index: 10; }
+#exportSheet[hidden] { display: none; }
+.sheet {
+  width: 360px; padding: var(--spacing-lg-xl); display: grid; gap: var(--spacing-md-lg);
+  border-radius: var(--radius-lg); background: var(--background-raised); border: 1px solid var(--border-primary);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.sheet-title { font-size: var(--font-md); font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-progress { height: 4px; border-radius: 2px; background: var(--fill-active); overflow: hidden; }
+#exportProgress { height: 100%; width: 0; background: var(--accent-brand); }
+.sheet-footer { display: flex; align-items: center; justify-content: space-between; font-size: var(--font-sm); color: var(--text-tertiary); font-variant-numeric: tabular-nums; }

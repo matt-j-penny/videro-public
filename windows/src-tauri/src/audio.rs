@@ -255,20 +255,47 @@ impl Audio {
 }
 
 fn mix(plan: Plan, from_seconds: f64, rate: u32, shared: &Shared) {
-    let fps = plan.fps as f64;
-    let out_rate = rate as f64;
-    let max_buffered = (BUFFER_SECONDS * out_rate) as usize;
-    let mut readers: Vec<Option<Result<SegmentReader, ()>>> = plan.segments.iter().map(|_| None).collect();
-    let mut produced: u64 = 0;
+    let max_buffered = (BUFFER_SECONDS * rate as f64) as usize;
+    let mut mixer = Mixer::new(plan, from_seconds, rate);
     while !shared.stop.load(Ordering::Relaxed) {
         if shared.buffer.lock().unwrap().len() > max_buffered {
             thread::sleep(Duration::from_millis(5));
             continue;
         }
-        let chunk_start = from_seconds + produced as f64 / out_rate;
-        let chunk_end = chunk_start + CHUNK_FRAMES as f64 / out_rate;
-        let mut mixed = vec![(0f32, 0f32); CHUNK_FRAMES];
-        for (segment, reader) in plan.segments.iter().zip(readers.iter_mut()) {
+        let chunk = mixer.next(CHUNK_FRAMES);
+        shared.buffer.lock().unwrap().extend(chunk);
+    }
+}
+
+/// Renders the timeline mix as consecutive stereo chunks from a start time; playback and export share it.
+pub struct Mixer {
+    plan: Plan,
+    from_seconds: f64,
+    rate: u32,
+    readers: Vec<Option<Result<SegmentReader, ()>>>,
+    produced: u64,
+    unreadable: Vec<String>,
+}
+
+impl Mixer {
+    pub fn new(plan: Plan, from_seconds: f64, rate: u32) -> Self {
+        let readers = plan.segments.iter().map(|_| None).collect();
+        Self { plan, from_seconds, rate, readers, produced: 0, unreadable: Vec::new() }
+    }
+
+    /// Files that could not be read and play as silence.
+    pub fn unreadable(&self) -> &[String] {
+        &self.unreadable
+    }
+
+    /// The next `count` samples, clamped to [-1, 1].
+    pub fn next(&mut self, count: usize) -> Vec<(f32, f32)> {
+        let fps = self.plan.fps as f64;
+        let out_rate = self.rate as f64;
+        let chunk_start = self.from_seconds + self.produced as f64 / out_rate;
+        let chunk_end = chunk_start + count as f64 / out_rate;
+        let mut mixed = vec![(0f32, 0f32); count];
+        for (segment, reader) in self.plan.segments.iter().zip(self.readers.iter_mut()) {
             let (start, end) = segment.span(fps);
             if end <= chunk_start {
                 *reader = None;
@@ -277,15 +304,17 @@ fn mix(plan: Plan, from_seconds: f64, rate: u32, shared: &Shared) {
             if start >= chunk_end {
                 continue;
             }
-            let first = (((start - chunk_start) * out_rate).ceil().max(0.0) as usize).min(CHUNK_FRAMES);
-            let last = (((end - chunk_start) * out_rate).floor().max(0.0) as usize).min(CHUNK_FRAMES);
+            let first = (((start - chunk_start) * out_rate).ceil().max(0.0) as usize).min(count);
+            let last = (((end - chunk_start) * out_rate).floor().max(0.0) as usize).min(count);
             if first >= last {
                 continue;
             }
+            let (rate, unreadable) = (self.rate, &mut self.unreadable);
             let reader = reader.get_or_insert_with(|| {
                 let into_clip = (chunk_start + first as f64 / out_rate - start).max(0.0);
                 SegmentReader::open(&segment.path, segment.source_start_seconds + into_clip, rate).map_err(|error| {
                     eprintln!("audio: cannot read {}: {error}", segment.path);
+                    unreadable.push(segment.path.clone());
                 })
             });
             let Ok(reader) = reader else { continue };
@@ -296,10 +325,8 @@ fn mix(plan: Plan, from_seconds: f64, rate: u32, shared: &Shared) {
                 mixed[first + k].1 += right * gain;
             }
         }
-        let mut buffer = shared.buffer.lock().unwrap();
-        buffer.extend(mixed.into_iter().map(|(l, r)| (l.clamp(-1.0, 1.0), r.clamp(-1.0, 1.0))));
-        drop(buffer);
-        produced += CHUNK_FRAMES as u64;
+        self.produced += count as u64;
+        mixed.into_iter().map(|(l, r)| (l.clamp(-1.0, 1.0), r.clamp(-1.0, 1.0))).collect()
     }
 }
 

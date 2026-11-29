@@ -192,7 +192,8 @@ public struct Engine {
             height: timeline.height,
             durationFrames: timeline.displayFrames,
             durationTimecode: formatTimecode(frame: timeline.displayFrames, fps: timeline.fps),
-            outputColorSpace: timeline.outputColorSpace.displayName,
+            outputColorSpace: timeline.outputColorSpace.rawValue,
+            outputColorSpaceName: timeline.outputColorSpace.displayName,
             tracks: timeline.tracks.enumerated().map { index, track in
                 TrackSummary(
                     id: track.id,

@@ -17,7 +17,7 @@
   </div>
   <div class="titlebar-title"><span id="projectTitle">Videro</span><span class="edited-badge" id="editedBadge" hidden>Edited</span></div>
   <div class="titlebar-trailing">
-    <button class="capsule" disabled title="Export is not available yet"><span data-icon="share"></span>Export</button>
+    <button class="capsule" id="exportButton" disabled title="Export the timeline as an MP4"><span data-icon="share"></span>Export</button>
   </div>
 </div>
 
@@ -161,6 +161,14 @@
     </div>
   </section>
 </main>
+
+<div id="exportSheet" hidden>
+  <div class="sheet">
+    <div class="sheet-title" id="exportTitle"></div>
+    <div class="sheet-progress"><div id="exportProgress"></div></div>
+    <div class="sheet-footer"><span id="exportStatus"></span><button class="capsule" id="exportCancel">Cancel</button></div>
+  </div>
+</div>
 
 <script src="icons.js"></script>
 <script src="text.js"></script>
