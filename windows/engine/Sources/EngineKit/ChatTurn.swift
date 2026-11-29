@@ -1,0 +1,113 @@
+import Foundation
+import VideroCore
+
+/// One chat turn: what the app asks Claude Code, and how to reach Videro's MCP server.
+public struct ChatTurnRequest: Decodable, Sendable {
+    public struct Message: Decodable, Sendable {
+        public var role: String
+        public var text: String
+    }
+
+    public var claudePath: String
+    public var workingDirectory: String
+    public var mcpURL: String
+    public var modelAlias: String
+    public var resumeId: String?
+    public var history: [Message]
+    public var text: String
+}
+
+/// Lines a chat turn reports back, one JSON object each.
+public enum ChatTurnEvent: Encodable, Equatable, Sendable {
+    case text(String)
+    case done(sessionId: String?, modelId: String?)
+    case failed(message: String, signedOut: Bool)
+
+    private enum CodingKeys: String, CodingKey { case type, text, sessionId, modelId, message, signedOut }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .text(let text):
+            try c.encode("text", forKey: .type)
+            try c.encode(text, forKey: .text)
+        case .done(let sessionId, let modelId):
+            try c.encode("done", forKey: .type)
+            try c.encodeIfPresent(sessionId, forKey: .sessionId)
+            try c.encodeIfPresent(modelId, forKey: .modelId)
+        case .failed(let message, let signedOut):
+            try c.encode("failed", forKey: .type)
+            try c.encode(message, forKey: .message)
+            try c.encode(signedOut, forKey: .signedOut)
+        }
+    }
+}
+
+public enum ChatTurn {
+    static let system = """
+    You are the editing agent inside Videro for Windows, a video editor for filmmakers. You edit the user's open \
+    timeline through Videro's tools. Start by reading the timeline with get_timeline. Work from what the user asked; \
+    make one coherent change per request and say briefly what you changed. Every edit is undoable, and the undo tool \
+    reverses your latest one. Frames are project frames at the timeline's fps. For talking-head edits, read \
+    get_transcript first and cut with remove_words using its word indices. Re-read after an edit before using \
+    indices again. Some Videro tools from the Mac aren't available here yet; don't promise effects, color, text or \
+    captions — say they aren't available on Windows yet.
+    """
+
+    /// The stream-json line Claude Code reads, carrying earlier messages when there's no session to resume.
+    public static func input(_ request: ChatTurnRequest) throws -> Data {
+        var content: [[String: Any]] = []
+        if request.resumeId == nil, let history = ClaudeCode.historyBlock(request.history.map { ($0.role == "user", $0.text) }) {
+            content.append(history)
+        }
+        content.append(["type": "text", "text": request.text])
+        return try ClaudeCode.userLine(content: content)
+    }
+
+    /// Runs Claude Code to the end of the turn, reporting each event as it happens.
+    public static func run(_ request: ChatTurnRequest, emit: (ChatTurnEvent) -> Void) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: request.claudePath)
+        process.arguments = ClaudeCode.arguments(
+            system: system, modelAlias: request.modelAlias, effort: nil, resumeID: request.resumeId, mcpURL: request.mcpURL
+        )
+        process.currentDirectoryURL = URL(fileURLWithPath: request.workingDirectory, isDirectory: true)
+        process.environment = ClaudeCode.environment(ProcessInfo.processInfo.environment)
+        let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
+        process.standardInput = stdin
+        process.standardOutput = stdout
+        process.standardError = stderr
+        do {
+            try process.run()
+            try stdin.fileHandleForWriting.write(contentsOf: try input(request))
+            try stdin.fileHandleForWriting.close()
+        } catch {
+            emit(.failed(message: "Couldn't start Claude Code: \(error.localizedDescription)", signedOut: false))
+            return
+        }
+
+        var parser = ClaudeCodeStreamParser()
+        var buffer = Data()
+        let reader = stdout.fileHandleForReading
+        while let chunk = try? reader.read(upToCount: 65_536), !chunk.isEmpty {
+            buffer.append(chunk)
+            while let newline = buffer.firstIndex(of: 0x0A) {
+                let line = String(decoding: buffer[buffer.startIndex..<newline], as: UTF8.self)
+                buffer.removeSubrange(buffer.startIndex...newline)
+                for text in parser.consume(line: line) { emit(.text(text)) }
+            }
+        }
+        process.waitUntilExit()
+
+        if let failure = parser.failure {
+            emit(.failed(message: String(failure.prefix(600)), signedOut: ClaudeCode.isSignedOut(failure)))
+        } else if !parser.sawResult {
+            let detail = String(decoding: stderr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let message = detail.isEmpty ? "Claude Code stopped without replying (exit \(process.terminationStatus))." : detail
+            emit(.failed(message: String(message.prefix(600)), signedOut: ClaudeCode.isSignedOut(message)))
+        } else {
+            emit(.done(sessionId: parser.sessionID, modelId: parser.modelID))
+        }
+    }
+}

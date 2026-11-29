@@ -96,12 +96,7 @@ struct ClaudeCodeClient: AgentClient {
         process.executableURL = executable
         process.arguments = Self.arguments(system: system, settings: settings, resumeID: resumeID)
         process.currentDirectoryURL = try Self.workingDirectory()
-        var environment = ProcessInfo.processInfo.environment
-        // Timeline reads can be long; let them through instead of being saved to a file Claude Code can't open here.
-        environment["MAX_MCP_OUTPUT_TOKENS"] = "150000"
-        environment["CLAUDECODE"] = nil
-        environment["CLAUDE_CODE_ENTRYPOINT"] = nil
-        process.environment = environment
+        process.environment = ClaudeCode.environment(ProcessInfo.processInfo.environment)
 
         let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
         process.standardInput = stdin
@@ -175,14 +170,8 @@ struct ClaudeCodeClient: AgentClient {
             throw AgentServiceError.upstream("The agent request has no user message.")
         }
         var content: [[String: Any]] = []
-        if includeHistory {
-            let history = messages[..<lastUserIndex].compactMap { message -> String? in
-                let text = text(of: message)
-                return text.isEmpty ? nil : "\(message.role == .user ? "User" : "Assistant"): \(text)"
-            }
-            if !history.isEmpty {
-                content.append(["type": "text", "text": "Earlier in this conversation:\n\n" + history.joined(separator: "\n\n")])
-            }
+        if includeHistory, let history = ClaudeCode.historyBlock(messages[..<lastUserIndex].map { ($0.role == .user, text(of: $0)) }) {
+            content.append(history)
         }
         for block in messages[lastUserIndex].content {
             switch block {

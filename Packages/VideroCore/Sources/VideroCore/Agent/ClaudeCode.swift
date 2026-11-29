@@ -30,6 +30,23 @@ public enum ClaudeCode {
         return arguments
     }
 
+    /// The process environment for a turn, from the app's own.
+    public static func environment(_ base: [String: String]) -> [String: String] {
+        var environment = base
+        // Timeline reads can be long; let them through instead of being saved to a file Claude Code can't open here.
+        environment["MAX_MCP_OUTPUT_TOKENS"] = "150000"
+        environment["CLAUDECODE"] = nil
+        environment["CLAUDE_CODE_ENTRYPOINT"] = nil
+        return environment
+    }
+
+    /// Earlier messages as one text block, for a chat Claude Code has no session for yet.
+    public static func historyBlock(_ history: [(isUser: Bool, text: String)]) -> [String: Any]? {
+        let lines = history.filter { !$0.text.isEmpty }.map { "\($0.isUser ? "User" : "Assistant"): \($0.text)" }
+        guard !lines.isEmpty else { return nil }
+        return ["type": "text", "text": "Earlier in this conversation:\n\n" + lines.joined(separator: "\n\n")]
+    }
+
     /// One user message as a stream-json input line.
     public static func userLine(content: [[String: Any]]) throws -> Data {
         let line: [String: Any] = ["type": "user", "message": ["role": "user", "content": content]]
