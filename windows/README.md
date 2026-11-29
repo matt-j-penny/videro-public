@@ -51,8 +51,9 @@ Closing or opening another project with unsaved changes asks first. Don't edit t
 
 The Agent panel (the speech-bubble button) chats through the user's own Claude Code on their Claude subscription, the Mac's default agent. Claude Code edits through Videro's MCP server on `127.0.0.1:19789/mcp`, the same address and tool contracts as the Mac.
 
-- The tools are the ones VideroCore shares with the Mac: `get_timeline`, `split_clips`, `remove_clips`, `move_clips`, `ripple_delete_ranges`, `undo`, `get_transcript` and `remove_words`. Their code, contracts and receipts are the Mac's; the engine runs them, and each edit is one undo step in the same history as manual edits.
+- The tools are the ones VideroCore shares with the Mac: reading the timeline and media library, splitting, removing, moving, ripple deleting, adding and inserting clips, clip properties and keyframes, markers, tracks, project settings, transcripts and word cuts, titles and captions, and undo. Their code, contracts and receipts are the Mac's; the engine runs them, and each edit is one undo step in the same history as manual edits.
 - Tools act on the timeline and playhead in front of the user. A tool that needs transcripts gets them from the cache in the app's cache folder, transcribing on device first when needed; without the speech model it asks the user to download it in the panel.
+- Text boxes are sized from the app's bundled fonts: while a tool runs, the engine asks the app to measure text over its pipe, and Rust shapes it with rustybuzz the way the preview draws it.
 - `videro-engine chat` runs one Claude Code turn with the Mac's launch arguments and stream parsing, so the app can stop Claude Code itself on Stop.
 - The MCP server listens on loopback only and refuses browser origins. If another app holds the port, chat refuses to start rather than reach that app. `VIDERO_MCP_PORT` moves the port for development beside the Mac app.
 
@@ -89,6 +90,7 @@ VIDERO_PARAKEET_MODEL_DIR=<model folder> VIDERO_SPEECH_CLIP=<clip> cargo test --
 - Audio for speed-changed and nested clips.
 - Scale, rotation and keyframe editing in the inspector.
 - Export settings, HDR export, and export faster than about 6 frames per second at 1080p.
-- Agent tools beyond the eight above (text, captions, color, effects, import, export, multicam, markers, inspect_timeline images), API-key and Codex chats, skills, chat history that survives a relaunch, and remove_silence.
+- Agent tools not yet shared: color, effects, masks, speed ramps, import, export, multicam, sync, organizing media, inspect_media and inspect_timeline images, and remove_silence. Also API-key and Codex chats, skills, and chat history that survives a relaunch.
+- add_captions from a subtitle file, a forced language, or censored profanity.
 - remove_words cuts are not yet nudged into quiet audio as on the Mac, so edges can land a frame or two differently.
 - Forcing a transcript language: the model detects it.
