@@ -7,15 +7,18 @@ public struct AgentProjectState {
     public var currentFrame: Int
     public var multicamGroups: [MulticamSource]
     public var media: [AgentMedia]
+    /// The media library as saved: entries and folders.
+    public var manifest: MediaManifest
     /// Whether ripple edits carry timeline markers along.
     public var ripplesMarkers: Bool
 
-    public init(timeline: Timeline, timelines: [Timeline], currentFrame: Int, multicamGroups: [MulticamSource], media: [AgentMedia], ripplesMarkers: Bool) {
+    public init(timeline: Timeline, timelines: [Timeline], currentFrame: Int, multicamGroups: [MulticamSource], media: [AgentMedia], manifest: MediaManifest, ripplesMarkers: Bool) {
         self.timeline = timeline
         self.timelines = timelines
         self.currentFrame = currentFrame
         self.multicamGroups = multicamGroups
         self.media = media
+        self.manifest = manifest
         self.ripplesMarkers = ripplesMarkers
     }
 }

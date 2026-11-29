@@ -75,21 +75,7 @@ enum ToolDefinitions {
                 required: ["action"]
             )
         ),
-        AgentTool(
-            name: .getMedia,
-            description: "The library inventory: media assets, folders, and timelines. Call before referencing any asset — every mediaRef in other tools comes from the asset ids returned here. Assets report name, type, durationSeconds, width/height/fps, hasAudio, and folder path. generationStatus appears only while an import, render, or recording is unresolved (generating | downloading | rendering | failed) — its absence means the asset is ready.\n\nFilters: ids (poll specific placeholders cheaply), folder (a path; includes subfolders), pending:true (only unresolved imports and renders). Filtered reads return just the matching assets; unfiltered reads also include folders (as paths) and timelines.",
-            inputSchema: objectSchema(
-                properties: [
-                    "ids": [
-                        "type": "array",
-                        "items": ["type": "string"],
-                        "description": "Optional. Return only these asset ids — the cheap way to poll an import placeholder.",
-                    ],
-                    "folder": ["type": "string", "description": "Optional folder path filter, e.g. 'B-roll/Sunset'. Includes subfolders."],
-                    "pending": ["type": "boolean", "description": "Optional. true returns only assets with an unresolved generationStatus."],
-                ]
-            )
-        ),
+        SharedToolDefinitions.getMedia,
         AgentTool(
             name: .inspectMedia,
             description: "Look at a media asset before referencing or editing it. Images: the image plus dimensions and EXIF. Video: sample frames plus a transcription of the audio track. Audio: transcription. Lottie: frames sampled evenly across the animation (over gray), plus framerate and duration — use this to verify a Lottie you wrote looks and moves right. Sampled frames and stills overlay a 0–1 coordinate grid (origin top-left). Overview storyboards do not include the grid. Transcription is sentence-level segments — [text, start, end] tuples, capped at 400 — in source seconds, or project frames when clipId is set. When capped, pass the returned nextStartSeconds as startSeconds for the next page.\n\nLong media: pass overview=true for a one-image storyboard, read the segments, then re-call with startSeconds/endSeconds to zoom — windowed calls only transcribe that span, so they are fast.",

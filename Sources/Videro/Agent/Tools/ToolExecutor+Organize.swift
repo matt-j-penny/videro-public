@@ -6,34 +6,26 @@ extension ToolExecutor {
     // MARK: - Folder path helpers (shared by organize_media, get_media, import, generate)
 
     func folderPathString(_ folderId: String?, editor: EditorViewModel) -> String? {
-        guard let folderId else { return nil }
-        let path = editor.folderPath(for: folderId)
-        return path.isEmpty ? nil : path.map(\.name).joined(separator: "/")
+        FolderPaths.pathString(folderId, folders: editor.folders)
     }
 
     func allFolderPaths(_ editor: EditorViewModel) -> [String] {
-        editor.folders
-            .compactMap { folderPathString($0.id, editor: editor) }
-            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        FolderPaths.allPaths(editor.folders)
     }
 
-    /// Strict resolve; throws with the current folder list when the path doesn't match.
     func folderId(atPath path: String, editor: EditorViewModel) throws -> String {
-        guard let id = try resolveFolderSegments(path, editor: editor) else {
-            throw ToolError("Folder not found: '\(path)'. Folders: \(folderListForError(editor))")
-        }
-        return id
+        try FolderPaths.folderId(atPath: path, folders: editor.folders)
     }
 
     /// Resolves path, creating missing folders. Returns id and created paths.
     func resolveOrCreateFolder(path: String, editor: EditorViewModel) throws -> (id: String, created: [String]) {
-        let segments = try folderSegments(path)
+        let segments = try FolderPaths.segments(path)
         var parent: String?
         var walked: [String] = []
         var created: [String] = []
         for segment in segments {
             walked.append(segment)
-            if let existing = try childFolder(named: segment, under: parent, editor: editor, path: path) {
+            if let existing = try FolderPaths.childFolder(named: segment, under: parent, folders: editor.folders, path: path) {
                 parent = existing
             } else {
                 parent = editor.createFolder(name: segment, in: parent)
@@ -51,43 +43,6 @@ extension ToolExecutor {
             return try resolveOrCreateFolder(path: path, editor: editor).id
         }
         return fallbackReferences.last?.folderId
-    }
-
-    private func resolveFolderSegments(_ path: String, editor: EditorViewModel) throws -> String? {
-        var parent: String?
-        for segment in try folderSegments(path) {
-            guard let next = try childFolder(named: segment, under: parent, editor: editor, path: path) else {
-                return nil
-            }
-            parent = next
-        }
-        return parent
-    }
-
-    private func folderSegments(_ path: String) throws -> [String] {
-        let segments = path.split(separator: "/").map { $0.trimmingCharacters(in: .whitespaces) }
-        guard !segments.isEmpty, segments.allSatisfy({ !$0.isEmpty }) else {
-            throw ToolError("Invalid folder path '\(path)'. Use segment names joined by '/', e.g. 'B-roll/Sunset'.")
-        }
-        return segments
-    }
-
-    private func childFolder(
-        named name: String, under parent: String?, editor: EditorViewModel, path: String
-    ) throws -> String? {
-        let matches = editor.folders.filter {
-            $0.parentFolderId == parent && $0.name.compare(name, options: .caseInsensitive) == .orderedSame
-        }
-        if matches.count > 1 {
-            if let exact = matches.first(where: { $0.name == name }) { return exact.id }
-            throw ToolError("Folder path '\(path)' is ambiguous at '\(name)' (\(matches.count) matches). Rename one of the duplicates first.")
-        }
-        return matches.first?.id
-    }
-
-    private func folderListForError(_ editor: EditorViewModel) -> String {
-        let paths = allFolderPaths(editor)
-        return paths.isEmpty ? "(none yet)" : paths.joined(separator: ", ")
     }
 
     // MARK: - organize_media
@@ -134,7 +89,7 @@ extension ToolExecutor {
         }
         // Validate every folder path (syntax + ambiguity) before mutating anything.
         for path in createPaths + moves.compactMap(\.intoPath) {
-            _ = try resolveFolderSegments(path, editor: editor)
+            _ = try FolderPaths.resolve(path, folders: editor.folders)
         }
 
         var createdFolders: [String] = []
@@ -225,7 +180,7 @@ extension ToolExecutor {
             let intoPath = entry.string("into")
             // Cycle check by path, at parse time — before any folder gets created.
             if let intoPath {
-                let intoSegments = try folderSegments(intoPath).map { $0.lowercased() }
+                let intoSegments = try FolderPaths.segments(intoPath).map { $0.lowercased() }
                 for case .folder(let id, let itemPath) in items {
                     let currentSegments = (folderPathString(id, editor: editor) ?? itemPath)
                         .split(separator: "/").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
@@ -265,10 +220,10 @@ extension ToolExecutor {
     private func libraryItem(_ ref: String, editor: EditorViewModel, path: String) throws -> LibraryItem {
         if editor.mediaAssets.contains(where: { $0.id == ref }) { return .asset(ref) }
         if editor.timeline(for: ref) != nil { return .timeline(ref) }
-        if let id = try? resolveFolderSegments(ref, editor: editor) {
+        if let id = try? FolderPaths.resolve(ref, folders: editor.folders) {
             return .folder(id: id, path: ref)
         }
-        throw ToolError("\(path): '\(ref)' is not an asset id, timeline id, or folder path. Folders: \(folderListForError(editor))")
+        throw ToolError("\(path): '\(ref)' is not an asset id, timeline id, or folder path. Folders: \(FolderPaths.listForError(editor.folders))")
     }
 
     private func totalClipCount(_ editor: EditorViewModel) -> Int {

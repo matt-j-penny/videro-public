@@ -8,6 +8,7 @@ extension EditorViewModel {
             currentFrame: currentFrame,
             multicamGroups: multicamGroups,
             media: mediaAssets.map { AgentMedia(id: $0.id, type: $0.type, hasAudio: $0.hasAudio) },
+            manifest: mediaManifest,
             ripplesMarkers: rippleTimelineMarkers
         )
     }

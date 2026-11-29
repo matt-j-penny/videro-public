@@ -44,6 +44,15 @@ public enum TimelineReading {
         return json
     }
 
+    /// Timeline entries with their length and library folder, as get_media lists them.
+    public static func detailedTimelineEntries(_ timelines: [Timeline], activeTimelineId: String, folders: [MediaFolder]) -> [[String: Any]] {
+        timelineEntries(timelines, activeTimelineId: activeTimelineId) { t in
+            var e: [String: Any] = ["durationSeconds": Double(t.totalFrames) / Double(max(t.fps, 1))]
+            if let path = FolderPaths.pathString(t.folderId, folders: folders) { e["folder"] = path }
+            return e
+        }
+    }
+
     public static func timelineEntries(
         _ timelines: [Timeline],
         activeTimelineId: String,

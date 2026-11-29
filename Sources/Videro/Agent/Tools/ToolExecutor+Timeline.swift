@@ -7,11 +7,9 @@ extension ToolExecutor {
     }
 
     func timelineEntries(_ editor: EditorViewModel, detailed: Bool = false) -> [[String: Any]] {
-        TimelineReading.timelineEntries(editor.timelines, activeTimelineId: editor.activeTimelineId, details: detailed ? { t in
-            var e: [String: Any] = ["durationSeconds": Double(t.totalFrames) / Double(max(t.fps, 1))]
-            if let path = self.folderPathString(t.folderId, editor: editor) { e["folder"] = path }
-            return e
-        } : nil)
+        detailed
+            ? TimelineReading.detailedTimelineEntries(editor.timelines, activeTimelineId: editor.activeTimelineId, folders: editor.folders)
+            : TimelineReading.timelineEntries(editor.timelines, activeTimelineId: editor.activeTimelineId)
     }
 
     func createTimeline(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {

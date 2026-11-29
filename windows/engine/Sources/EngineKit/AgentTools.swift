@@ -44,6 +44,7 @@ extension Engine {
             currentFrame: frame,
             multicamGroups: file?.multicamGroups ?? [],
             media: manifest.entries.map { AgentMedia(id: $0.id, type: $0.type, hasAudio: $0.hasAudio ?? false) },
+            manifest: manifest,
             ripplesMarkers: true
         )
     }
@@ -68,6 +69,8 @@ extension Engine {
         switch tool {
         case .getTimeline:
             return reply(requestId, .ok(try TimelineReading.getTimeline(project, args)))
+        case .getMedia:
+            return reply(requestId, .ok(try MediaTools.getMedia(project, args)))
         case .splitClips:
             return try commit(try ClipTools.splitClips(project, args), project: project, requestId: requestId)
         case .removeClips:

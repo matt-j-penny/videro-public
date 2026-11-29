@@ -65,6 +65,14 @@ struct AgentToolTests {
         #expect((timeline["tracks"] as? [[String: Any]])?.count == 1)
     }
 
+    @Test func getMediaListsTheLibrary() throws {
+        var fixture = try Fixture()
+        defer { fixture.remove() }
+        let media = try json(fixture.call("get_media"))
+        #expect((media["assets"] as? [[String: Any]])?.map { $0["name"] as? String } == ["Talk.m4a"])
+        #expect((media["timelines"] as? [[String: Any]])?.count == 1)
+    }
+
     @Test func splitIsOneUndoableActionWithAReceipt() throws {
         var fixture = try Fixture()
         defer { fixture.remove() }

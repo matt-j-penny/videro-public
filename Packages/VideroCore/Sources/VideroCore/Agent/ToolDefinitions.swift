@@ -95,7 +95,7 @@ public struct AgentTool: @unchecked Sendable {
 /// Tools whose contracts and implementations both platforms share.
 public enum SharedToolDefinitions {
     public static let all: [AgentTool] = [
-        getTimeline, splitClips, removeClips, moveClips, rippleDeleteRanges, setClipProperties, setKeyframes, manageMarkers,
+        getTimeline, getMedia, splitClips, removeClips, moveClips, rippleDeleteRanges, setClipProperties, setKeyframes, manageMarkers,
         undo, getTranscript, removeWords,
     ]
 
@@ -351,6 +351,22 @@ public enum SharedToolDefinitions {
                 ],
             ],
             required: ["clipId", "property", "keyframes"]
+        )
+    )
+
+    public static let getMedia = AgentTool(
+        name: .getMedia,
+        description: "The library inventory: media assets, folders, and timelines. Call before referencing any asset — every mediaRef in other tools comes from the asset ids returned here. Assets report name, type, durationSeconds, width/height/fps, hasAudio, and folder path. generationStatus appears only while an import, render, or recording is unresolved (generating | downloading | rendering | failed) — its absence means the asset is ready.\n\nFilters: ids (poll specific placeholders cheaply), folder (a path; includes subfolders), pending:true (only unresolved imports and renders). Filtered reads return just the matching assets; unfiltered reads also include folders (as paths) and timelines.",
+        inputSchema: objectSchema(
+            properties: [
+                "ids": [
+                    "type": "array",
+                    "items": ["type": "string"],
+                    "description": "Optional. Return only these asset ids — the cheap way to poll an import placeholder.",
+                ],
+                "folder": ["type": "string", "description": "Optional folder path filter, e.g. 'B-roll/Sunset'. Includes subfolders."],
+                "pending": ["type": "boolean", "description": "Optional. true returns only assets with an unresolved generationStatus."],
+            ]
         )
     )
 
