@@ -246,6 +246,26 @@ async fn transcribe_media(
     .map_err(|e| format!("transcription_failed: {e}"))?
 }
 
+/// The body is a voice note as 16 kHz mono f32 little-endian samples, at most three minutes as on the Mac; returns what was said.
+#[tauri::command(async)]
+fn transcribe_voice_note(
+    app: AppHandle,
+    transcriber: State<'_, transcribe::Transcriber>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("invalid_samples: expected raw bytes".into());
+    };
+    if bytes.is_empty() || bytes.len() % 4 != 0 || bytes.len() > 16_000 * 180 * 4 {
+        return Err(format!("invalid_samples: {} bytes", bytes.len()));
+    }
+    let samples: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+    if !samples.iter().all(|s| s.is_finite()) {
+        return Err("invalid_samples: not finite".into());
+    }
+    Ok(transcriber.transcribe_samples(&transcription_model_dir(&app)?, &samples)?.text)
+}
+
 #[tauri::command(async)]
 fn transcribe_media_cancel(transcriber: State<'_, transcribe::Transcriber>) {
     transcriber.cancel_transcriptions();
@@ -306,7 +326,8 @@ fn main() {
             engine_request, media_frame, thumbnail, waveform, launch_project, audio_play, audio_stop, audio_position,
             probe_media, export_media_frame, export_start, export_frame, export_finish, export_cancel,
             transcription_model_status, transcription_model_install, transcription_model_cancel, transcribe_media,
-            transcribe_media_cancel, templates_catalog, agent::agent_view, agent::agent_status, agent::agent_send, agent::agent_cancel
+            transcribe_media_cancel, transcribe_voice_note, templates_catalog, agent::agent_view, agent::agent_status,
+            agent::agent_send, agent::agent_cancel
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Videro");

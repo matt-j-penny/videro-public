@@ -130,34 +130,45 @@ impl Transcriber {
                 return Err(format!("invalid_range: {start}..{end}"));
             }
         }
-        let cancel = Arc::new(AtomicBool::new(false));
-        self.running.lock().unwrap().push(cancel.clone());
-        let result = self.transcribe_registered(dir, media, range, &cancel);
-        self.running.lock().unwrap().retain(|c| !Arc::ptr_eq(c, &cancel));
-        result
+        self.with_recognizer(dir, |recognizer, cancel| transcribe(recognizer, &dir.join(VAD_FILE), media, range, cancel))
     }
 
-    fn transcribe_registered(
+    /// Transcribes a voice note recorded as 16 kHz mono samples.
+    pub fn transcribe_samples(&self, dir: &Path, samples: &[f32]) -> Result<Transcript, String> {
+        self.with_recognizer(dir, |recognizer, cancel| {
+            let vad = voice_activity_detector(&dir.join(VAD_FILE))?;
+            let mut words = Vec::new();
+            recognize_speech(recognizer, &vad, samples, true, 0.0, &mut words, cancel)?;
+            Ok(transcript(words))
+        })
+    }
+
+    /// Runs `work` with the loaded recognizer as one cancellable transcription.
+    fn with_recognizer<T>(
         &self,
         dir: &Path,
-        media: &str,
-        range: Option<(f64, f64)>,
-        cancel: &AtomicBool,
-    ) -> Result<Transcript, String> {
-        let mut recognizer = self.recognizer.lock().unwrap();
-        if cancel.load(Ordering::Relaxed) {
-            return Err("cancelled".into());
-        }
-        if !is_installed(dir) {
-            return Err("model_not_installed".into());
-        }
-        if recognizer.is_none() {
-            *recognizer = Some(
-                OfflineRecognizer::create(&recognizer_config(dir))
-                    .ok_or_else(|| format!("model_load_failed: {}", dir.display()))?,
-            );
-        }
-        transcribe(recognizer.as_ref().unwrap(), &dir.join(VAD_FILE), media, range, cancel)
+        work: impl FnOnce(&OfflineRecognizer, &AtomicBool) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.running.lock().unwrap().push(cancel.clone());
+        let result = (|| {
+            let mut recognizer = self.recognizer.lock().unwrap();
+            if cancel.load(Ordering::Relaxed) {
+                return Err("cancelled".into());
+            }
+            if !is_installed(dir) {
+                return Err("model_not_installed".into());
+            }
+            if recognizer.is_none() {
+                *recognizer = Some(
+                    OfflineRecognizer::create(&recognizer_config(dir))
+                        .ok_or_else(|| format!("model_load_failed: {}", dir.display()))?,
+                );
+            }
+            work(recognizer.as_ref().unwrap(), &cancel)
+        })();
+        self.running.lock().unwrap().retain(|c| !Arc::ptr_eq(c, &cancel));
+        result
     }
 
     /// Cancels every running and waiting transcription.
@@ -221,8 +232,7 @@ pub fn transcribe(
         SAMPLE_RATE => None,
         rate => Some(LinearResampler::create(rate, SAMPLE_RATE).ok_or("resampler_failed")?),
     };
-    let vad = VoiceActivityDetector::create(&vad_config(vad_model), MAX_SPEECH_SECONDS * 2.0)
-        .ok_or_else(|| format!("model_load_failed: {}", vad_model.display()))?;
+    let vad = voice_activity_detector(vad_model)?;
     let mut words = Vec::new();
     loop {
         if cancel.load(Ordering::Relaxed) {
@@ -239,27 +249,46 @@ pub fn transcribe(
             Some(resampler) => resampler.resample(&mono, finished),
             None => mono,
         };
-        // The VAD dates speech from the end of each call, so it gets one window at a time.
-        for window in mono.chunks(VAD_WINDOW as usize) {
-            vad.accept_waveform(window);
-        }
-        if finished {
-            vad.flush();
-        }
-        while let Some(speech) = vad.front() {
-            if cancel.load(Ordering::Relaxed) {
-                return Err("cancelled".into());
-            }
-            let offset = start + speech.start() as f64 / SAMPLE_RATE as f64;
-            let length = speech.n() as f64 / SAMPLE_RATE as f64;
-            words.extend(recognize(recognizer, speech.samples(), offset, length)?);
-            drop(speech);
-            vad.pop();
-        }
+        recognize_speech(recognizer, &vad, &mono, finished, start, &mut words, cancel)?;
         if finished {
             return Ok(transcript(words));
         }
     }
+}
+
+fn voice_activity_detector(model: &Path) -> Result<VoiceActivityDetector, String> {
+    VoiceActivityDetector::create(&vad_config(model), MAX_SPEECH_SECONDS * 2.0)
+        .ok_or_else(|| format!("model_load_failed: {}", model.display()))
+}
+
+/// Feeds 16 kHz mono samples to the VAD and recognizes each utterance it finishes; `start` offsets word times.
+fn recognize_speech(
+    recognizer: &OfflineRecognizer,
+    vad: &VoiceActivityDetector,
+    mono: &[f32],
+    finished: bool,
+    start: f64,
+    words: &mut Vec<Word>,
+    cancel: &AtomicBool,
+) -> Result<(), String> {
+    // The VAD dates speech from the end of each call, so it gets one window at a time.
+    for window in mono.chunks(VAD_WINDOW as usize) {
+        vad.accept_waveform(window);
+    }
+    if finished {
+        vad.flush();
+    }
+    while let Some(speech) = vad.front() {
+        if cancel.load(Ordering::Relaxed) {
+            return Err("cancelled".into());
+        }
+        let offset = start + speech.start() as f64 / SAMPLE_RATE as f64;
+        let length = speech.n() as f64 / SAMPLE_RATE as f64;
+        words.extend(recognize(recognizer, speech.samples(), offset, length)?);
+        drop(speech);
+        vad.pop();
+    }
+    Ok(())
 }
 
 fn recognize(recognizer: &OfflineRecognizer, samples: &[f32], offset: f64, length: f64) -> Result<Vec<Word>, String> {
@@ -579,6 +608,19 @@ mod tests {
         assert!(transcriber.transcribe(&missing, "x.wav", Some((2.0, 1.0))).unwrap_err().starts_with("invalid_range"));
         assert!(transcriber.transcribe(&missing, "x.wav", Some((0.0, f64::NAN))).unwrap_err().starts_with("invalid_range"));
         assert_eq!(transcriber.transcribe(&missing, "x.wav", None).unwrap_err(), "model_not_installed");
+        assert_eq!(transcriber.transcribe_samples(&missing, &[0.0; 16]).unwrap_err(), "model_not_installed");
+    }
+
+    /// `VIDERO_PARAKEET_MODEL_DIR` is an installed model folder; `VIDERO_VOICE_NOTE` is raw 16 kHz mono f32le speech saying "make this shot shorter".
+    #[test]
+    #[ignore]
+    fn transcribes_a_voice_note_from_samples() {
+        let dir = PathBuf::from(std::env::var("VIDERO_PARAKEET_MODEL_DIR").expect("set VIDERO_PARAKEET_MODEL_DIR"));
+        let bytes = fs::read(std::env::var("VIDERO_VOICE_NOTE").expect("set VIDERO_VOICE_NOTE")).unwrap();
+        let samples: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+        let note = Transcriber::default().transcribe_samples(&dir, &samples).unwrap();
+        println!("{}", note.text);
+        assert!(note.text.to_lowercase().contains("shot shorter"));
     }
 
     /// `VIDERO_PARAKEET_MODEL_DIR` is an installed model folder; `VIDERO_SPEECH_CLIP` has at least two sentences with a pause between.
