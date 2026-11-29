@@ -2,6 +2,7 @@
 
 mod agent;
 mod audio;
+mod audio_analysis;
 mod decoder;
 mod engine;
 mod export;
@@ -315,8 +316,14 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             let fonts = text_measure::Fonts::new(move || bundled_fonts(&handle));
+            let vad_model = transcription_model_dir(app.handle()).map(|dir| transcribe::vad_model(&dir)).unwrap_or_default();
+            let notify = app.handle().clone();
+            let analysis = audio_analysis::AudioAnalysis::new(vad_model, move || {
+                let _ = notify.emit("agent-needs-speech-model", ());
+            });
             app.manage(engine::Engine::new(Box::new(move |callback| match callback["callback"].as_str() {
                 Some("probeMedia") => probe_reply(callback),
+                Some("speechActivity" | "loudness") => analysis.answer(callback),
                 _ => fonts.answer(callback),
             })));
             agent::start_mcp_server(app.handle().clone());

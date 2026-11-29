@@ -75,7 +75,10 @@ impl SegmentReader {
         let source_rate = decoder.rate().max(1);
         let rate = out_rate.unwrap_or(source_rate);
         let target = (seconds * 1_000_000.0) as i64;
-        input.seek(target, ..target)?;
+        // Seeking to 0 lands on the first video sample, which can start after the audio does.
+        if target > 0 {
+            input.seek(target, ..target)?;
+        }
         Ok(Self {
             input,
             decoder,
@@ -128,6 +131,16 @@ impl SegmentReader {
 
     pub fn rate(&self) -> u32 {
         self.rate
+    }
+
+    pub fn is_mono(&self) -> bool {
+        self.decoder.channels() < 2
+    }
+
+    /// The container's duration, when it states one.
+    pub fn duration_seconds(&self) -> Option<f64> {
+        let duration = self.input.duration();
+        (duration > 0).then(|| duration as f64 / 1_000_000.0)
     }
 
     /// `count` stereo samples at the output rate; fewer at the end of the file.

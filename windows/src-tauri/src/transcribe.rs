@@ -29,6 +29,11 @@ pub fn model_dir(app_data: &Path) -> PathBuf {
     app_data.join("TranscriptionModels").join(MODEL_NAME)
 }
 
+/// The Silero VAD model installed with the speech model.
+pub fn vad_model(dir: &Path) -> PathBuf {
+    dir.join(VAD_FILE)
+}
+
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum ModelStatus {
