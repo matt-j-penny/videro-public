@@ -37,6 +37,8 @@ public struct EngineRequest: Decodable, Sendable {
     public var tool: String?
     public var arguments: String?
     public var transcriptDirectory: String?
+    /// callTool and chat: folders of SKILL.md playbooks, the user's first so theirs win.
+    public var skillDirectories: [String]?
 }
 
 public enum ClipProperty: String, Decodable, Sendable {
@@ -88,6 +90,8 @@ public struct EngineResponse: Encodable, Sendable {
     public var propertyRanges: [String: [Double]]?
     /// listTools: the MCP tools/list entries, as JSON.
     public var toolsJSON: String?
+    /// listTools: what the MCP server tells clients when they connect.
+    public var instructions: String?
     /// callTool: what the tool returned for the agent.
     public var toolResult: AgentToolReply?
     /// callTool failed with transcripts_required: transcribe these, then call again.

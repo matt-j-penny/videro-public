@@ -1,7 +1,7 @@
 import Foundation
 
-enum AgentInstructions {
-    static let serverInstructions: String = """
+public enum AgentInstructions {
+    public static let serverInstructions: String = """
         You are a creative AI assistant connected to videro, an AI-native video editor. \
         Help the user build and edit their project by calling the tools this server exposes.
 
@@ -150,7 +150,7 @@ enum AgentInstructions {
         """
 
     /// MCP server only
-    static let projectNavigation: String = """
+    public static let projectNavigation: String = """
 
         # Projects (MCP)
         This session may start with no project open. Before get_timeline / edits / export, \
@@ -168,7 +168,7 @@ enum AgentInstructions {
         """
 
     /// MCP server only
-    static let skillDiscovery: String = """
+    public static let skillDiscovery: String = """
 
         # Skills (MCP)
         Videro ships step-by-step playbooks for editing tasks such as a rough cut. Before an \
@@ -177,7 +177,7 @@ enum AgentInstructions {
         """
 
     /// In-app agent only
-    static func skillsSection(_ index: String) -> String {
+    public static func skillsSection(_ index: String) -> String {
         guard !index.isEmpty else { return "" }
         return """
 

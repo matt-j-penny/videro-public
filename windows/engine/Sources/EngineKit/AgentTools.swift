@@ -9,6 +9,7 @@ extension Engine {
         timelineId: String,
         frame: Int,
         transcriptDirectory: URL,
+        skillDirectories: [URL],
         requestId: Int
     ) throws -> EngineResponse {
         guard let file else { throw EngineError(code: "no_project", message: "Open a project first") }
@@ -26,7 +27,7 @@ extension Engine {
         var response: EngineResponse
         do {
             let args = try AgentIds.expandingPrefixes(in: arguments.filter { !($0.value is NSNull) && ($0.value as? String) != "" }, universe: idsBefore)
-            response = try run(tool, args, project: project, transcriptDirectory: transcriptDirectory, requestId: requestId)
+            response = try run(tool, args, project: project, transcriptDirectory: transcriptDirectory, skillDirectories: skillDirectories, requestId: requestId)
         } catch let error as ToolError {
             response = reply(requestId, .error(error.message))
         }
@@ -64,9 +65,14 @@ extension Engine {
         _ args: [String: Any],
         project: AgentProjectState,
         transcriptDirectory: URL,
+        skillDirectories: [URL],
         requestId: Int
     ) throws -> EngineResponse {
         switch tool {
+        case .readSkill:
+            let skills = SkillTools.scan(skillDirectories)
+            let bodies = Dictionary(uniqueKeysWithValues: skills.map { ($0.skill.id, $0.body) })
+            return reply(requestId, .ok(try SkillTools.readSkill(args, skills: skills.map(\.skill), body: { bodies[$0] })))
         case .getTimeline:
             return reply(requestId, .ok(try TimelineReading.getTimeline(project, args)))
         case .getMedia:

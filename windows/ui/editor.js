@@ -115,6 +115,7 @@ async function loadProject(request) {
   $('home').hidden = true;
   $('workspace').hidden = false;
   $('toggleAgent').disabled = false;
+  restoreAgentPanel();
   $('exportButton').disabled = false;
   renderMedia();
   selectTimeline(project.activeTimelineId);

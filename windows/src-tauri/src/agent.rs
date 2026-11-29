@@ -122,11 +122,19 @@ fn handle<R: Runtime>(message: &Value, app: &AppHandle<R>) -> Option<Value> {
     let method = message["method"].as_str().unwrap_or("");
     let params = &message["params"];
     let result = match method {
-        "initialize" => json!({
-            "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
-            "capabilities": {"tools": {"listChanged": false}},
-            "serverInfo": {"name": "videro", "version": env!("CARGO_PKG_VERSION")},
-        }),
+        "initialize" => {
+            let instructions = app
+                .state::<engine::Engine>()
+                .request(json!({"command": "listTools"}))
+                .ok()
+                .and_then(|r| r["instructions"].as_str().map(str::to_string));
+            json!({
+                "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
+                "capabilities": {"tools": {"listChanged": false}},
+                "serverInfo": {"name": "videro", "version": env!("CARGO_PKG_VERSION")},
+                "instructions": instructions,
+            })
+        }
         "ping" => json!({}),
         "tools/list" => match list_tools(app) {
             Ok(tools) => json!({"tools": tools}),
@@ -166,6 +174,7 @@ fn call_tool<R: Runtime>(app: &AppHandle<R>, name: &str, arguments: &Value) -> (
     let request = json!({
         "command": "callTool", "tool": name, "arguments": arguments.to_string(),
         "timelineId": timeline_id, "frame": frame, "transcriptDirectory": transcripts.to_string_lossy(),
+        "skillDirectories": skill_directories(app),
     });
     let engine = app.state::<engine::Engine>();
     let mut transcribed = false;
@@ -208,6 +217,20 @@ fn transcribe_jobs<R: Runtime>(app: &AppHandle<R>, jobs: &Value) -> Result<(), S
     }
     let _ = app.emit("agent-transcribing", "");
     Ok(())
+}
+
+/// Playbook folders for read_skill: the user's own skills first (shared with the Mac app), then the ones Videro ships.
+fn skill_directories<R: Runtime>(app: &AppHandle<R>) -> Vec<String> {
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    let shipped = app.path().resource_dir().ok().map(|dir| dir.join("Skills"));
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../Sources/Videro/Resources/Skills");
+    home.map(|h| h.join(".videro").join("skills"))
+        .into_iter()
+        .chain(shipped)
+        .chain([repo])
+        .filter(|dir| dir.is_dir())
+        .map(|dir| dir.to_string_lossy().into_owned())
+        .collect()
 }
 
 /// Where the user's Claude Code CLI is installed, if anywhere.
@@ -263,6 +286,7 @@ pub fn agent_send(
         "claudePath": claude.to_string_lossy(), "workingDirectory": working.to_string_lossy(),
         "mcpURL": format!("http://127.0.0.1:{}/mcp", mcp_port()), "modelAlias": model, "resumeId": resume,
         "history": history.iter().map(|m| json!({"role": m.role, "text": m.text})).collect::<Vec<_>>(), "text": text,
+        "skillDirectories": skill_directories(&app),
     });
     let mut cmd = Command::new(engine::engine_path());
     #[cfg(windows)]
@@ -351,6 +375,7 @@ mod tests {
     #[test]
     fn initialize_echoes_the_protocol_and_offers_tools() {
         let app = tauri::test::mock_app();
+        app.manage(engine::Engine::new(Box::new(|_| serde_json::json!({"error": "no host in this test"}))));
         let reply = handle(
             &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}}),
             app.handle(),

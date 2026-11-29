@@ -723,16 +723,6 @@ enum ToolDefinitions {
             .joined(separator: "\n")
     }
 
-    static let readSkill = AgentTool(
-        name: .readSkill,
-        description: "Videro's skills are step-by-step playbooks for editing tasks such as a rough cut. Call with no id to list the installed skills (id, name, description); call with an id to load that skill's full instructions. Before starting a task that matches a skill's description, load it and follow the returned procedure. Works with no project open.",
-        inputSchema: objectSchema(
-            properties: [
-                "id": ["type": "string", "description": "Optional. The skill id, exactly as listed. Omit to list skills."],
-            ]
-        )
-    )
-
     /// In-app assistant only
     static let manageSkills = AgentTool(
         name: .manageSkills,
@@ -793,8 +783,8 @@ enum ToolDefinitions {
         )
     )
 
-    static var mcpServer: [AgentTool] { all + [readSkill, manageProject] }
-    static var inAppAgent: [AgentTool] { all + [readSkill, manageSkills] }
+    static var mcpServer: [AgentTool] { all + [SharedToolDefinitions.readSkill, manageProject] }
+    static var inAppAgent: [AgentTool] { all + [SharedToolDefinitions.readSkill, manageSkills] }
 
     private static func objectSchema(
         properties: [String: [String: Any]] = [:],

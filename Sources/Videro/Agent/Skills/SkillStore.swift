@@ -147,34 +147,16 @@ final class SkillStore {
     }
 
     nonisolated private static func parseSkill(id: String, path: URL, text: String) -> ParsedSkill? {
-        guard let parsed = SkillFrontmatter.requiredFields(text) else { return nil }
-        return ParsedSkill(
-            skill: Skill(
-                id: id, name: parsed.name, description: parsed.description, path: path,
-                community: SkillFrontmatter.parse(text).fields["community"]
-            ),
-            body: parsed.body,
-            sha: sha12(Data(text.utf8))
-        )
+        Skill.parse(id: id, path: path, text: text).map { ParsedSkill(skill: $0.skill, body: $0.body, sha: sha12(Data(text.utf8))) }
     }
 
     nonisolated static func scan(directory: URL = SkillStore.directory) -> SkillScan {
-        let fm = FileManager.default
-        var found: [Skill] = []
-        var bodies: [String: String] = [:]
-        var shas: [String: String] = [:]
-        if let entries = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
-            for dir in entries {
-                let md = dir.appendingPathComponent("SKILL.md")
-                guard let text = try? String(contentsOf: md, encoding: .utf8) else { continue }
-                let id = dir.lastPathComponent
-                guard let parsed = parseSkill(id: id, path: md, text: text) else { continue }
-                found.append(parsed.skill)
-                bodies[id] = parsed.body
-                shas[id] = parsed.sha
-            }
-        }
-        return SkillScan(skills: found.sorted { $0.id < $1.id }, bodies: bodies, shas: shas)
+        let found = SkillTools.scan([directory])
+        return SkillScan(
+            skills: found.map(\.skill),
+            bodies: Dictionary(uniqueKeysWithValues: found.map { ($0.skill.id, $0.body) }),
+            shas: Dictionary(uniqueKeysWithValues: found.map { ($0.skill.id, sha12(Data($0.text.utf8))) })
+        )
     }
 
     // MARK: Catalog install / ledger
@@ -407,7 +389,7 @@ final class SkillStore {
 
     /// One-line list of skills; full content loads on demand.
     var skillIndex: String {
-        skills.map { "- \($0.id): \($0.description)" }.joined(separator: "\n")
+        SkillTools.index(skills)
     }
 
     func openFolder() {

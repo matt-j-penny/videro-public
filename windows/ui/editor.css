@@ -284,3 +284,8 @@ svg { display: block; }
 #agentDraft:focus { border-color: var(--border-divider); }
 
 #clipInspector .row[hidden], #clipInspector .group[hidden] { display: none; }
+.agent-message ul, .agent-message ol { margin: 0 0 var(--spacing-sm); padding-left: 18px; }
+.agent-message li { margin: 2px 0; }
+.agent-message .heading { font-weight: 600; margin-top: var(--spacing-sm); }
+.agent-message pre { margin: 0 0 var(--spacing-sm); padding: var(--spacing-sm); background: var(--background-raised); border-radius: var(--radius-sm); overflow-x: auto; }
+.agent-message pre code { background: none; padding: 0; white-space: pre; }

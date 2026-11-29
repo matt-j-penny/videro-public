@@ -393,26 +393,18 @@ final class ToolExecutor {
 
     func readSkill(_ args: [String: Any]) -> ToolResult {
         do {
-            try validateUnknownKeys(args, allowed: ["id"], path: "read_skill")
+            let text = try SkillTools.readSkill(args, skills: skillStore.skills, body: skillStore.body(for:))
+            if let id = args["id"] as? String {
+                Analytics.captureSkillRead(
+                    skillID: id,
+                    skillSHA: skillStore.contentSHA(for: id),
+                    skillOrigin: skillStore.origin(for: id).rawValue
+                )
+            }
+            return .ok(text)
         } catch {
             return .error((error as? ToolError)?.message ?? error.localizedDescription)
         }
-        guard let rawID = args["id"] else {
-            let skills = skillStore.skills.map { ["id": $0.id, "name": $0.name, "description": $0.description] }
-            return .ok(agentJSONString(["skills": skills]) ?? "{}")
-        }
-        guard let id = rawID as? String, !id.isEmpty else {
-            return .error("read_skill.id: expected a non-empty skill id. Omit id to list skills.")
-        }
-        guard let body = skillStore.body(for: id) else {
-            return .error("Unknown skill: \(id). Call read_skill with no id to list skills.")
-        }
-        Analytics.captureSkillRead(
-            skillID: id,
-            skillSHA: skillStore.contentSHA(for: id),
-            skillOrigin: skillStore.origin(for: id).rawValue
-        )
-        return .ok(body)
     }
 
     func undo(_ editor: EditorViewModel) throws -> ToolResult {

@@ -96,7 +96,7 @@ public struct AgentTool: @unchecked Sendable {
 public enum SharedToolDefinitions {
     public static let all: [AgentTool] = [
         getTimeline, getMedia, splitClips, removeClips, moveClips, rippleDeleteRanges, setClipProperties, setKeyframes, manageMarkers,
-        undo, getTranscript, removeWords, addClips, insertClips, manageTracks, setProjectSettings, addTexts, updateText, addCaptions,
+        undo, getTranscript, removeWords, readSkill, addClips, insertClips, manageTracks, setProjectSettings, addTexts, updateText, addCaptions,
     ]
 
     public static let getTimeline = AgentTool(
@@ -700,6 +700,16 @@ public enum SharedToolDefinitions {
             merged.merge(chunk) { _, new in new }
         }
     }
+
+    public static let readSkill = AgentTool(
+        name: .readSkill,
+        description: "Videro's skills are step-by-step playbooks for editing tasks such as a rough cut. Call with no id to list the installed skills (id, name, description); call with an id to load that skill's full instructions. Before starting a task that matches a skill's description, load it and follow the returned procedure. Works with no project open.",
+        inputSchema: objectSchema(
+            properties: [
+                "id": ["type": "string", "description": "Optional. The skill id, exactly as listed. Omit to list skills."],
+            ]
+        )
+    )
 
     static func objectSchema(
         properties: [String: [String: Any]] = [:],

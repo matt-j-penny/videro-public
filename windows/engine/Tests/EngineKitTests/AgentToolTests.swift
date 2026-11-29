@@ -66,6 +66,23 @@ struct AgentToolTests {
         #expect((timeline["tracks"] as? [[String: Any]])?.count == 1)
     }
 
+    @Test func readSkillPrefersTheUsersCopy() throws {
+        var fixture = try Fixture()
+        defer { fixture.remove() }
+        let user = fixture.url.appendingPathComponent("user-skills"), bundled = fixture.url.appendingPathComponent("bundled-skills")
+        for (folder, body) in [(user, "Mine"), (bundled, "Shipped")] {
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent("rough-cut"), withIntermediateDirectories: true)
+            try "---\nname: Rough cut\ndescription: d\n---\n\(body)".write(
+                to: folder.appendingPathComponent("rough-cut/SKILL.md"), atomically: true, encoding: .utf8)
+        }
+        let response = fixture.engine.handle(line: Fixture.line([
+            "id": 3, "command": "callTool", "tool": "read_skill", "timelineId": fixture.timelineId, "frame": 0,
+            "arguments": #"{"id":"rough-cut"}"#, "transcriptDirectory": fixture.transcripts.path,
+            "skillDirectories": [user.path, bundled.path],
+        ]))
+        #expect(response.toolResult?.text == "Mine")
+    }
+
     @Test func getMediaListsTheLibrary() throws {
         var fixture = try Fixture()
         defer { fixture.remove() }

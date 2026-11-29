@@ -22,18 +22,48 @@ function escapeHTML(text) {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-// Paragraphs, `code`, **bold**, and the dimmed "_Using tool…_" lines Claude Code's tool calls become.
+function inlineMarkdown(text) {
+  return escapeHTML(text)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
+}
+
+// Paragraphs, headings, lists, fenced code, inline styles, and the dimmed "_Using tool…_" lines tool calls become.
 function agentMarkdown(text) {
-  return text.split(/\n{2,}/).map((paragraph) => {
-    const line = paragraph.trim();
-    if (!line) return '';
-    if (/^_Using .+…_$/.test(line)) return `<p class="tool-line">${escapeHTML(line.slice(1, -1))}</p>`;
-    const html = escapeHTML(line)
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/\n/g, '<br>');
-    return `<p>${html}</p>`;
-  }).join('');
+  const out = [];
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i];
+    if (line.startsWith('```')) {
+      const code = [];
+      for (i++; i < lines.length && !lines[i].startsWith('```'); i++) code.push(lines[i]);
+      i++;
+      out.push(`<pre><code>${escapeHTML(code.join('\n'))}</code></pre>`);
+    } else if (/^\s*([-*]|\d+[.)])\s+/.test(line)) {
+      const ordered = /^\s*\d/.test(line);
+      const items = [];
+      for (; i < lines.length && /^\s*([-*]|\d+[.)])\s+/.test(lines[i]); i++) {
+        items.push(`<li>${inlineMarkdown(lines[i].replace(/^\s*([-*]|\d+[.)])\s+/, ''))}</li>`);
+      }
+      out.push(ordered ? `<ol>${items.join('')}</ol>` : `<ul>${items.join('')}</ul>`);
+    } else if (/^#{1,4}\s/.test(line)) {
+      out.push(`<p class="heading">${inlineMarkdown(line.replace(/^#+\s/, ''))}</p>`);
+      i++;
+    } else if (/^_Using .+…_$/.test(line.trim())) {
+      out.push(`<p class="tool-line">${escapeHTML(line.trim().slice(1, -1))}</p>`);
+      i++;
+    } else if (!line.trim()) {
+      i++;
+    } else {
+      const paragraph = [];
+      for (; i < lines.length && lines[i].trim() && !/^(```|#{1,4}\s|\s*([-*]|\d+[.)])\s+|_Using .+…_$)/.test(lines[i]); i++) {
+        paragraph.push(inlineMarkdown(lines[i]));
+      }
+      out.push(`<p>${paragraph.join('<br>')}</p>`);
+    }
+  }
+  return out.join('');
 }
 
 function renderAgent() {
@@ -153,10 +183,18 @@ $('agentNewChat').onclick = () => {
   renderAgent();
 };
 
+const AGENT_PANEL_KEY = 'agentPanelOpen';
+
+// The panel reopens with the workspace when it was open last time, as the Mac's sidebar does.
+function restoreAgentPanel() {
+  if (localStorage.getItem(AGENT_PANEL_KEY) === '1' && $('agentPanel').hidden) $('toggleAgent').onclick();
+}
+
 $('toggleAgent').onclick = async () => {
   const panel = $('agentPanel');
   panel.hidden = !panel.hidden;
   $('toggleAgent').classList.toggle('dim', panel.hidden);
+  localStorage.setItem(AGENT_PANEL_KEY, panel.hidden ? '0' : '1');
   if (panel.hidden) return;
   agent.claudeInstalled = (await invoke('agent_status')).claudeInstalled;
   renderAgent();

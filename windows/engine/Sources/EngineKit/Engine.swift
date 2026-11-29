@@ -91,6 +91,7 @@ public struct Engine {
             case "listTools":
                 var response = EngineResponse(id: request.id, ok: true)
                 response.toolsJSON = agentJSONString(SharedToolDefinitions.all.map(\.listing))
+                response.instructions = ChatTurn.instructions
                 return response
             case "callTool":
                 guard let tool = request.tool, let timelineId = request.timelineId, let frame = request.frame,
@@ -99,6 +100,7 @@ public struct Engine {
                 }
                 return try callTool(tool, argumentsJSON: request.arguments ?? "{}", timelineId: timelineId, frame: frame,
                                     transcriptDirectory: URL(fileURLWithPath: transcriptDirectory, isDirectory: true),
+                                    skillDirectories: (request.skillDirectories ?? []).map { URL(fileURLWithPath: $0, isDirectory: true) },
                                     requestId: request.id)
             case "undo":
                 return try restore(history.undo().map { ($0.before, $0.timelineId, $0.actionName) }, requestId: request.id)

@@ -7,7 +7,8 @@ struct ChatTurnTests {
     private func request(claudePath: String = "/bin/false", resumeId: String? = nil, directory: String = NSTemporaryDirectory()) -> ChatTurnRequest {
         ChatTurnRequest(
             claudePath: claudePath, workingDirectory: directory, mcpURL: "http://127.0.0.1:19789/mcp", modelAlias: "sonnet",
-            resumeId: resumeId, history: [.init(role: "user", text: "Hi"), .init(role: "assistant", text: "Hello")], text: "Cut the ums"
+            resumeId: resumeId, history: [.init(role: "user", text: "Hi"), .init(role: "assistant", text: "Hello")], text: "Cut the ums",
+            skillDirectories: []
         )
     }
 
@@ -26,6 +27,17 @@ struct ChatTurnTests {
     @Test func resumedChatSendsOnlyTheNewMessage() throws {
         let blocks = try content(ChatTurn.input(request(resumeId: "s1")))
         #expect(blocks.map { $0["text"] as? String } == ["Cut the ums"])
+    }
+
+    @Test func systemPromptListsInstalledSkills() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("skills-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("rough-cut"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try "---\nname: Rough cut\ndescription: Cut a talking head\n---\nSteps".write(
+            to: directory.appendingPathComponent("rough-cut/SKILL.md"), atomically: true, encoding: .utf8)
+        let system = ChatTurn.system(skillDirectories: [directory])
+        #expect(system.contains("- rough-cut: Cut a talking head"))
+        #expect(system.contains("Videro for Windows"))
     }
 
     #if !os(Windows)

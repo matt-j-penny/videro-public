@@ -15,6 +15,7 @@ public struct ChatTurnRequest: Decodable, Sendable {
     public var resumeId: String?
     public var history: [Message]
     public var text: String
+    public var skillDirectories: [String]
 }
 
 /// Lines a chat turn reports back, one JSON object each.
@@ -49,15 +50,21 @@ public enum ChatTurnEvent: Encodable, Equatable, Sendable {
 }
 
 public enum ChatTurn {
-    static let system = """
-    You are the editing agent inside Videro for Windows, a video editor for filmmakers. You edit the user's open \
-    timeline through Videro's tools. Start by reading the timeline with get_timeline. Work from what the user asked; \
-    make one coherent change per request and say briefly what you changed. Every edit is undoable, and the undo tool \
-    reverses your latest one. Frames are project frames at the timeline's fps. For talking-head edits, read \
-    get_transcript first and cut with remove_words using its word indices. Re-read after an edit before using \
-    indices again. Some Videro tools from the Mac aren't available here yet; don't promise effects, color, text or \
-    captions — say they aren't available on Windows yet.
-    """
+    /// What MCP clients are told about Videro: the Mac's instructions, and what Windows can't do yet.
+    public static let instructions = AgentInstructions.serverInstructions + AgentInstructions.skillDiscovery + windowsNote
+
+    private static let windowsNote = """
+
+
+        # Videro for Windows
+        This is Videro for Windows. Only the tools in your tool list are available here; where these \
+        instructions name a tool you don't have, say that it isn't available on Windows yet instead of \
+        working around it. Tools act on the timeline and playhead the user has in front of them.
+        """
+
+    static func system(skillDirectories: [URL]) -> String {
+        AgentInstructions.serverInstructions + windowsNote + AgentInstructions.skillsSection(SkillTools.index(SkillTools.scan(skillDirectories).map(\.skill)))
+    }
 
     /// The stream-json line Claude Code reads, carrying earlier messages when there's no session to resume.
     public static func input(_ request: ChatTurnRequest) throws -> Data {
@@ -74,7 +81,7 @@ public enum ChatTurn {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: request.claudePath)
         process.arguments = ClaudeCode.arguments(
-            system: system, modelAlias: request.modelAlias, effort: nil, resumeID: request.resumeId, mcpURL: request.mcpURL
+            system: system(skillDirectories: request.skillDirectories.map { URL(fileURLWithPath: $0, isDirectory: true) }), modelAlias: request.modelAlias, effort: nil, resumeID: request.resumeId, mcpURL: request.mcpURL
         )
         process.currentDirectoryURL = URL(fileURLWithPath: request.workingDirectory, isDirectory: true)
         process.environment = ClaudeCode.environment(ProcessInfo.processInfo.environment)
