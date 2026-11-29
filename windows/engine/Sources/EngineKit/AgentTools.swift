@@ -161,10 +161,20 @@ extension Engine {
             case .missing(let response): return response
             case .found(let set):
                 let transcript = TranscriptTools.timelineTranscript(project, session: session, transcripts: set)
-                return try commit(try TranscriptTools.removeWords(project, request, transcript: transcript, loudness: [:]), project: project, requestId: requestId)
+                var loudness: [String: (start: Int, frames: [Float])] = [:]
+                for clipId in try TranscriptTools.removeWordsClipIds(request, transcript: transcript) {
+                    guard let location = project.timeline.location(ofClip: clipId) else { continue }
+                    let clip = project.timeline.tracks[location.trackIndex].clips[location.clipIndex]
+                    loudness[clipId] = try clipLoudness(clip, fps: project.timeline.fps, requestId: requestId)
+                }
+                return try commit(try TranscriptTools.removeWords(project, request, transcript: transcript, loudness: loudness), project: project, requestId: requestId)
             }
         case .importMedia:
             return try importMedia(try ImportTools.request(args), requestId: requestId)
+        case .removeSilence:
+            return try commit(try removeSilence(project, args, requestId: requestId), project: project, requestId: requestId)
+        case .checkCuts:
+            return reply(requestId, .ok(try checkCuts(project, args, requestId: requestId)))
         default:
             return reply(requestId, .error("Unknown tool: \(tool.rawValue)"))
         }

@@ -58,9 +58,10 @@ Closing or opening another project with unsaved changes asks first. Don't edit t
 
 The Agent panel (the speech-bubble button) chats through the user's own Claude Code on their Claude subscription, the Mac's default agent. Claude Code edits through Videro's MCP server on `127.0.0.1:19789/mcp`, the same address and tool contracts as the Mac.
 
-- The tools are the ones VideroCore shares with the Mac: reading the timeline and media library, splitting, removing, moving, ripple deleting, adding and inserting clips, clip properties and keyframes, markers, tracks, project settings, transcripts and word cuts, titles and captions, importing media, and undo. Their code, contracts and receipts are the Mac's; the engine runs them, and each edit is one undo step in the same history as manual edits.
+- The tools are the ones VideroCore shares with the Mac: reading the timeline and media library, splitting, removing, moving, ripple deleting, adding and inserting clips, clip properties and keyframes, markers, tracks, project settings, transcripts and word cuts, dead-air removal and cut checks, titles and captions, importing media, and undo. Their code, contracts and receipts are the Mac's; the engine runs them, and each edit is one undo step in the same history as manual edits.
 - Tools act on the timeline and playhead in front of the user. A tool that needs transcripts gets them from the cache in the app's cache folder, transcribing on device first when needed; without the speech model it asks the user to download it in the panel.
 - Text boxes are sized from the app's bundled fonts: while a tool runs, the engine asks the app to measure text over its pipe, and Rust shapes it with rustybuzz the way the preview draws it.
+- `remove_silence`, `check_cuts` and `remove_words` ask the app for audio analysis over the same pipe: `speechActivity` returns Silero VAD speech spans (512-sample cells at 16 kHz) and the Mac's normalized waveform peaks, and `loudness` returns the Mac's loudness envelope over a source span. Rust decodes each file once per size and modification time and caches the result; speech analysis uses the VAD model installed with the speech model and asks the user to download it when it's missing. The dead-air and cut-check rules are VideroCore's. The VAD model here is Silero v4 while the Mac runs v5, so speech spans, and the dead air found from them, can differ slightly.
 - import_media references a local file in place, or writes inline bytes into the project's `media` folder, after the engine asks the app to probe the file over the same pipe (the Import button's FFmpeg probe). Remote URLs, mattes, folders, Lottie and subtitle files are refused with a tool error, and imports are not undo steps, as with the Import button.
 - Mentions of templates send the Mac's mention context (VideroCore `MentionContext`) with the message, so Claude Code reads the template HTML at its `htmlPath`.
 - `videro-engine chat` runs one Claude Code turn with the Mac's launch arguments and stream parsing, so the app can stop Claude Code itself on Stop.
@@ -107,7 +108,7 @@ VIDERO_PARAKEET_MODEL_DIR=<model folder> VIDERO_SPEECH_CLIP=<clip> cargo test --
 - Audio for speed-changed and nested clips.
 - Scale, rotation and keyframe editing in the inspector.
 - Export settings, HDR export, and export faster than about 6 frames per second at 1080p.
-- Agent tools not yet shared: color, effects, masks, speed ramps, export, multicam, sync, organizing media, inspect_media and inspect_timeline images, and remove_silence. Also API-key and Codex chats, skills, and chat history that survives a relaunch.
+- Agent tools not yet shared: color, effects, masks, speed ramps, export, multicam, sync, organizing media, and inspect_media and inspect_timeline images. Also API-key and Codex chats, skills, and chat history that survives a relaunch.
 - add_captions from a subtitle file, a forced language, or censored profanity.
 - remove_words cuts are not yet nudged into quiet audio as on the Mac, so edges can land a frame or two differently.
 - Forcing a transcript language: the model detects it.

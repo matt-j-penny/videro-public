@@ -39,7 +39,7 @@ public struct HostLink {
         return reply.probes
     }
 
-    private func call<Reply: Decodable>(_ callback: some Encodable) throws -> Reply {
+    func call<Reply: Decodable>(_ callback: some Encodable) throws -> Reply {
         guard var line = try? JSONEncoder().encode(callback) else {
             throw ToolError("Videro couldn't encode a request to the app.")
         }

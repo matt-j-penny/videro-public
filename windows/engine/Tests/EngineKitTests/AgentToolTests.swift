@@ -114,7 +114,8 @@ struct AgentToolTests {
     }
 
     @Test func transcriptToolsAskForMissingTranscriptsThenCutWords() throws {
-        var fixture = try Fixture()
+        let host = FakeAudioHost()
+        var fixture = try Fixture(host: host.link)
         defer { fixture.remove() }
         let first = fixture.call("get_transcript")
         #expect(first.error == "transcripts_required")
@@ -136,6 +137,7 @@ struct AgentToolTests {
         #expect(cut.toolResult?.isError == false, "\(cut.toolResult?.text ?? "")")
         #expect(cut.editState?.undoActionName == "Remove Words (Agent)")
         #expect((cut.project?.timelines[0].durationFrames ?? 300) < 300)
+        #expect(host.callbacks.map { $0["callback"] as? String } == ["loudness"])
     }
 
     @Test func clipPropertiesAndMarkersAreOneUndoStepEach() throws {
