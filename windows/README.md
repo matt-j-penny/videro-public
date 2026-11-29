@@ -3,7 +3,7 @@
 Windows editor for `.videro` projects: opens a project, shows its timelines, previews and plays them, and edits with split, trim, move, delete, undo and redo and save. Edit rules and undo snapshots come from VideroCore, so a project saved here opens the same on the Mac.
 
 - `engine/`: `videro-engine`, a Swift program over `Packages/VideroCore`. One JSON request and one JSON response per line on stdin/stdout: `open`, `frame`, `sourceTimes`, `timecodes`, `split`, `trim`, `move`, `delete`, `undo`, `redo`, `save`. `trim` and `move` take `preview: true` to return the result without applying it, which drives the live drag. All timing, placement, labels and edits come from here.
-- `src-tauri/`: Rust backend. Starts the engine, decodes preview frames, filmstrip thumbnails and waveforms with FFmpeg.
+- `src-tauri/`: Rust backend. Starts the engine, decodes preview frames, filmstrip thumbnails and waveforms with FFmpeg, and transcribes speech.
 - `ui/`: the window. Styles follow `AppTheme` (`ui/theme.css`); it draws what the engine reports and never computes edit timing itself.
 
 ## Build and run
@@ -47,6 +47,15 @@ Select clips to edit their position, opacity and volume in the inspector; type a
 
 Closing or opening another project with unsaved changes asks first. Don't edit the same project in the Mac app and here at the same time: the last save wins.
 
+## Transcription
+
+Speech is transcribed on device with Parakeet TDT 0.6B v3 (int8) through sherpa-onnx, in the transcript JSON the Mac writes, so the agent's transcript tools work unchanged.
+
+- `transcription_model_install` downloads the model once (about 490 MB, 670 MB installed) into `TranscriptionModels/parakeet-tdt-0.6b-v3-int8` in the app data folder, reporting `transcription-model-progress` events; `transcription_model_cancel` stops it and `transcription_model_status` reports `notInstalled`, `downloading`, `installed` or `failed`. The download is staged beside the folder and renamed into place only when every file arrived.
+- `transcribe_media { path, outPath, startSeconds?, endSeconds? }` writes the transcript to `outPath`; times are seconds in the source file. `transcribe_media_cancel` cancels running and waiting transcriptions.
+- Silero VAD splits the audio at pauses, and at most every 20 seconds, before recognition. Segments end at sentence punctuation or pauses of 0.8 seconds or more.
+- sherpa-onnx and ONNX Runtime are linked statically from the sherpa-onnx release archives that `cargo build` downloads, so the app ships no extra DLLs.
+
 ## Tests
 
 ```bash
@@ -55,6 +64,12 @@ cd windows/engine && swift test
 
 ```bash
 cd windows/src-tauri && cargo test --release
+```
+
+The real-model test is opt-in; point it at an installed model folder and a clip with two sentences and a pause between them:
+
+```bash
+VIDERO_PARAKEET_MODEL_DIR=<model folder> VIDERO_SPEECH_CLIP=<clip> cargo test --release transcribes_speech -- --ignored --nocapture
 ```
 
 ## Not there yet

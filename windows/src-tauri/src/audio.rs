@@ -51,12 +51,13 @@ impl Segment {
 }
 
 /// Decodes one file from a source time onward as stereo at the output rate.
-struct SegmentReader {
+pub struct SegmentReader {
     input: ffmpeg::format::context::Input,
     decoder: ffmpeg::decoder::Audio,
     stream_index: usize,
     seconds_per_tick: f64,
     skip_until: f64,
+    rate: u32,
     step: f64,
     position: f64,
     buffer: VecDeque<(f32, f32)>,
@@ -64,13 +65,15 @@ struct SegmentReader {
 }
 
 impl SegmentReader {
-    fn open(path: &str, seconds: f64, out_rate: u32) -> Result<Self, ffmpeg::Error> {
+    /// `out_rate` of `None` keeps the file's own sample rate.
+    pub fn open(path: &str, seconds: f64, out_rate: Option<u32>) -> Result<Self, ffmpeg::Error> {
         let mut input = ffmpeg::format::input(&path)?;
         let stream = input.streams().best(ffmpeg::media::Type::Audio).ok_or(ffmpeg::Error::StreamNotFound)?;
         let stream_index = stream.index();
         let seconds_per_tick = f64::from(stream.time_base());
         let decoder = ffmpeg::codec::context::Context::from_parameters(stream.parameters())?.decoder().audio()?;
-        let rate = decoder.rate().max(1);
+        let source_rate = decoder.rate().max(1);
+        let rate = out_rate.unwrap_or(source_rate);
         let target = (seconds * 1_000_000.0) as i64;
         input.seek(target, ..target)?;
         Ok(Self {
@@ -79,7 +82,8 @@ impl SegmentReader {
             stream_index,
             seconds_per_tick,
             skip_until: seconds,
-            step: rate as f64 / out_rate as f64,
+            rate,
+            step: source_rate as f64 / rate as f64,
             position: 0.0,
             buffer: VecDeque::new(),
             finished: false,
@@ -122,15 +126,19 @@ impl SegmentReader {
         }
     }
 
-    /// `count` stereo samples at the output rate; silence past the end of the file.
-    fn read(&mut self, count: usize) -> Vec<(f32, f32)> {
+    pub fn rate(&self) -> u32 {
+        self.rate
+    }
+
+    /// `count` stereo samples at the output rate; fewer at the end of the file.
+    pub fn read(&mut self, count: usize) -> Vec<(f32, f32)> {
         let mut out = Vec::with_capacity(count);
         for _ in 0..count {
             let index = self.position.floor() as usize;
             while self.buffer.len() < index + 2 && !self.finished {
                 self.decode_more();
             }
-            let a = self.buffer.get(index).copied().unwrap_or((0.0, 0.0));
+            let Some(&a) = self.buffer.get(index) else { break };
             let b = self.buffer.get(index + 1).copied().unwrap_or(a);
             let t = (self.position - index as f64) as f32;
             out.push((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t));
@@ -312,7 +320,7 @@ impl Mixer {
             let (rate, unreadable) = (self.rate, &mut self.unreadable);
             let reader = reader.get_or_insert_with(|| {
                 let into_clip = (chunk_start + first as f64 / out_rate - start).max(0.0);
-                SegmentReader::open(&segment.path, segment.source_start_seconds + into_clip, rate).map_err(|error| {
+                SegmentReader::open(&segment.path, segment.source_start_seconds + into_clip, Some(rate)).map_err(|error| {
                     eprintln!("audio: cannot read {}: {error}", segment.path);
                     unreadable.push(segment.path.clone());
                 })
@@ -358,7 +366,7 @@ mod tests {
             .status()
             .expect("ffmpeg CLI is needed for this test");
         assert!(status.success());
-        let mut reader = SegmentReader::open(path.to_str().unwrap(), 1.0, 48_000).unwrap();
+        let mut reader = SegmentReader::open(path.to_str().unwrap(), 1.0, Some(48_000)).unwrap();
         let samples = reader.read(4_800);
         let _ = std::fs::remove_file(&path);
         assert_eq!(samples.len(), 4_800);
