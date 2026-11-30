@@ -395,12 +395,7 @@ extension EditorViewModel {
     }
 
     private func writeCrop(into clip: inout Clip, newCrop: Crop) {
-        if clip.cropTrack?.isActive == true {
-            guard clip.contains(timelineFrame: activeFrame) else { return }
-            clip.upsertKeyframe(in: \.cropTrack, frame: activeFrame, value: newCrop)
-        } else {
-            clip.crop = newCrop
-        }
+        clip.writeCrop(newCrop, at: activeFrame)
     }
 
     // MARK: - Volume keyframe 2D drag (rubber band)

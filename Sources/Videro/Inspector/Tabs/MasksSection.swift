@@ -112,10 +112,7 @@ struct MasksSection: View {
     }
 
     /// Effects driven only by sliders; ones that need a file or a custom editor stay clip-level.
-    private static let maskEffects: [EffectDescriptor] = EffectRegistry.all.filter {
-        $0.resourceKey == nil && !$0.params.isEmpty
-            && !["color.wheels", "color.hueCurves", "color.curves", "key.chroma"].contains($0.id)
-    }
+    private static let maskEffects: [EffectDescriptor] = AdjustLayout.maskEffects.compactMap { EffectRegistry.descriptor(id: $0.id) }
 
     // MARK: - Controls
 

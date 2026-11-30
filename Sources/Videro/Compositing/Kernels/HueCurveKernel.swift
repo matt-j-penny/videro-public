@@ -7,9 +7,7 @@ import Foundation
 /// Shifts are gated by saturation, keeping near-grays neutral. Operates in display-space HSV,
 /// avoiding luma rescale artifacts. Kernel source: `Metal/HueCurves.metal`, compiled and loaded here.
 enum HueCurveKernel {
-    static let lutWidth = 256
-    private static let maxHueShift = 1.0 / 12   // ±30° at a full push
-    private static let maxLumShift = 0.5
+    static let lutWidth = CurveTables.width
 
     private static let kernel = CIKernelLoader.kernel("HueCurves", "hueCurves")
 
@@ -23,18 +21,7 @@ enum HueCurveKernel {
 
     private static func buildLUT(_ curves: HueCurves) -> CIImage {
         let w = lutWidth
-        var px = [Float](repeating: 0, count: w * 4)
-        for i in 0..<w {
-            let hue = (Double(i) + 0.5) / Double(w)
-            let dHue = (HueCurves.eval(curves.hueVsHue, hue) - 0.5) * 2 * maxHueShift
-            let satScale = (HueCurves.eval(curves.hueVsSat, hue) - 0.5) * 2
-            let dLum = (HueCurves.eval(curves.hueVsLum, hue) - 0.5) * 2 * maxLumShift
-            px[i * 4] = Float(dHue)
-            px[i * 4 + 1] = Float(satScale)
-            px[i * 4 + 2] = Float(dLum)
-            px[i * 4 + 3] = 1
-        }
-        return px.withUnsafeBytes {
+        return curves.lookupTable(width: w).withUnsafeBytes {
             CIImage(bitmapData: Data($0), bytesPerRow: w * 16,
                     size: CGSize(width: w, height: 1), format: .RGBAf, colorSpace: nil)
         }

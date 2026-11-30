@@ -2,26 +2,6 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct AdjustSectionState {
-    let hasEffects: Bool
-    let isEnabled: Bool
-
-    init(effectIds: Set<String>, clips: [Clip], chromaKeySamplingClipId: String?) {
-        var hasEffects = false
-        var hasEnabledEffect = false
-        for clip in clips {
-            for effect in clip.effects ?? [] where effectIds.contains(effect.type) {
-                hasEffects = true
-                hasEnabledEffect = hasEnabledEffect || effect.enabled
-            }
-        }
-        self.hasEffects = hasEffects
-        let isSamplingChromaKey = effectIds.contains("key.chroma")
-            && clips.contains { $0.id == chromaKeySamplingClipId }
-        isEnabled = !hasEffects || hasEnabledEffect || isSamplingChromaKey
-    }
-}
-
 extension InspectorView {
 
     // MARK: - Effects Tab
@@ -33,103 +13,28 @@ extension InspectorView {
         var gradient: [Color]? = nil
     }
 
-    /// Basic › Tone.
-    private var toneControls: [EffectControl] {
-        [
-            EffectControl(effectId: "color.exposure", paramKey: "ev", label: L10n.string("Exposure")),
-            EffectControl(effectId: "color.contrast", paramKey: "amount", label: L10n.string("Contrast")),
-            EffectControl(effectId: "color.highlightsShadows", paramKey: "highlights", label: L10n.string("Highlights")),
-            EffectControl(effectId: "color.highlightsShadows", paramKey: "shadows", label: L10n.string("Shadows")),
-            EffectControl(effectId: "color.blacksWhites", paramKey: "blacks", label: L10n.string("Blacks")),
-            EffectControl(effectId: "color.blacksWhites", paramKey: "whites", label: L10n.string("Whites")),
-        ]
+    private func controls(_ group: AdjustSubgroup) -> [EffectControl] {
+        group.controls.map { control in
+            let gradient: [Color]? = switch (control.effectId, control.paramKey) {
+            case ("color.temperature", "temperature"): AppTheme.Slider.tempGradient
+            case ("color.temperature", "tint"): AppTheme.Slider.tintGradient
+            default: nil
+            }
+            return EffectControl(effectId: control.effectId, paramKey: control.paramKey, label: control.label, gradient: gradient)
+        }
     }
 
-    /// Basic › White Balance.
-    private var whiteBalanceControls: [EffectControl] {
-        [
-            EffectControl(effectId: "color.temperature", paramKey: "temperature", label: L10n.string("Temperature"), gradient: AppTheme.Slider.tempGradient),
-            EffectControl(effectId: "color.temperature", paramKey: "tint", label: L10n.string("Tint"), gradient: AppTheme.Slider.tintGradient),
-        ]
-    }
+    private var basicEffectIds: Set<String> { AdjustLayout.basicEffectIds }
 
-    /// Basic › Presence.
-    private var presenceControls: [EffectControl] {
-        [
-            EffectControl(effectId: "color.vibrance", paramKey: "amount", label: L10n.string("Vibrance")),
-            EffectControl(effectId: "color.saturation", paramKey: "amount", label: L10n.string("Saturation")),
-        ]
-    }
-
-    private var blurControls: [EffectControl] {
-        [EffectControl(effectId: "blur.gaussian", paramKey: "radius", label: L10n.string("Blur"))]
-    }
-
-    private var vignetteControls: [EffectControl] {
-        [
-            EffectControl(effectId: "stylize.vignette", paramKey: "amount", label: L10n.string("Amount")),
-            EffectControl(effectId: "stylize.vignette", paramKey: "midpoint", label: L10n.string("Midpoint")),
-            EffectControl(effectId: "stylize.vignette", paramKey: "roundness", label: L10n.string("Roundness")),
-            EffectControl(effectId: "stylize.vignette", paramKey: "feather", label: L10n.string("Feather")),
-        ]
-    }
-
-    /// Motion blur groups its distance + direction rows under one section.
-    private var motionBlurControls: [EffectControl] {
-        [
-            EffectControl(effectId: "blur.motion", paramKey: "radius", label: L10n.string("Amount")),
-            EffectControl(effectId: "blur.motion", paramKey: "angle", label: L10n.string("Angle")),
-        ]
-    }
-
-    private var glowControls: [EffectControl] {
-        [
-            EffectControl(effectId: "stylize.glow", paramKey: "intensity", label: L10n.string("Intensity")),
-            EffectControl(effectId: "stylize.glow", paramKey: "radius", label: L10n.string("Radius")),
-            EffectControl(effectId: "stylize.glow", paramKey: "threshold", label: L10n.string("Threshold")),
-            EffectControl(effectId: "stylize.glow", paramKey: "warmth", label: L10n.string("Warmth")),
-        ]
-    }
-
-    private var chromaKeyControls: [EffectControl] {
-        [
-            EffectControl(effectId: "key.chroma", paramKey: "tolerance", label: L10n.string("Range")),
-            EffectControl(effectId: "key.chroma", paramKey: "spill", label: L10n.string("Spill")),
-        ]
-    }
-
-    private var grainControls: [EffectControl] {
-        [
-            EffectControl(effectId: "stylize.grain", paramKey: "amount", label: L10n.string("Amount")),
-            EffectControl(effectId: "stylize.grain", paramKey: "size", label: L10n.string("Size")),
-        ]
-    }
-
-    private var detailControls: [EffectControl] {
-        [
-            EffectControl(effectId: "blur.sharpen", paramKey: "amount", label: L10n.string("Sharpen")),
-            EffectControl(effectId: "blur.noiseReduction", paramKey: "amount", label: L10n.string("Noise Reduction")),
-            EffectControl(effectId: "detail.clarity", paramKey: "clarity", label: L10n.string("Clarity")),
-            EffectControl(effectId: "detail.clarity", paramKey: "dehaze", label: L10n.string("Dehaze")),
-        ]
-    }
-
-    private var basicEffectIds: Set<String> {
-        Set((toneControls + whiteBalanceControls + presenceControls).map(\.effectId))
-    }
-
-    private var effectsEffectIds: Set<String> {
-        Set((detailControls + blurControls + motionBlurControls + vignetteControls + grainControls + glowControls + chromaKeyControls).map(\.effectId))
-            .union(["stylize.invert"])
-    }
+    private var effectsEffectIds: Set<String> { AdjustLayout.effectsEffectIds }
 
     @ViewBuilder
     func effectsTabContent(clips: [Clip]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             adjustSection(title: L10n.string("Basic Correction"), effectIds: basicEffectIds, clips: clips) {
-                adjustSubgroup(title: L10n.string("Tone"), controls: toneControls, clips: clips)
-                adjustSubgroup(title: L10n.string("White Balance"), controls: whiteBalanceControls, clips: clips)
-                adjustSubgroup(title: L10n.string("Presence"), controls: presenceControls, clips: clips)
+                ForEach(AdjustLayout.basicSubgroups, id: \.title) { group in
+                    adjustSubgroup(title: group.title, controls: controls(group), clips: clips)
+                }
             }
             adjustSection(title: L10n.string("Curves"), effectIds: ["color.curves"], clips: clips) {
                 curvesContent(clips: clips)
@@ -144,13 +49,9 @@ extension InspectorView {
                 lutContent(clips: clips)
             }
             adjustSection(title: L10n.string("Effects"), effectIds: effectsEffectIds, clips: clips) {
-                adjustSubgroup(title: L10n.string("Detail"), controls: detailControls, clips: clips)
-                adjustSubgroup(title: L10n.string("Blur"), controls: blurControls, clips: clips)
-                adjustSubgroup(title: L10n.string("Motion Blur"), controls: motionBlurControls, clips: clips)
-                adjustSubgroup(title: L10n.string("Vignette"), controls: vignetteControls, clips: clips)
-                adjustSubgroup(title: L10n.string("Film Grain"), controls: grainControls, clips: clips)
-                adjustSubgroup(title: L10n.string("Glow"), controls: glowControls, clips: clips)
-                adjustSubgroup(title: L10n.string("Chroma Key"), controls: chromaKeyControls, clips: clips)
+                ForEach(AdjustLayout.effectsSubgroups, id: \.title) { group in
+                    adjustSubgroup(title: group.title, controls: controls(group), clips: clips)
+                }
                 adjustToggleRow(
                     title: L10n.string("Invert Colors"),
                     isOn: Binding(
@@ -319,20 +220,7 @@ extension InspectorView {
         commitEffects(
             clips,
             actionName: applied ? "Apply Invert Colors" : "Remove Invert Colors"
-        ) { [self] effects in
-            if applied {
-                if let index = effects.firstIndex(where: { $0.type == "stylize.invert" }) {
-                    effects[index].enabled = true
-                } else if let descriptor = EffectRegistry.descriptor(id: "stylize.invert") {
-                    effects.insert(
-                        descriptor.makeEffect(),
-                        at: alwaysOnInsertIndex(effects, for: "stylize.invert")
-                    )
-                }
-            } else {
-                effects.removeAll { $0.type == "stylize.invert" }
-            }
-        }
+        ) { $0.setInvert(applied) }
     }
 
     // MARK: Curves
@@ -346,11 +234,7 @@ extension InspectorView {
         )
     }
 
-    private func curve(in effects: [Effect]) -> GradeCurve {
-        guard let json = effects.first(where: { $0.type == "color.curves" })?
-            .params["curve"]?.string else { return GradeCurve() }
-        return GradeCurve(json: json) ?? GradeCurve()
-    }
+    private func curve(in effects: [Effect]) -> GradeCurve { effects.gradeCurve }
 
     private func setCurveChannel(
         _ channel: CurveEditorView.Channel,
@@ -359,35 +243,17 @@ extension InspectorView {
         commit: Bool,
         action: String
     ) {
-        let mutate: (inout [Effect]) -> Void = { [self] effects in
-            var curve = curve(in: effects)
-            switch channel {
-            case .master: curve.master = points
-            case .red: curve.red = points
-            case .green: curve.green = points
-            case .blue: curve.blue = points
-            }
-            upsertCurve(curve, in: &effects)
+        let coreChannel: CurveChannel = switch channel {
+        case .master: .master
+        case .red: .red
+        case .green: .green
+        case .blue: .blue
         }
+        let mutate: (inout [Effect]) -> Void = { $0.setCurve(coreChannel, points: points) }
         if commit {
             commitEffects(clips, actionName: action, mutate)
         } else {
             applyEffects(clips, mutate)
-        }
-    }
-
-    private func upsertCurve(_ curve: GradeCurve, in effects: inout [Effect]) {
-        let existing = effects.firstIndex { $0.type == "color.curves" }
-        guard !curve.isIdentity, let json = curve.encoded() else {
-            if let existing { effects.remove(at: existing) }
-            return
-        }
-        if let existing {
-            effects[existing].params["curve"] = EffectParam(string: json)
-        } else {
-            var effect = Effect(type: "color.curves")
-            effect.params["curve"] = EffectParam(string: json)
-            effects.insert(effect, at: alwaysOnInsertIndex(effects, for: "color.curves"))
         }
     }
 
@@ -409,11 +275,7 @@ extension InspectorView {
         commit: Bool,
         action: String
     ) {
-        let mutate: (inout [Effect]) -> Void = { effects in
-            var curves = HueCurves.read(from: effects)
-            curves.set(channel, points)
-            curves.upsert(into: &effects)
-        }
+        let mutate: (inout [Effect]) -> Void = { $0.setHueCurve(channel, points: points) }
         if commit {
             commitEffects(clips, actionName: action, mutate)
         } else {
@@ -460,9 +322,9 @@ extension InspectorView {
     private func setWheelColor(_ prefix: String, _ x: Double, _ y: Double, clips: [Clip], commit: Bool) {
         let xc = EffectControl(effectId: "color.wheels", paramKey: "\(prefix)_x")
         let yc = EffectControl(effectId: "color.wheels", paramKey: "\(prefix)_y")
-        let mutate: (inout [Effect]) -> Void = { [self] effects in
-            upsertControl(&effects, control: xc, value: x)
-            upsertControl(&effects, control: yc, value: y)
+        let mutate: (inout [Effect]) -> Void = { effects in
+            effects.upsertParam(effectId: xc.effectId, key: xc.paramKey, value: x)
+            effects.upsertParam(effectId: yc.effectId, key: yc.paramKey, value: y)
         }
         if commit {
             commitEffects(clips, actionName: "Adjust \(prefix.capitalized)", mutate)
@@ -532,7 +394,7 @@ extension InspectorView {
     }
 
     private func lutPath(in clips: [Clip]) -> String? {
-        (clips.first?.effects ?? []).first { $0.type == "color.lut" }?.params["path"]?.string
+        (clips.first?.effects ?? []).lutPath
     }
 
     private func lutIntensity(in clips: [Clip]) -> Double {
@@ -556,22 +418,11 @@ extension InspectorView {
     private func setLUTPath(_ path: String, clips: [Clip]) {
         // Copy into project storage so the LUT survives saves/moves (project packages drop unknown files).
         guard let stored = try? LUTLoader.store(path: path, projectId: editor.projectId) else { return }
-        commitEffects(clips, actionName: "Apply LUT") { effects in
-            if let i = effects.firstIndex(where: { $0.type == "color.lut" }) {
-                effects[i].params["path"] = EffectParam(string: stored)
-            } else {
-                var effect = Effect(type: "color.lut")
-                effect.params["path"] = EffectParam(string: stored)
-                effects.insert(effect, at: alwaysOnInsertIndex(effects, for: "color.lut"))
-            }
-        }
+        commitEffects(clips, actionName: "Apply LUT") { $0.setLUT(path: stored) }
     }
 
     private func setLUTIntensity(_ value: Double, clips: [Clip], commit: Bool) {
-        let mutate: (inout [Effect]) -> Void = { effects in
-            guard let i = effects.firstIndex(where: { $0.type == "color.lut" }) else { return }
-            effects[i].params["intensity"] = EffectParam(value: value)
-        }
+        let mutate: (inout [Effect]) -> Void = { $0.setLUTIntensity(value) }
         if commit {
             commitEffects(clips, actionName: "Change LUT Intensity", mutate)
         } else {
@@ -624,38 +475,12 @@ extension InspectorView {
     private func setControlParam(
         _ control: EffectControl, label: String, value: Double, clips: [Clip], commit: Bool
     ) {
-        let mutate: (inout [Effect]) -> Void = { [self] effects in
-            upsertControl(&effects, control: control, value: value)
-        }
+        let mutate: (inout [Effect]) -> Void = { $0.upsertParam(effectId: control.effectId, key: control.paramKey, value: value) }
         if commit {
             commitEffects(clips, actionName: "Change \(label)", mutate)
         } else {
             applyEffects(clips, mutate)
         }
-    }
-
-    /// Upsert one param into the singleton effect of its type, inserting in canonical
-    /// order when first touched and pruning it when every param returns to default
-    /// (so a neutral adjustment carries no effect / no render pass).
-    private func upsertControl(_ effects: inout [Effect], control: EffectControl, value: Double) {
-        guard let descriptor = EffectRegistry.descriptor(id: control.effectId) else { return }
-        if let i = effects.firstIndex(where: { $0.type == control.effectId }) {
-            effects[i].params[control.paramKey] = EffectParam(value: value)
-            let allDefault = descriptor.params.allSatisfy { spec in
-                (effects[i].params[spec.key]?.value ?? spec.defaultValue) == spec.defaultValue
-            }
-            if allDefault { effects.remove(at: i) }
-        } else {
-            let paramDefault = descriptor.params.first { $0.key == control.paramKey }?.defaultValue
-            guard value != paramDefault else { return }
-            var effect = descriptor.makeEffect()
-            effect.params[control.paramKey] = EffectParam(value: value)
-            effects.insert(effect, at: alwaysOnInsertIndex(effects, for: control.effectId))
-        }
-    }
-
-    private func alwaysOnInsertIndex(_ effects: [Effect], for effectId: String) -> Int {
-        Effect.insertIndex(effects, for: effectId)
     }
 
     private func resetEffects(_ ids: Set<String>, clips: [Clip], actionName: String) {
@@ -677,11 +502,7 @@ extension InspectorView {
     }
 
     private func setSectionEnabled(_ ids: Set<String>, clips: [Clip], enabled: Bool) {
-        commitEffects(clips, actionName: enabled ? "Enable Section" : "Disable Section") { effects in
-            for i in effects.indices where ids.contains(effects[i].type) {
-                effects[i].enabled = enabled
-            }
-        }
+        commitEffects(clips, actionName: enabled ? "Enable Section" : "Disable Section") { $0.setEnabled(ids, enabled) }
     }
 
     private func effectParamFormat(_ spec: EffectParamSpec) -> String {
