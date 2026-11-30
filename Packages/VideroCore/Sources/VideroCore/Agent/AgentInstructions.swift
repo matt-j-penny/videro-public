@@ -60,6 +60,11 @@ public enum AgentInstructions {
           clips — pass their timelineId as mediaRef or their carrier clipIds. Never build \
           layouts from set_clip_properties transform/crop or set_keyframes. When an inset hides \
           behind another track, fix stacking with manage_tracks reorder.
+        - Icons in any graphic you build come from the bundled Solar Bold Duotone set: \
+          assets/icons/solar/<name>.svg in the template library (the folder holding \
+          catalog.json). List that folder to pick a name; never draw icon paths yourself. \
+          Inline the SVG markup so its currentColor takes the graphic's colour; an <img> \
+          renders it black.
         - Static source crop is set_clip_properties crop (0–1 insets; omitted edges keep \
           current values; all zeros restore the source). That writes clip.crop and clears crop \
           keyframes. Animated crop is set_keyframes. Not for split/PIP/grid (apply_layout).
