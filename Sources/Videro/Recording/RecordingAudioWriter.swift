@@ -5,6 +5,16 @@ final class RecordingAudioWriter {
     static let sampleRate = 48_000
     static let channelCount = 2
     static let fragmentInterval = CMTime(value: 1, timescale: 1)
+    /// What a capture output should deliver: the PCM that ScreenCaptureKit hands over, so every source encodes the same way.
+    static var captureSettings: [String: Any] { [
+        AVFormatIDKey: kAudioFormatLinearPCM,
+        AVSampleRateKey: sampleRate,
+        AVNumberOfChannelsKey: channelCount,
+        AVLinearPCMBitDepthKey: 32,
+        AVLinearPCMIsFloatKey: true,
+        AVLinearPCMIsNonInterleaved: false,
+        AVLinearPCMIsBigEndianKey: false,
+    ] }
 
     private let url: URL
     private let writer: AVAssetWriter
@@ -12,6 +22,13 @@ final class RecordingAudioWriter {
     private var sessionStarted = false
     private var hasSamples = false
     private var writtenUntil = CMTime.invalid
+    private var appendedCount = 0
+    private var rejections: [Rejection: Int] = [:]
+    private var firstRejection: String?
+
+    private enum Rejection: String {
+        case notStarted, notWriting, notReady, noData, overlap, appendFailed
+    }
 
     init(url: URL) throws {
         self.url = url
@@ -42,22 +59,57 @@ final class RecordingAudioWriter {
     /// silence to hold sync, and samples that overlap what is already written are dropped.
     @discardableResult
     func append(_ sampleBuffer: CMSampleBuffer) -> Bool {
-        guard sessionStarted, writer.status == .writing, input.isReadyForMoreMediaData,
-              CMSampleBufferDataIsReady(sampleBuffer), CMSampleBufferGetNumSamples(sampleBuffer) > 0 else { return false }
         let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-        guard time >= writtenUntil - Self.timingTolerance else { return false }
+        guard sessionStarted else { return reject(.notStarted, at: time) }
+        guard writer.status == .writing else {
+            if rejections[.notWriting] == nil {
+                Log.recording.error("audio writer stopped writing after \(appendedCount) buffers, input \(Self.formatSummary(of: sampleBuffer)): \(Log.detail(writer.error ?? CocoaError(.fileWriteUnknown)))")
+            }
+            return reject(.notWriting, at: time)
+        }
+        guard input.isReadyForMoreMediaData else { return reject(.notReady, at: time) }
+        guard CMSampleBufferDataIsReady(sampleBuffer), CMSampleBufferGetNumSamples(sampleBuffer) > 0 else {
+            return reject(.noData, at: time)
+        }
+        guard time >= writtenUntil - Self.timingTolerance else { return reject(.overlap, at: time) }
         if time > writtenUntil + Self.timingTolerance,
            let silence = Self.silence(matching: sampleBuffer, from: writtenUntil, to: time) {
             input.append(silence)
         }
-        guard input.append(sampleBuffer) else { return false }
+        guard input.append(sampleBuffer) else {
+            if writer.status == .failed {
+                Log.recording.error("audio writer failed at \(time.seconds)s after writing until \(writtenUntil.seconds)s: \(Log.detail(writer.error ?? CocoaError(.fileWriteUnknown)))")
+            }
+            return reject(.appendFailed, at: time)
+        }
         hasSamples = true
+        appendedCount += 1
         writtenUntil = time + CMSampleBufferGetDuration(sampleBuffer)
         return true
     }
 
-    /// Returns whether the file holds audio. An empty or unreadable file is removed.
+    private static func formatSummary(of sampleBuffer: CMSampleBuffer) -> String {
+        guard let description = CMSampleBufferGetFormatDescription(sampleBuffer),
+              let format = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee else { return "unknown" }
+        return "\(format.mSampleRate)Hz \(format.mChannelsPerFrame)ch \(format.mBitsPerChannel)bit flags=\(format.mFormatFlags)"
+    }
+
+    private func reject(_ rejection: Rejection, at time: CMTime) -> Bool {
+        rejections[rejection, default: 0] += 1
+        if firstRejection == nil {
+            firstRejection = "\(rejection.rawValue) at \(time.seconds)s, written until \(writtenUntil.seconds)s"
+        }
+        return false
+    }
+
+    /// Returns whether the file holds audio. An empty file is removed; one whose writer failed is kept for recovery.
     func finish(at time: CMTime, isolation: isolated (any Actor)? = #isolation) async -> Bool {
+        if !rejections.isEmpty {
+            let counts = rejections.map { "\($0.key.rawValue)=\($0.value)" }.sorted().joined(separator: " ")
+            Log.recording.warning(
+                "audio writer appended=\(appendedCount) rejected \(counts); first \(firstRejection ?? "none"); end \(time.seconds)s"
+            )
+        }
         guard sessionStarted, hasSamples else {
             cancel()
             return false
@@ -68,10 +120,8 @@ final class RecordingAudioWriter {
             await writer.finishWriting()
         }
         if writer.status == .completed { return true }
-        Log.recording.error("audio writer failed: \(writer.error?.localizedDescription ?? "unknown")")
-        if await RecordingTakeStore.isReadableMedia(at: url) { return true }
-        try? FileManager.default.removeItem(at: url)
-        return false
+        Log.recording.error("audio writer could not finish: \(Log.detail(writer.error ?? CocoaError(.fileWriteUnknown)))")
+        return await RecordingTakeStore.isReadableMedia(at: url)
     }
 
     func cancel() {

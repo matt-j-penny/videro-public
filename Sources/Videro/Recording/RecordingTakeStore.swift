@@ -54,6 +54,12 @@ enum RecordingTakeStore {
         return media
     }
 
+    /// The take's recorded files still on disk, such as one installed nowhere because its writer failed.
+    @concurrent static func remainingMedia(in files: ScreenRecordingFiles) async -> [URL] {
+        [files.screen, files.camera, files.microphone, files.systemAudio]
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     /// Files are written in fragments, so one cut off by a failure or a crash still opens up to its last fragment.
     @concurrent static func isReadableMedia(at url: URL) async -> Bool {
         guard FileManager.default.fileExists(atPath: url.path) else { return false }

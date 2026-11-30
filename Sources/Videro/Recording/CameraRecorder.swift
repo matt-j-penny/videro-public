@@ -76,6 +76,7 @@ actor CameraRecorder {
     }
 
     static let framesPerSecond = 30.0
+    static let maximumFrameLatency = 1.0
     // ponytail: fixed bits-per-pixel target, same knob as the screen recorder.
     static let bitsPerPixel = 0.1
 
@@ -86,8 +87,9 @@ actor CameraRecorder {
     private let queue = DispatchSerialQueue(label: "com.videro.recording.camera", qos: .userInitiated)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-    /// Shared with the floating preview so the camera is opened once.
-    nonisolated let capture = SharedCaptureSession()
+    private let capture = SharedCaptureSession()
+    /// The floating preview shows these frames instead of attaching to the session, which stalls some USB cameras.
+    nonisolated let preview = CameraFrameFeed()
 
     private let deviceID: String
     private let preferredResolutions: [CameraResolution]
@@ -108,6 +110,9 @@ actor CameraRecorder {
     private var latestCaptureTime = CMTime.invalid
     private var latestAcceptedCaptureTime = CMTime.invalid
     private var latestWrittenFrameTime = CMTime.invalid
+    private var firstAudioTime = CMTime.invalid
+    private var audioBeforeStart = 0
+    private var audioOutsideTake = 0
     private var isFinished = false
 
     /// Pass `standaloneMicrophone` only when no screen recorder is capturing audio; it also makes this recorder own the clock.
@@ -150,6 +155,7 @@ actor CameraRecorder {
                 }
                 let microphoneInput = try AVCaptureDeviceInput(device: microphoneDevice)
                 let audioOutput = AVCaptureAudioDataOutput()
+                audioOutput.audioSettings = RecordingAudioWriter.captureSettings
                 audioOutput.setSampleBufferDelegate(cameraOutput, queue: queue)
                 guard session.canAddInput(microphoneInput), session.canAddOutput(audioOutput) else {
                     throw CameraRecorderError.cannotConfigureSession
@@ -223,6 +229,11 @@ actor CameraRecorder {
             videoInput.markAsFinished()
             await writer.finishWriting()
         }
+        if audioWriter != nil {
+            Log.recording.notice(
+                "camera take start=\(startTime.seconds)s end=\(endTime.seconds)s firstAudio=\(firstAudioTime.seconds)s audioBeforeStart=\(audioBeforeStart) audioInPause=\(audioOutsideTake)"
+            )
+        }
         let wroteMicrophone = await audioWriter?.finish(at: endTime) ?? false
         if writer.status != .completed {
             Log.recording.error("camera writer failed: \(writer.error?.localizedDescription ?? "unknown")")
@@ -267,13 +278,23 @@ actor CameraRecorder {
         if isAudio {
             appendAudio(sampleBuffer, at: time)
         } else {
+            preview.show(sampleBuffer)
             appendFrame(sampleBuffer, at: time)
         }
     }
 
     private func appendAudio(_ sampleBuffer: CMSampleBuffer, at time: CMTime) {
-        guard let audioWriter, startTime.isValid, let adjusted = pauses.adjusted(time, origin: startTime),
-              let buffer = adjusted == time ? sampleBuffer : sampleBuffer.retimed(to: adjusted) else { return }
+        guard let audioWriter else { return }
+        if !firstAudioTime.isValid { firstAudioTime = time }
+        guard startTime.isValid else {
+            audioBeforeStart += 1
+            return
+        }
+        guard let adjusted = pauses.adjusted(time, origin: startTime),
+              let buffer = adjusted == time ? sampleBuffer : sampleBuffer.retimed(to: adjusted) else {
+            audioOutsideTake += 1
+            return
+        }
         let end = time + CMSampleBufferGetDuration(sampleBuffer)
         latestCaptureTime = latestCaptureTime.isValid ? max(latestCaptureTime, end) : end
         if audioWriter.append(buffer) {
@@ -283,6 +304,9 @@ actor CameraRecorder {
 
     private func appendFrame(_ sampleBuffer: CMSampleBuffer, at time: CMTime) {
         if isStandalone, !startTime.isValid {
+            // Some USB cameras stamp their first frames near zero; starting there would stretch the movie across the uptime.
+            let now = capture.session.synchronizationClock.map(CMClockGetTime) ?? CMClockGetTime(CMClockGetHostTimeClock())
+            guard abs((now - time).seconds) < Self.maximumFrameLatency else { return }
             startTime = time
             audioWriter?.start(at: time)
         }

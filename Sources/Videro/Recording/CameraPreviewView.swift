@@ -1,52 +1,82 @@
 import AVFoundation
 import SwiftUI
 
-/// A live, mirrored view of one camera. Given a device it runs its own capture session; given a recording's session it
-/// shows that instead, so the camera isn't opened twice.
-struct CameraPreviewView: NSViewRepresentable {
-    var deviceID: String?
-    var recordingSession: SharedCaptureSession?
+/// Runs the setup panel's camera preview. The recording controller owns it so a take can release the camera first.
+@MainActor
+final class CameraPreviewMonitor {
+    let capture = SharedCaptureSession()
+    private let queue = DispatchQueue(label: "com.videro.recording.camera-preview", qos: .userInitiated)
+    private var task: Task<Void, Never>?
+    private var deviceID: String?
 
-    func makeNSView(context: Context) -> CameraPreviewNSView {
-        CameraPreviewNSView()
+    func show(deviceID: String?) {
+        guard deviceID != self.deviceID else { return }
+        self.deviceID = deviceID
+        task?.cancel()
+        let capture = capture
+        let queue = queue
+        task = Task {
+            if deviceID != nil {
+                guard await AVCaptureDevice.requestAccess(for: .video) else { return }
+            }
+            guard !Task.isCancelled else { return }
+            queue.async { Self.configure(capture.session, deviceID: deviceID) }
+        }
     }
 
-    func updateNSView(_ view: CameraPreviewNSView, context: Context) {
-        view.recordingSession = recordingSession
-        view.deviceID = recordingSession == nil ? deviceID : nil
+    /// Returns once the camera is released. Work queued before it runs first, so nothing restarts the session after.
+    func stop() async {
+        deviceID = nil
+        task?.cancel()
+        task = nil
+        let capture = capture
+        await withCheckedContinuation { continuation in
+            queue.async {
+                Self.configure(capture.session, deviceID: nil)
+                continuation.resume()
+            }
+        }
     }
 
-    static func dismantleNSView(_ view: CameraPreviewNSView, coordinator: ()) {
-        view.deviceID = nil
+    private nonisolated static func configure(_ session: AVCaptureSession, deviceID: String?) {
+        session.beginConfiguration()
+        session.inputs.forEach(session.removeInput)
+        if let deviceID,
+           let device = AVCaptureDevice(uniqueID: deviceID),
+           let input = try? AVCaptureDeviceInput(device: device),
+           session.canAddInput(input) {
+            session.addInput(input)
+        }
+        session.commitConfiguration()
+        if session.inputs.isEmpty {
+            session.stopRunning()
+        } else if !session.isRunning {
+            session.startRunning()
+        }
     }
 }
 
+/// A live, mirrored view of a capture session that something else runs.
+struct CameraPreviewView: NSViewRepresentable {
+    let capture: SharedCaptureSession
+
+    func makeNSView(context: Context) -> CameraPreviewNSView {
+        CameraPreviewNSView(capture: capture)
+    }
+
+    func updateNSView(_ view: CameraPreviewNSView, context: Context) {}
+}
+
 final class CameraPreviewNSView: NSView {
-    private let preview = SharedCaptureSession()
-    private let queue = DispatchQueue(label: "com.videro.recording.camera-preview", qos: .userInitiated)
     private let previewLayer: AVCaptureVideoPreviewLayer
-    private var task: Task<Void, Never>?
 
-    var deviceID: String? {
-        didSet {
-            if deviceID != oldValue { reconfigure() }
-        }
-    }
-
-    var recordingSession: SharedCaptureSession? {
-        didSet {
-            guard recordingSession?.session !== oldValue?.session else { return }
-            previewLayer.session = recordingSession?.session ?? preview.session
-            mirrorPreview()
-        }
-    }
-
-    init() {
-        previewLayer = AVCaptureVideoPreviewLayer(session: preview.session)
-        previewLayer.videoGravity = .resizeAspectFill
+    init(capture: SharedCaptureSession) {
+        previewLayer = AVCaptureVideoPreviewLayer(session: capture.session)
         super.init(frame: .zero)
-        layer = previewLayer
         wantsLayer = true
+        previewLayer.videoGravity = .resizeAspectFill
+        previewLayer.setAffineTransform(CGAffineTransform(scaleX: -1, y: 1))
+        layer?.addSublayer(previewLayer)
     }
 
     @available(*, unavailable)
@@ -54,40 +84,12 @@ final class CameraPreviewNSView: NSView {
         fatalError("init(coder:) is not supported")
     }
 
-    private func reconfigure() {
-        let preview = preview
-        let deviceID = deviceID
-        let queue = queue
-        task?.cancel()
-        task = Task { [weak self] in
-            if deviceID != nil {
-                guard await AVCaptureDevice.requestAccess(for: .video) else { return }
-            }
-            guard !Task.isCancelled else { return }
-            queue.async {
-                let session = preview.session
-                session.beginConfiguration()
-                session.inputs.forEach(session.removeInput)
-                if let deviceID,
-                   let device = AVCaptureDevice(uniqueID: deviceID),
-                   let input = try? AVCaptureDeviceInput(device: device),
-                   session.canAddInput(input) {
-                    session.addInput(input)
-                }
-                session.commitConfiguration()
-                if session.inputs.isEmpty {
-                    session.stopRunning()
-                } else if !session.isRunning {
-                    session.startRunning()
-                }
-                Task { @MainActor in self?.mirrorPreview() }
-            }
-        }
-    }
-
-    private func mirrorPreview() {
-        guard let connection = previewLayer.connection, connection.isVideoMirroringSupported else { return }
-        connection.automaticallyAdjustsVideoMirroring = false
-        connection.isVideoMirrored = true
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        previewLayer.bounds = bounds
+        previewLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        CATransaction.commit()
     }
 }

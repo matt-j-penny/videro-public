@@ -88,8 +88,8 @@ private struct ScreenRecordingSetupView: View {
             }
 
             if mode.includesCamera {
-                if let cameraID = recording.cameraID {
-                    CameraPreviewView(deviceID: cameraID)
+                if recording.cameraID != nil {
+                    CameraPreviewView(capture: recording.cameraPreview.capture)
                         .frame(height: AppTheme.ComponentSize.recordingSetupPreviewHeight)
                         .frame(maxWidth: .infinity)
                         .background(AppTheme.Background.previewCanvasColor)
@@ -125,8 +125,13 @@ private struct ScreenRecordingSetupView: View {
                 allowsOff: true
             )
 
-            if let microphoneID = recording.microphoneID {
-                MicrophoneLevelMeter(deviceID: microphoneID)
+            if let problem = recording.microphoneProblem {
+                Label(ScreenRecordingController.message(for: problem), systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: AppTheme.FontSize.xs))
+                    .foregroundStyle(AppTheme.Status.errorColor)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if recording.microphoneID != nil {
+                MicrophoneLevelMeter(monitor: recording.microphoneLevels)
             }
 
             Toggle(isOn: $recording.capturesSystemAudio) {

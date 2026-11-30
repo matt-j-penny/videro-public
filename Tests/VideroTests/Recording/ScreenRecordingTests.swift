@@ -276,6 +276,28 @@ struct ScreenRecordingTests {
         #expect(state == (true, true, false, false))
     }
 
+    @Test(arguments: [
+        (String?.none, RecordingMicrophoneProblem?.none),
+        (String?.some("dji"), RecordingMicrophoneProblem?.none),
+        (String?.some("unplugged"), RecordingMicrophoneProblem?.some(.notConnected)),
+    ])
+    func unpluggedMicrophoneIsReportedRatherThanBlockingTheTake(microphoneID: String?, expected: RecordingMicrophoneProblem?) {
+        let available = [RecordingDevice(id: "dji", name: "DJI MIC MINI")]
+        #expect(RecordingMicrophoneProblem.connection(of: microphoneID, among: available) == expected)
+    }
+
+    @Test func unreadableFileFromAFailedWriterStillCountsAsRemainingMedia() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("recording-remaining-\(UUID().uuidString)", isDirectory: true)
+        defer { Task.detached { try? FileManager.default.removeItem(at: root) } }
+        let directory = try await makeTake(in: root, project: URL(fileURLWithPath: "/tmp/Mine.videro"), processID: 999_999, withScreen: false)
+        let files = ScreenRecordingFiles(directory: directory)
+        try await Task.detached { try Data("unfinished aac".utf8).write(to: files.microphone) }.value
+
+        #expect(await RecordingTakeStore.remainingMedia(in: files) == [files.microphone])
+        #expect(await RecordingTakeStore.readableMedia(in: files).isEmpty)
+    }
+
     @Test func failedInstallKeepsTheRecordedFile() async throws {
         let blocker = FileManager.default.temporaryDirectory.appendingPathComponent("recording-blocker-\(UUID().uuidString)")
         let stagedURL = try await stagedRecording()
