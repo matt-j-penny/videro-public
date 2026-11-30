@@ -19,30 +19,17 @@ enum ClaudeCodeCLI {
 
     static var isInstalled: Bool { executableURL != nil }
 
-    /// What each `--model` alias pointed at when this was written; replaced by what Claude Code reports once it runs.
-    private static let knownModelIDs = ["sonnet": "claude-sonnet-5", "opus": "claude-opus-5-5", "fable": "claude-fable-5-1"]
-
     private static func defaultsKey(_ alias: String) -> String { "claudeCode.modelID.\(alias)" }
 
     /// The model an alias currently resolves to, e.g. "claude-opus-5-5".
     static func modelID(forAlias alias: String, defaults: UserDefaults = .standard) -> String {
-        defaults.string(forKey: defaultsKey(alias)) ?? knownModelIDs[alias] ?? alias
+        defaults.string(forKey: defaultsKey(alias)) ?? ClaudeCode.knownModelIDs[alias] ?? alias
     }
 
     /// Claude Code moves its aliases to newer models over time; remember what it says each one is.
     static func recordModelID(_ id: String, forAlias alias: String, defaults: UserDefaults = .standard) {
         guard id.hasPrefix("claude-") else { return }
         defaults.set(id, forKey: defaultsKey(alias))
-    }
-
-    /// "claude-opus-5-5" → "Opus 5.5"; a trailing release date is dropped.
-    static func modelName(forID id: String) -> String {
-        var parts = id.split(separator: "-").map(String.init)
-        if parts.first == "claude" { parts.removeFirst() }
-        guard let family = parts.first else { return id }
-        let version = parts.dropFirst().filter { $0.count <= 2 && Int($0) != nil }
-        let name = family.prefix(1).uppercased() + family.dropFirst()
-        return version.isEmpty ? name : "\(name) \(version.joined(separator: "."))"
     }
 }
 
@@ -166,11 +153,11 @@ struct ClaudeCodeClient: AgentClient {
     /// The newest user message as one stream-json line. A chat Claude Code has no session for
     /// (first message, or after a relaunch) also carries the earlier conversation as text.
     static func inputLine(messages: [AgentRequestMessage], includeHistory: Bool) throws -> Data {
-        guard let lastUserIndex = messages.lastIndex(where: { $0.role == .user && !text(of: $0).isEmpty }) else {
+        guard let lastUserIndex = messages.lastIndex(where: { $0.role == .user && !$0.text.isEmpty }) else {
             throw AgentServiceError.upstream("The agent request has no user message.")
         }
         var content: [[String: Any]] = []
-        if includeHistory, let history = ClaudeCode.historyBlock(messages[..<lastUserIndex].map { ($0.role == .user, text(of: $0)) }) {
+        if includeHistory, let history = ClaudeCode.historyBlock(messages[..<lastUserIndex].map { ($0.role == .user, $0.text) }) {
             content.append(history)
         }
         for block in messages[lastUserIndex].content {
@@ -184,12 +171,5 @@ struct ClaudeCodeClient: AgentClient {
             }
         }
         return try ClaudeCode.userLine(content: content)
-    }
-
-    static func text(of message: AgentRequestMessage) -> String {
-        message.content.compactMap { block -> String? in
-            if case .content(.text(let text)) = block { return text }
-            return nil
-        }.joined(separator: "\n")
     }
 }

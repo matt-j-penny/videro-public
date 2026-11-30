@@ -1,7 +1,7 @@
 import Foundation
 
-enum OpenAIRequestBody {
-    static func build(
+public enum OpenAIRequestBody {
+    public static func build(
         model: AgentModel,
         reasoningEffort: AgentReasoningEffort = .medium,
         system: String,
@@ -129,26 +129,13 @@ enum OpenAIRequestBody {
     }
 }
 
-enum OpenAISSE {
-    static func parse(
-        bytes: URLSession.AsyncBytes,
-        continuation: AsyncThrowingStream<AgentStreamEvent, Error>.Continuation
-    ) async throws {
-        var parser = OpenAIStreamParser()
-        for try await line in bytes.lines {
-            try Task.checkCancellation()
-            for event in try parser.consume(line: line) {
-                continuation.yield(event)
-            }
-        }
-        try parser.finish()
-    }
-}
+/// OpenAI Responses API stream lines as chat events.
+public struct OpenAIStreamParser {
+    public private(set) var didTerminate = false
 
-struct OpenAIStreamParser {
-    private(set) var didTerminate = false
+    public init() {}
 
-    mutating func consume(line: String) throws -> [AgentStreamEvent] {
+    public mutating func consume(line: String) throws -> [AgentStreamEvent] {
         guard line.hasPrefix("data:") else { return [] }
         let payload = line.dropFirst("data:".count).trimmingCharacters(in: .whitespaces)
         guard payload != "[DONE]", let data = payload.data(using: .utf8) else { return [] }
@@ -158,7 +145,7 @@ struct OpenAIStreamParser {
         return try consume(event: object)
     }
 
-    mutating func consume(event: [String: Any]) throws -> [AgentStreamEvent] {
+    public mutating func consume(event: [String: Any]) throws -> [AgentStreamEvent] {
         guard let type = event["type"] as? String else { return [] }
 
         switch type {
@@ -196,7 +183,7 @@ struct OpenAIStreamParser {
         }
     }
 
-    func finish() throws {
+    public func finish() throws {
         guard didTerminate else {
             throw AgentClientTransportError.streamError(
                 provider: .openAI,

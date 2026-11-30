@@ -7,6 +7,19 @@ public enum ClaudeCode {
     /// The Claude Code built-in tools a chat uses most: the web, files, and the shell.
     public static let builtInTools = ["WebFetch", "WebSearch", "Read", "Glob", "Grep", "Edit", "Write", "Bash"]
 
+    /// What each `--model` alias pointed at when this was written; replaced by what Claude Code reports once it runs.
+    public static let knownModelIDs = ["sonnet": "claude-sonnet-5", "opus": "claude-opus-5-5", "fable": "claude-fable-5-1"]
+
+    /// "claude-opus-5-5" → "Opus 5.5"; a trailing release date is dropped.
+    public static func modelName(forID id: String) -> String {
+        var parts = id.split(separator: "-").map(String.init)
+        if parts.first == "claude" { parts.removeFirst() }
+        guard let family = parts.first else { return id }
+        let version = parts.dropFirst().filter { $0.count <= 2 && Int($0) != nil }
+        let name = family.prefix(1).uppercased() + family.dropFirst()
+        return version.isEmpty ? name : "\(name) \(version.joined(separator: "."))"
+    }
+
     public static func arguments(system: String, modelAlias: String, effort: String?, resumeID: String?, mcpURL: String) -> [String] {
         let mcpConfig: [String: Any] = ["mcpServers": [mcpServerName: ["type": "http", "url": mcpURL]]]
         var arguments = [

@@ -53,8 +53,8 @@ struct CodexClientTests {
     }
 
     @Test func escapesInstructionsAsTOML() {
-        #expect(CodexClient.tomlString("a \"b\" \\ c/d\nnext\ttab") == "\"a \\\"b\\\" \\\\ c/d\\nnext\\ttab\"")
-        #expect(CodexClient.tomlString("é ✓") == "\"é ✓\"")
+        #expect(Codex.tomlString("a \"b\" \\ c/d\nnext\ttab") == "\"a \\\"b\\\" \\\\ c/d\\nnext\\ttab\"")
+        #expect(Codex.tomlString("é ✓") == "\"é ✓\"")
     }
 
     @Test func carriesEarlierTurnsOnlyWhenCodexHasNoThread() throws {

@@ -544,10 +544,7 @@ final class AgentService {
     }
 
     func dropEmptyAssistantTurn(id: UUID) {
-        guard let index = assistantMessageIndex(id: id) else { return }
-        messages[index].blocks.removeAll { !Self.isComplete($0) }
-        guard messages[index].blocks.isEmpty else { return }
-        messages.remove(at: index)
+        AgentConversation.dropIncompleteBlocks(ofAssistant: id, in: &messages)
     }
 
     func applyStreamSnapshot(
@@ -574,54 +571,27 @@ final class AgentService {
             dropEmptyAssistantTurn(id: id)
             return
         }
-        guard let sessionIndex = sessions.firstIndex(where: { $0.id == conversationID }),
-              let messageIndex = sessions[sessionIndex].messages.firstIndex(where: {
-                  $0.id == id && $0.role == .assistant
-              }) else { return }
-        sessions[sessionIndex].messages[messageIndex].blocks.removeAll { !Self.isComplete($0) }
-        if sessions[sessionIndex].messages[messageIndex].blocks.isEmpty {
-            sessions[sessionIndex].messages.remove(at: messageIndex)
-        }
+        guard let sessionIndex = sessions.firstIndex(where: { $0.id == conversationID }) else { return }
+        AgentConversation.dropIncompleteBlocks(ofAssistant: id, in: &sessions[sessionIndex].messages)
         sessions[sessionIndex].updatedAt = Date()
     }
 
-    private static func isComplete(_ block: AgentContentBlock) -> Bool {
-        switch block {
-        case .thinking(_, let signature):
-            !signature.isEmpty
-        case .redactedThinking(let data):
-            !data.isEmpty
-        case .openAIReasoning(_, let encryptedContent, _, _):
-            !encryptedContent.isEmpty
-        case .text(let text):
-            !text.isEmpty
-        case .toolUse, .toolResult:
-            true
-        }
-    }
-
     private func runPendingToolUses(assistantID: UUID, conversationID: UUID) async {
-        guard let assistantIndex = assistantMessageIndex(id: assistantID) else { return }
+        guard assistantMessageIndex(id: assistantID) != nil else { return }
         guard let executor = toolExecutor else {
             messages.append(AgentMessage(role: .user, blocks: [.text("Tool executor unavailable.")]))
             return
         }
 
-        let toolUses: [(id: String, name: String, input: String)] = messages[assistantIndex].blocks.compactMap {
-            if case let .toolUse(id, name, input) = $0 { return (id, name, input) }
-            return nil
-        }
-        let alreadyResolved = resolvedToolUseIds(afterAssistantAt: assistantIndex)
-
         var resultBlocks: [AgentContentBlock] = []
-        for use in toolUses where !alreadyResolved.contains(use.id) {
+        for use in AgentConversation.pendingToolUses(ofAssistant: assistantID, in: messages) {
             if Task.isCancelled {
                 resultBlocks.append(.toolResult(toolUseId: use.id, content: [.text("Cancelled")], isError: true))
                 continue
             }
             let result = await executor.execute(
                 name: use.name,
-                args: Self.parseJSONObject(use.input),
+                args: AgentConversation.arguments(use.inputJSON),
                 sessionID: conversationID.uuidString
             )
             resultBlocks.append(.toolResult(toolUseId: use.id, content: result.content, isError: result.isError))
@@ -631,64 +601,8 @@ final class AgentService {
         }
     }
 
-    private func nextNonSystemIndex(after index: Int) -> Int {
-        var next = index + 1
-        while next < messages.count, messages[next].role == .system { next += 1 }
-        return next
-    }
-
-    private func resolvedToolUseIds(afterAssistantAt index: Int) -> Set<String> {
-        let next = nextNonSystemIndex(after: index)
-        guard next < messages.count, messages[next].role == .user else { return [] }
-        return Set(messages[next].blocks.compactMap {
-            if case let .toolResult(id, _, _) = $0 { return id }
-            return nil
-        })
-    }
-
-    private func resolveOrphanToolUses(reason: String = "Cancelled") {
-        var i = 0
-        while i < messages.count {
-            defer { i += 1 }
-            guard messages[i].role == .assistant else { continue }
-            let toolUseIds: [String] = messages[i].blocks.compactMap {
-                if case let .toolUse(id, _, _) = $0 { return id }
-                return nil
-            }
-            guard !toolUseIds.isEmpty else { continue }
-
-            let next = nextNonSystemIndex(after: i)
-            let nextIsToolResult = next < messages.count
-                && messages[next].role == .user
-                && messages[next].blocks.contains(where: {
-                    if case .toolResult = $0 { return true }
-                    return false
-                })
-            let resolved: Set<String> = nextIsToolResult
-                ? Set(messages[next].blocks.compactMap {
-                    if case let .toolResult(id, _, _) = $0 { return id }
-                    return nil
-                })
-                : []
-
-            let orphans = toolUseIds.filter { !resolved.contains($0) }
-            guard !orphans.isEmpty else { continue }
-
-            let synthetic: [AgentContentBlock] = orphans.map {
-                .toolResult(toolUseId: $0, content: [.text(reason)], isError: true)
-            }
-            if nextIsToolResult {
-                messages[next].blocks.insert(contentsOf: synthetic, at: 0)
-            } else {
-                messages.insert(AgentMessage(role: .user, blocks: synthetic), at: next)
-            }
-        }
-    }
-
-    private static func parseJSONObject(_ json: String) -> [String: Any] {
-        guard let data = json.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
-        return obj
+    private func resolveOrphanToolUses() {
+        AgentConversation.resolveOrphanToolUses(in: &messages)
     }
 
     private func syncMessagesIntoCurrentSession() {
@@ -703,21 +617,14 @@ final class AgentService {
     }
 
     private func apiMessages() async -> [AgentRequestMessage] {
-        var result: [AgentRequestMessage] = []
-        for msg in messages {
-            if msg.role == .system { continue }
-            var content = msg.blocks.map(AgentRequestBlock.content)
-            if msg.role == .user, !msg.mentions.isEmpty {
-                let inlined = await inlineImageBlocks(for: msg.mentions)
-                var hint = msg.contextHint ?? AgentMentionContext.hint(msg.mentions, editor: editor)
-                if let note = AgentMentionContext.inlineNote(for: inlined) { hint += " " + note }
-                content.insert(contentsOf: inlined.blocks, at: 0)
-                content.insert(.content(.text(hint)), at: 0)
-            }
-            guard !content.isEmpty else { continue }
-            result.append(AgentRequestMessage(role: msg.role == .user ? .user : .assistant, content: content))
+        var prefixes: [UUID: [AgentRequestBlock]] = [:]
+        for msg in messages where msg.role == .user && !msg.mentions.isEmpty {
+            let inlined = await inlineImageBlocks(for: msg.mentions)
+            var hint = msg.contextHint ?? AgentMentionContext.hint(msg.mentions, editor: editor)
+            if let note = AgentMentionContext.inlineNote(for: inlined) { hint += " " + note }
+            prefixes[msg.id] = [.content(.text(hint))] + inlined.blocks
         }
-        return result
+        return AgentConversation.requestMessages(messages) { prefixes[$0.id] ?? [] }
     }
 
     private func inlineImageBlocks(for mentions: [AgentMention]) async -> AgentMentionContext.InlinedMentions {

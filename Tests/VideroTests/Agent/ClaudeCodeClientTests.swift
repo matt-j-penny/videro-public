@@ -146,10 +146,10 @@ struct ClaudeCodeClientTests {
     }
 
     @Test func namesTheRealModelBehindEachChoice() {
-        #expect(ClaudeCodeCLI.modelName(forID: "claude-opus-5-5") == "Opus 5.5")
-        #expect(ClaudeCodeCLI.modelName(forID: "claude-sonnet-5") == "Sonnet 5")
-        #expect(ClaudeCodeCLI.modelName(forID: "claude-fable-5-1") == "Fable 5.1")
-        #expect(ClaudeCodeCLI.modelName(forID: "claude-sonnet-6-2-20270115") == "Sonnet 6.2")
+        #expect(ClaudeCode.modelName(forID: "claude-opus-5-5") == "Opus 5.5")
+        #expect(ClaudeCode.modelName(forID: "claude-sonnet-5") == "Sonnet 5")
+        #expect(ClaudeCode.modelName(forID: "claude-fable-5-1") == "Fable 5.1")
+        #expect(ClaudeCode.modelName(forID: "claude-sonnet-6-2-20270115") == "Sonnet 6.2")
         #expect(AgentModel.claudeCodeFable.claudeCodeModelAlias == "fable")
     }
 
@@ -159,7 +159,7 @@ struct ClaudeCodeClientTests {
         var parser = ClaudeCodeStreamParser()
         _ = parser.consume(line: #"{"type":"system","subtype":"init","session_id":"s","model":"claude-opus-6"}"#)
         ClaudeCodeCLI.recordModelID(try #require(parser.modelID), forAlias: "opus", defaults: defaults)
-        #expect(ClaudeCodeCLI.modelName(forID: ClaudeCodeCLI.modelID(forAlias: "opus", defaults: defaults)) == "Opus 6")
+        #expect(ClaudeCode.modelName(forID: ClaudeCodeCLI.modelID(forAlias: "opus", defaults: defaults)) == "Opus 6")
     }
 
     @Test func claudeCodeModelsNeedASignInNotAnAPIKey() {

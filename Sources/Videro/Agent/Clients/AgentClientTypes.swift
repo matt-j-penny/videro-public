@@ -4,26 +4,7 @@ extension Notification.Name {
     static let agentAPIKeyChanged = Notification.Name("agentAPIKeyChanged")
 }
 
-enum AgentProvider: String, CaseIterable, Sendable {
-    case anthropic
-    case openAI
-    /// The user's installed Claude Code, signed in with their Claude subscription. No API key.
-    case claudeCode
-    /// OpenAI's Codex, signed in with the user's ChatGPT subscription. No API key.
-    case codex
-
-    var displayName: String {
-        switch self {
-        case .anthropic: "Anthropic"
-        case .openAI: "OpenAI"
-        case .claudeCode: "Claude Code"
-        case .codex: "Codex"
-        }
-    }
-
-    /// Providers reached with an API key the user pastes into Settings.
-    static let apiKeyProviders: [AgentProvider] = [.anthropic, .openAI]
-
+extension AgentProvider {
     private var credentialStorage: (account: String, environment: String)? {
         switch self {
         case .anthropic: ("anthropic-api-key", "ANTHROPIC_API_KEY")
@@ -59,113 +40,10 @@ enum AgentProvider: String, CaseIterable, Sendable {
     }
 }
 
-enum AgentReasoningEffort: String, CaseIterable, Sendable {
-    case none
-    case minimal
-    case low
-    case medium
-    case high
-    case xHigh = "xhigh"
-    case max
-
-    var labelKey: String {
-        switch self {
-        case .none: L10n.key("None")
-        case .minimal: L10n.key("Minimal")
-        case .low: L10n.key("Low")
-        case .medium: L10n.key("Medium")
-        case .high: L10n.key("High")
-        case .xHigh: L10n.key("X High")
-        case .max: L10n.key("Max")
-        }
-    }
-}
-
-enum AgentModel: String, CaseIterable, Codable, Sendable {
-    case sonnet5 = "claude-sonnet-5"
-    case opus5 = "claude-opus-5"
-    case fable5 = "claude-fable-5"
-    case luna = "gpt-5.6-luna"
-    case terra = "gpt-5.6-terra"
-    case sol = "gpt-5.6-sol"
-    case claudeCodeSonnet = "claude-code-sonnet"
-    case claudeCodeOpus = "claude-code-opus"
-    case claudeCodeFable = "claude-code-fable"
-    case codexSol = "codex-gpt-6.2-sol"
-    case codexAstra = "codex-gpt-6.2-astra"
-    case codexTerra = "codex-gpt-6.1-terra"
-
-    static let defaultModel: AgentModel = .terra
-
+extension AgentModel {
     var displayName: String {
-        switch self {
-        case .sonnet5: "Sonnet 5"
-        case .opus5: "Opus 5"
-        case .fable5: "Fable 5"
-        case .luna: "GPT-5.6 Luna"
-        case .terra: "GPT-5.6 Terra"
-        case .sol: "GPT-5.6 Sol"
-        case .claudeCodeSonnet, .claudeCodeOpus, .claudeCodeFable:
-            // The real model behind the alias, so the menu says "Opus 5.5" and not just "Opus".
-            ClaudeCodeCLI.modelName(forID: ClaudeCodeCLI.modelID(forAlias: claudeCodeModelAlias)) + " · Claude Code"
-        case .codexSol: "GPT-6.2 Sol · Codex"
-        case .codexAstra: "GPT-6.2 Astra · Codex"
-        case .codexTerra: "GPT-6.1 Terra · Codex"
-        }
+        displayName { ClaudeCodeCLI.modelID(forAlias: $0) }
     }
-
-    var provider: AgentProvider {
-        switch self {
-        case .sonnet5, .opus5, .fable5: .anthropic
-        case .luna, .terra, .sol: .openAI
-        case .claudeCodeSonnet, .claudeCodeOpus, .claudeCodeFable: .claudeCode
-        case .codexSol, .codexAstra, .codexTerra: .codex
-        }
-    }
-
-    /// The model name Codex's `-m` flag takes.
-    // ponytail: a fixed list; Codex keeps its current one in ~/.codex/models_cache.json if this goes stale.
-    var codexModelID: String {
-        switch self {
-        case .codexAstra: "gpt-6.2-astra"
-        case .codexTerra: "gpt-6.1-terra"
-        default: "gpt-6.2-sol"
-        }
-    }
-
-    /// The model name Claude Code's `--model` flag takes.
-    var claudeCodeModelAlias: String {
-        switch self {
-        case .claudeCodeOpus: "opus"
-        case .claudeCodeFable: "fable"
-        default: "sonnet"
-        }
-    }
-
-    var maxOutputTokens: Int { 64_000 }
-
-    static func persisted(_ rawValue: String) -> AgentModel? {
-        rawValue == "claude-opus-4-8" ? .opus5 : AgentModel(rawValue: rawValue)
-    }
-
-    var supportedReasoningEfforts: [AgentReasoningEffort] {
-        switch provider {
-        case .anthropic, .claudeCode, .codex:
-            [.low, .medium, .high, .xHigh, .max]
-        case .openAI:
-            AgentReasoningEffort.allCases
-        }
-    }
-
-}
-
-extension AgentModel: Identifiable {
-    var id: String { rawValue }
-}
-
-struct AgentRunSettings: Equatable, Sendable {
-    let model: AgentModel
-    let reasoningEffort: AgentReasoningEffort
 }
 
 enum AgentReasoningPreferences {
@@ -186,45 +64,7 @@ enum AgentReasoningPreferences {
     }
 }
 
-enum AgentRoute: Equatable, Sendable {
-    case direct
-    case claudeCode
-    case codex
-    case unavailable
-}
-
-enum AgentRouting {
-    static func route(
-        model: AgentModel,
-        credentials: AgentCredentialSnapshot
-    ) -> AgentRoute {
-        if model.provider == .claudeCode {
-            return credentials.isSignedIn(.claudeCode) ? .claudeCode : .unavailable
-        }
-        if model.provider == .codex {
-            return credentials.isSignedIn(.codex) ? .codex : .unavailable
-        }
-        return credentials[model.provider].isEmpty ? .unavailable : .direct
-    }
-}
-
-struct AgentCredentialSnapshot: Equatable, Sendable {
-    private let apiKeys: [AgentProvider: String]
-    private let signedInSubscriptions: Set<AgentProvider>
-
-    init(_ apiKeys: [AgentProvider: String] = [:], signedInSubscriptions: Set<AgentProvider> = []) {
-        self.apiKeys = apiKeys
-        self.signedInSubscriptions = signedInSubscriptions
-    }
-
-    subscript(provider: AgentProvider) -> String {
-        apiKeys[provider, default: ""]
-    }
-
-    func isSignedIn(_ provider: AgentProvider) -> Bool {
-        signedInSubscriptions.contains(provider)
-    }
-
+extension AgentCredentialSnapshot {
     @concurrent
     static func load() async -> AgentCredentialSnapshot {
         let signedIn = await loadSignedInSubscriptions()
@@ -315,34 +155,6 @@ enum AgentCLISignIn {
     }
 }
 
-/// The line a subscription chat writes for each tool call; the chat dims it and folds a run of them into one.
-enum AgentStopReason: String, Sendable {
-    case endTurn = "end_turn"
-    case toolUse = "tool_use"
-    case maxTokens = "max_tokens"
-    case stopSequence = "stop_sequence"
-    case pauseTurn = "pause_turn"
-    case refusal = "refusal"
-    case other
-}
-
-struct AgentRequestMessage: Sendable {
-    enum Role: String, Sendable { case user, assistant }
-    let role: Role
-    let content: [AgentRequestBlock]
-}
-
-enum AgentRequestBlock: Sendable {
-    case content(AgentContentBlock)
-    case image(base64: String, mediaType: String)
-}
-
-struct AgentToolSchema: @unchecked Sendable {
-    let name: String
-    let description: String
-    let inputSchema: [String: Any]
-}
-
 struct AgentRequestContext: Equatable, Sendable {
     let conversationID: UUID
     let traceID: UUID
@@ -361,34 +173,6 @@ struct AgentRequestContext: Equatable, Sendable {
             request.setValue(projectID, forHTTPHeaderField: "X-Videro-Project-Id")
         }
         request.setValue(telemetryEnabled ? "1" : "0", forHTTPHeaderField: "X-Videro-Agent-Telemetry")
-    }
-}
-
-enum AgentStreamEvent: Equatable, Sendable {
-    case thinkingDelta(String)
-    case thinkingSignature(String)
-    case redactedThinking(String)
-    case reasoningSummaryDelta(String)
-    case reasoningComplete(itemID: String?, summary: String, encryptedContent: String)
-    case textDelta(String)
-    case toolUseComplete(id: String, name: String, inputJSON: String)
-    case messageStop(stopReason: AgentStopReason)
-}
-
-enum AgentClientTransportError: LocalizedError {
-    case missingAPIKey(AgentProvider)
-    case httpError(provider: AgentProvider, status: Int, body: String)
-    case streamError(provider: AgentProvider, message: String)
-
-    var errorDescription: String? {
-        switch self {
-        case .missingAPIKey(let provider):
-            "No \(provider.displayName) API key is set."
-        case .httpError(let provider, let status, let body):
-            "\(provider.displayName) API error (\(status)): \(body.prefix(500))"
-        case .streamError(let provider, let message):
-            "\(provider.displayName) stream error: \(message)"
-        }
     }
 }
 
@@ -438,43 +222,18 @@ enum AgentHTTP {
     }
 }
 
-extension AgentRunSettings {
-    func requestBody(
-        system: String,
-        tools: [AgentToolSchema],
-        messages: [AgentRequestMessage]
-    ) -> [String: Any] {
-        switch model.provider {
-        case .anthropic, .claudeCode:
-            AnthropicRequestBody.build(
-                model: model,
-                reasoningEffort: reasoningEffort,
-                system: system,
-                tools: tools,
-                messages: messages
-            )
-        case .openAI, .codex:
-            OpenAIRequestBody.build(
-                model: model,
-                reasoningEffort: reasoningEffort,
-                system: system,
-                tools: tools,
-                messages: messages
-            )
-        }
-    }
-}
-
 extension AgentProvider {
     func parseSSE(
         bytes: URLSession.AsyncBytes,
         continuation: AsyncThrowingStream<AgentStreamEvent, Error>.Continuation
     ) async throws {
-        switch self {
-        case .anthropic, .claudeCode:
-            try await AnthropicSSE.parse(bytes: bytes, continuation: continuation)
-        case .openAI, .codex:
-            try await OpenAISSE.parse(bytes: bytes, continuation: continuation)
+        var parser = AgentStreamParser(provider: self)
+        for try await line in bytes.lines {
+            try Task.checkCancellation()
+            let hadUsage = parser.usage != nil
+            for event in try parser.consume(line: line) { continuation.yield(event) }
+            if !hadUsage, let usage = parser.usage { AgentUsageLog.record(usage) }
         }
+        try parser.finish()
     }
 }

@@ -29,19 +29,14 @@ struct BYOKClient: AgentClient {
         let provider = settings.model.provider
         guard !apiKey.isEmpty else { throw AgentClientTransportError.missingAPIKey(provider) }
 
+        // Subscription providers run through their own tools, with no API key.
+        guard let endpoint = provider.endpoint.flatMap(URL.init(string:)) else {
+            throw AgentClientTransportError.missingAPIKey(provider)
+        }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.setValue("text/event-stream", forHTTPHeaderField: "accept")
-        switch provider {
-        case .anthropic:
-            request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-        case .openAI:
-            request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        case .claudeCode, .codex:
-            // These run through their own tools on a subscription, with no API key.
-            throw AgentClientTransportError.missingAPIKey(provider)
+        for (field, value) in provider.headers(apiKey: apiKey) {
+            request.setValue(value, forHTTPHeaderField: field)
         }
         request.httpBody = try JSONSerialization.data(
             withJSONObject: settings.requestBody(system: system, tools: tools, messages: messages),
@@ -52,14 +47,5 @@ struct BYOKClient: AgentClient {
             AgentClientTransportError.httpError(provider: provider, status: status, body: body)
         }
         try await provider.parseSSE(bytes: bytes, continuation: continuation)
-    }
-
-    private var endpoint: URL {
-        switch settings.model.provider {
-        case .anthropic, .claudeCode:
-            URL(string: "https://api.anthropic.com/v1/messages")!
-        case .openAI, .codex:
-            URL(string: "https://api.openai.com/v1/responses")!
-        }
     }
 }
