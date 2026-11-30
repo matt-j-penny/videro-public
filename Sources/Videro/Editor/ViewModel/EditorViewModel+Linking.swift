@@ -133,14 +133,17 @@ extension EditorViewModel {
 
     /// Stamp a new `linkGroupId` on every clip in `ids`, merging pre-existing sub-groups into the new group.
     func linkClips(ids: Set<String>) {
-        guard let ids = linkTargets(for: ids) else { return }
-        let newGroup = UUID().uuidString
-        mutateClips(ids: ids, actionName: "Link") { $0.linkGroupId = newGroup }
+        var next = timeline
+        guard next.linkClips(ids: ids) != nil else { return }
+        withTimelineSwap(actionName: "Link") { timeline = next }
     }
 
     /// Clear `linkGroupId` on every clip that shares a group with any id in `ids`.
     func unlinkClips(ids: Set<String>) {
-        mutateClips(ids: unlinkTargets(for: ids), actionName: "Unlink") { $0.linkGroupId = nil }
+        var next = timeline
+        if !next.unlinkClips(ids: ids).isEmpty {
+            withTimelineSwap(actionName: "Unlink") { timeline = next }
+        }
         selectedClipIds.removeAll()
     }
 
@@ -165,55 +168,16 @@ extension EditorViewModel {
         clip.effectiveTrimEnd(nestedTimeline: { timeline(for: $0) })
     }
 
-    /// Slip: shift which source range plays without moving the clip on the timeline.
-    /// Positive delta (drag right) reveals earlier material: trimStart -= d, trimEnd += d.
-    /// A clip's trim can be slipped only if it has bounded source material and isn't part of a multicam group.
-    func isSlipEligible(_ clip: Clip) -> Bool {
-        clip.mediaType != .image && clip.mediaType != .text && clip.multicamGroupId == nil
-    }
-
-    /// Linked partners of `clipId` whose trim should slip along with it — the same
-    /// eligibility filter `commitSlip` applies, so live preview and commit agree.
+    /// Linked partners of `clipId` whose trim slips along with it, so live preview and commit agree.
     func slipPropagationPartnerIds(of clipId: String) -> [String] {
-        linkedPartnerIds(of: clipId).filter { clipFor(id: $0).map(isSlipEligible) ?? false }
+        timeline.slipPartnerIds(of: clipId)
     }
 
     func commitSlip(clipId: String, deltaFrames: Int, propagateToLinked: Bool) {
-        guard let loc = findClip(id: clipId) else { return }
-        let lead = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
-        var targets = [lead]
-        if propagateToLinked {
-            targets += slipPropagationPartnerIds(of: clipId).compactMap { pid in
-                findClip(id: pid).map { timeline.tracks[$0.trackIndex].clips[$0.clipIndex] }
-            }
-        }
-        targets = targets.filter(isSlipEligible)
-        guard !targets.isEmpty else { return }
-
-        // Clamp the shared timeline delta to the tightest headroom in the group.
-        var delta = deltaFrames
-        for t in targets {
-            let speed = max(t.speed, 0.001)
-            delta = min(delta, Int((Double(t.trimStartFrame) / speed).rounded(.down)))
-            delta = max(delta, -Int((Double(effectiveTrimEnd(for: t)) / speed).rounded(.down)))
-        }
-        guard delta != 0 else { return }
-
-        // Per-clip source shift, clamped to each clip's live trim headroom (nested
-        // tail room, not stale trimEndFrame) so rounding through speed never drives a
-        // trim negative. Slow-motion clips can round a non-zero delta to zero here.
-        func appliedSourceDelta(for c: Clip) -> Int {
-            let sourceDelta = Int((Double(delta) * c.speed).rounded())
-            return max(-effectiveTrimEnd(for: c), min(c.trimStartFrame, sourceDelta))
-        }
-        guard targets.contains(where: { appliedSourceDelta(for: $0) != 0 }) else { return }
-
-        mutateClips(ids: Set(targets.map(\.id)),
-                    actionName: targets.count == 1 ? "Slip Clip" : "Slip Clips") { c in
-            let applied = appliedSourceDelta(for: c)
-            c.trimStartFrame -= applied
-            c.trimEndFrame += applied
-        }
+        var next = timeline
+        let slipped = next.slipClip(id: clipId, deltaFrames: deltaFrames, propagateToLinked: propagateToLinked, nestedTimeline: { self.timeline(for: $0) })
+        guard !slipped.isEmpty else { return }
+        withTimelineSwap(actionName: slipped.count == 1 ? "Slip Clip" : "Slip Clips") { timeline = next }
     }
 
     // MARK: - Track-zone routing for drops
@@ -416,19 +380,11 @@ extension EditorViewModel {
     // MARK: - Link eligibility
 
     func unlinkTargets(for ids: Set<String>) -> Set<String> {
-        expandToLinkGroup(ids).filter { clipFor(id: $0)?.linkGroupId != nil }
+        timeline.unlinkTargets(for: ids)
     }
 
     func linkTargets(for ids: Set<String>) -> Set<String>? {
-        let ids = expandToLinkGroup(ids)
-        guard ids.count >= 2 else { return nil }
-        let clips = ids.compactMap(clipFor)
-        guard clips.count == ids.count, Set(clips.map(\.mediaType)).count >= 2 else { return nil }
-        let linkedGroups = clips.compactMap(\.linkGroupId)
-        let groups = Set(linkedGroups)
-        let ungrouped = clips.count - linkedGroups.count
-        guard groups.count != 1 || ungrouped != 0 else { return nil }
-        return ids
+        timeline.linkTargets(for: ids)
     }
 
     var canUnlinkSelected: Bool {

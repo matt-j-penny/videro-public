@@ -261,7 +261,7 @@ extension EditorViewModel {
                     retime = (unitIds, speed)
                     for id in unitIds {
                         guard let unitClip = liveClip(id) else { continue }
-                        plannedDurations[id] = Self.retimedDurationFrames(
+                        plannedDurations[id] = Timeline.retimedDurationFrames(
                             durationFrames: unitClip.durationFrames, speed: unitClip.speed, newSpeed: speed)
                     }
                 }

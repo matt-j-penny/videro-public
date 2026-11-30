@@ -16,194 +16,43 @@ extension EditorViewModel {
         }
     }
 
-    /// Ripple trim result: resized clips, shifted clips, and optional obstacle frame if clamped.
-    struct RippleTrimPlan {
-        struct Resize { let clipId: String; let trimStart: Int; let trimEnd: Int; let duration: Int }
-        let durationDelta: Int
-        let resizes: [Resize]
-        let shifts: [ClipShift]
-        let blockedAtFrame: Int?
-        var targetIds: Set<String> { Set(resizes.map(\.clipId)) }
-    }
-
     /// Plans a non-destructive ripple trim, capped by the strictest linked or sync-locked constraint
     func planRippleTrim(clipId: String, edge: TrimEdge, deltaFrames: Int, propagateToLinked: Bool) -> RippleTrimPlan? {
-        guard deltaFrames != 0, let leadLoc = findClip(id: clipId) else { return nil }
-        let leadEnd = timeline.tracks[leadLoc.trackIndex].clips[leadLoc.clipIndex].endFrame
-        let targetClips = rippleTrimTargets(clipId: clipId, edge: edge, propagateToLinked: propagateToLinked)
-        let targetIds = Set(targetClips.map(\.id))
-        guard rippleTrimRefusal(leadLoc: leadLoc, edge: edge, targetIds: targetIds) == nil else { return nil }
-
-        // Each target's own source headroom caps how far it can ripple; bind to the smallest.
-        let sourceDelta = targetClips
-            .map { rippleTrimDurationDelta(for: $0, edge: edge, delta: deltaFrames) }
-            .min(by: { abs($0) < abs($1) }) ?? 0
-
-        // Shrinking shifts sync-locked followers left; clamp to the tightest available room.
-        var durationDelta = sourceDelta
-        var blockedAtFrame: Int?
-        if durationDelta < 0 {
-            let targetShrinkRoom = targetClips
-                .map { $0.durationFrames > 1 ? $0.durationFrames - 1 : 0 }
-                .min() ?? 0
-            durationDelta = max(durationDelta, -targetShrinkRoom)
-            let limits = timeline.tracks.compactMap { track -> (room: Int, obstacle: Int)? in
-                guard track.syncLocked, !track.clips.contains(where: { targetIds.contains($0.id) }) else { return nil }
-                return syncLockedLeftRoom(track: track, insertFrame: leadEnd)
-            }
-            if let tightest = limits.min(by: { $0.room < $1.room }), durationDelta < -tightest.room {
-                durationDelta = -tightest.room
-                blockedAtFrame = tightest.obstacle
-            }
-        }
-        guard durationDelta != 0 || blockedAtFrame != nil else { return nil }
-
-        // A right-edge duration change maps to the same source-frame edge drag; left flips sign.
-        let resizes = targetClips.map { c -> RippleTrimPlan.Resize in
-            let fields = c.trimValues(edge: edge, delta: edge == .right ? durationDelta : -durationDelta)
-            return .init(clipId: c.id, trimStart: fields.trimStart, trimEnd: fields.trimEnd,
-                         duration: c.durationFrames + durationDelta)
-        }
-
-        var shifts: [ClipShift] = []
-        for ti in timeline.tracks.indices {
-            let track = timeline.tracks[ti]
-            let targetEnd = track.clips.first { targetIds.contains($0.id) }?.endFrame
-            guard targetEnd != nil || track.syncLocked else { continue }
-            shifts += RippleEngine.computeRipplePush(
-                clips: track.clips, insertFrame: targetEnd ?? leadEnd, pushAmount: durationDelta, excludeIds: targetIds
-            )
-        }
-        return RippleTrimPlan(durationDelta: durationDelta, resizes: resizes, shifts: shifts, blockedAtFrame: blockedAtFrame)
-    }
-
-    /// Max left shift for sync-locked clips before hitting the next obstacle; nil if no shift possible.
-    private func syncLockedLeftRoom(track: Track, insertFrame: Int) -> (room: Int, obstacle: Int)? {
-        guard let first = track.clips.filter({ $0.startFrame >= insertFrame }).map(\.startFrame).min() else { return nil }
-        let prevEnd = track.clips.filter { $0.startFrame < insertFrame }.map(\.endFrame).max() ?? 0
-        return (max(0, first - prevEnd), prevEnd)
+        timeline.planRippleTrim(clipId: clipId, edge: edge, deltaFrames: deltaFrames, propagateToLinked: propagateToLinked, groups: multicamGroups)
     }
 
     /// Ripple trim: resize a clip from the dragged edge and shift every clip after it
     func rippleTrimClip(clipId: String, edge: TrimEdge, deltaFrames: Int, propagateToLinked: Bool) {
-        if let leadLoc = findClip(id: clipId) {
-            let targets = rippleTrimTargets(clipId: clipId, edge: edge, propagateToLinked: propagateToLinked)
-            if let reason = rippleTrimRefusal(leadLoc: leadLoc, edge: edge, targetIds: Set(targets.map(\.id))) {
-                refuseRipple(reason: reason)
-                return
-            }
+        if let reason = timeline.rippleTrimRefusal(clipId: clipId, edge: edge, propagateToLinked: propagateToLinked, groups: multicamGroups) {
+            refuseRipple(reason: reason)
+            return
         }
         guard let plan = planRippleTrim(clipId: clipId, edge: edge, deltaFrames: deltaFrames, propagateToLinked: propagateToLinked) else { return }
-
-        let touched = plan.targetIds.union(plan.shifts.map(\.clipId))
-        let leadEnd = findClip(id: clipId).map { timeline.tracks[$0.trackIndex].clips[$0.clipIndex].endFrame }
+        let markersBefore = timeline.markers
         withTimelineSwap(actionName: "Ripple Trim") {
-            for r in plan.resizes {
-                guard let l = findClip(id: r.clipId) else { continue }
-                timeline.tracks[l.trackIndex].clips[l.clipIndex].trimStartFrame = r.trimStart
-                timeline.tracks[l.trackIndex].clips[l.clipIndex].trimEndFrame = r.trimEnd
-                timeline.tracks[l.trackIndex].clips[l.clipIndex].setDuration(r.duration)
-            }
-            applyShifts(plan.shifts)
-            if let leadEnd {
-                applyRippledMarkers(RippleEngine.rippleMarkers(timeline.markers, openingAt: leadEnd, by: plan.durationDelta))
-            }
-            for ti in timeline.tracks.indices where timeline.tracks[ti].clips.contains(where: { touched.contains($0.id) }) {
-                sortClips(trackIndex: ti)
-            }
+            timeline.applyRippleTrim(plan, leadClipId: clipId, ripplingMarkers: rippleTimelineMarkers)
         }
+        if timeline.markers != markersBefore { timelineMarkerPreview = nil }
     }
 
     func rippleTrimTargets(clipId: String, edge: TrimEdge, propagateToLinked: Bool) -> [Clip] {
-        guard clipFor(id: clipId) != nil else { return [] }
-        var targetIds: Set<String> = [clipId]
-        var frontier = targetIds
-        while !frontier.isEmpty {
-            var added: Set<String> = []
-            for id in frontier {
-                guard let clip = clipFor(id: id) else { continue }
-                for cohortClip in multicamRippleCohort(for: clip, edge: edge)
-                where targetIds.insert(cohortClip.id).inserted {
-                    added.insert(cohortClip.id)
-                }
-                if propagateToLinked {
-                    for partnerId in linkedPartnerIds(of: id) where targetIds.insert(partnerId).inserted {
-                        added.insert(partnerId)
-                    }
-                }
-            }
-            frontier = added
-        }
-        return timeline.tracks.flatMap(\.clips).filter { targetIds.contains($0.id) }
-    }
-
-    private func rippleTrimRefusal(leadLoc: ClipLocation, edge: TrimEdge, targetIds: Set<String>) -> String? {
-        let lead = timeline.tracks[leadLoc.trackIndex].clips[leadLoc.clipIndex]
-        var shiftingTrackIds = Set(timeline.tracks.filter(\.syncLocked).map(\.id))
-        shiftingTrackIds.insert(timeline.tracks[leadLoc.trackIndex].id)
-        for targetId in targetIds {
-            guard let loc = findClip(id: targetId) else { continue }
-            shiftingTrackIds.insert(timeline.tracks[loc.trackIndex].id)
-        }
-        let shiftPoint = edge == .left ? lead.startFrame : lead.endFrame
-        return multicamManualRippleViolation(shiftingTrackIds: shiftingTrackIds, atFrame: shiftPoint)
-    }
-
-    /// Timeline delta from a ripple trim of `clip` by `delta` frames.
-    private func rippleTrimDurationDelta(for clip: Clip, edge: TrimEdge, delta: Int) -> Int {
-        let fields = clip.trimValues(edge: edge, delta: delta)
-        let sourceShift = (fields.trimStart - clip.trimStartFrame) + (fields.trimEnd - clip.trimEndFrame)
-        return -Int((Double(sourceShift) / clip.speed).rounded())
+        timeline.rippleTrimTargets(clipId: clipId, edge: edge, propagateToLinked: propagateToLinked)
     }
 
     /// Ripple delete: remove selected clips and shift sync-locked tracks to keep them aligned.
     func rippleDeleteSelectedClips() {
         let ids = selectedClipIds
         guard !ids.isEmpty else { return }
-
-        // Merged ranges used to shift sync-locked tracks that have no deletions of their own.
-        let globalRemovedRanges: [FrameRange] = timeline.tracks
-            .flatMap(\.clips)
-            .filter { ids.contains($0.id) }
-            .map { FrameRange(start: $0.startFrame, end: $0.endFrame) }
-
-        let shiftingIds = Set(timeline.tracks.filter { t in
-            t.syncLocked || t.clips.contains { ids.contains($0.id) }
-        }.map(\.id))
-        for range in globalRemovedRanges {
-            if let reason = multicamManualRippleViolation(shiftingTrackIds: shiftingIds, atFrame: range.end) {
-                refuseRipple(reason: reason)
-                return
-            }
-        }
-
-        var shiftsByTrack: [Int: [ClipShift]] = [:]
-        var markerRanges: [[FrameRange]] = []
-        for ti in timeline.tracks.indices {
-            let track = timeline.tracks[ti]
-            let hasOwnRemovals = track.clips.contains { ids.contains($0.id) }
-            if hasOwnRemovals {
-                shiftsByTrack[ti] = RippleEngine.computeRippleShifts(clips: track.clips, removedIds: ids)
-                markerRanges.append(track.clips.filter { ids.contains($0.id) }.map {
-                    FrameRange(start: $0.startFrame, end: $0.endFrame)
-                })
-            } else if track.syncLocked {
-                shiftsByTrack[ti] = RippleEngine.computeRippleShiftsForRanges(
-                    clips: track.clips,
-                    removedRanges: globalRemovedRanges
-                )
-                if let reason = timeline.shiftRefusal(trackIndex: ti, shifts: shiftsByTrack[ti] ?? []) {
-                    refuseRipple(reason: reason)
-                    return
-                }
-                markerRanges.append(globalRemovedRanges)
-            }
-        }
-
-        withTimelineSwap(actionName: "Ripple Delete", refreshVisuals: false) {
-            removeClips(ids: ids)
-            for shifts in shiftsByTrack.values { applyShifts(shifts) }
-            applyRippledMarkers(RippleEngine.rippleMarkers(timeline.markers, closing: markerRanges))
+        var next = timeline
+        switch next.rippleDeleteClips(ids: ids, ripplingMarkers: rippleTimelineMarkers, groups: multicamGroups) {
+        case .refused(let reason):
+            refuseRipple(reason: reason)
+        case .nothingToDelete:
+            return
+        case .deleted:
+            if next.markers != timeline.markers { timelineMarkerPreview = nil }
+            selectedClipIds.subtract(ids)
+            withTimelineSwap(actionName: "Ripple Delete", refreshVisuals: false) { timeline = next }
         }
     }
 
@@ -253,42 +102,20 @@ extension EditorViewModel {
     }
 
     func rippleDeleteGapRefusal(_ gap: GapSelection) -> String? {
-        let gapShiftingIds = Set(timeline.tracks.indices
-            .filter { $0 == gap.trackIndex || timeline.tracks[$0].syncLocked }
-            .map { timeline.tracks[$0].id })
-        if let reason = multicamManualRippleViolation(shiftingTrackIds: gapShiftingIds, atFrame: gap.range.end) {
-            return reason
-        }
-        for ti in timeline.tracks.indices where ti != gap.trackIndex && timeline.tracks[ti].syncLocked {
-            let shifts = RippleEngine.computeRippleShiftsForRanges(
-                clips: timeline.tracks[ti].clips,
-                removedRanges: [gap.range]
-            )
-            if let reason = timeline.shiftRefusal(trackIndex: ti, shifts: shifts) { return reason }
-        }
-        return nil
+        timeline.rippleDeleteGapRefusal(gap, groups: multicamGroups)
     }
 
     func rippleDelete(gap: GapSelection) {
-        guard timeline.tracks.indices.contains(gap.trackIndex),
-              gap.range.length > 0 else { return }
-        guard !timeline.tracks[gap.trackIndex].clips.contains(where: {
-            $0.startFrame < gap.range.end && $0.endFrame > gap.range.start
-        }) else { selectedGap = nil; return }
-
-        if let reason = rippleDeleteGapRefusal(gap) {
+        var next = timeline
+        switch next.rippleDeleteGap(gap, ripplingMarkers: rippleTimelineMarkers, groups: multicamGroups) {
+        case .refused(let reason):
             refuseRipple(reason: reason)
             return
-        }
-
-        withTimelineSwap(actionName: "Ripple Delete") {
-            for ti in timeline.tracks.indices where ti == gap.trackIndex || timeline.tracks[ti].syncLocked {
-                applyShifts(RippleEngine.computeRippleShiftsForRanges(
-                    clips: timeline.tracks[ti].clips,
-                    removedRanges: [gap.range]
-                ))
-            }
-            applyRippledMarkers(RippleEngine.rippleMarkers(timeline.markers, closing: [[gap.range]]))
+        case .nothingToDelete:
+            break
+        case .deleted:
+            if next.markers != timeline.markers { timelineMarkerPreview = nil }
+            withTimelineSwap(actionName: "Ripple Delete") { timeline = next }
         }
         selectedGap = nil
     }

@@ -38,66 +38,24 @@ extension EditorViewModel {
             }
             let videoIdx = materializeTrackIndex(target: videoTarget, type: .video)
             let audioIdx = child.hasAudioClips ? resolveOrCreateAudioTrack(startFrame: startFrame, duration: duration) : nil
-            insertNestCarriers(for: child, start: startFrame, duration: duration, videoIdx: videoIdx, audioIdx: audioIdx)
+            timeline.insertNestCarriers(for: child, start: startFrame, duration: duration, videoIndex: videoIdx, audioIndex: audioIdx)
         }
         return true
     }
 
     func nestSelectedClips() {
         let ids = selectedClipIds
-        var lanes: [(index: Int, type: ClipType, clips: [Clip])] = []
-        for (i, track) in timeline.tracks.enumerated() {
-            let picked = track.clips.filter { ids.contains($0.id) }
-            if !picked.isEmpty { lanes.append((i, track.type, picked)) }
-        }
-        guard !lanes.isEmpty else { return }
-
-        let all = lanes.flatMap(\.clips)
-        let start = all.map(\.startFrame).min()!
-        let duration = all.map(\.endFrame).max()! - start
-
-        var child = Timeline(name: uniqueName({ "Nest \($0)" }, startingAt: 1))
-        child.fps = timeline.fps
-        child.width = timeline.width
-        child.height = timeline.height
-        child.settingsConfigured = timeline.settingsConfigured
-        child.tracks = lanes.map { lane in
-            Track(type: lane.type, clips: lane.clips.map { clip in
-                var c = clip
-                c.startFrame -= start
-                return c
-            })
-        }
-        child.regenerateIds()
+        var next = timeline
+        guard let nest = next.nestClips(ids: ids, childName: uniqueName({ "Nest \($0)" }, startingAt: 1)) else { return }
 
         undo.perform("Nest Clips") {
-            timelines.append(child)
-            registerRemoveUndo(for: child.id, actionName: "Nest Clips")
+            timelines.append(nest.child)
+            registerRemoveUndo(for: nest.child.id, actionName: "Nest Clips")
             selectedClipIds = []
-            withTimelineSwap(actionName: "Nest Clips") {
-                for i in timeline.tracks.indices {
-                    timeline.tracks[i].clips.removeAll { ids.contains($0.id) }
-                }
-                let span = start..<(start + duration)
-                var videoIdx = lanes.first { $0.type != .audio }?.index
-                var audioIdx = lanes.first { $0.type == .audio }?.index
-                if let vi = videoIdx, trackOverlaps(vi, span: span) {
-                    let inserted = insertTrack(at: vi, type: .video)
-                    videoIdx = inserted
-                    if let ai = audioIdx, ai >= inserted { audioIdx = ai + 1 }
-                }
-                if let ai = audioIdx, trackOverlaps(ai, span: span) {
-                    audioIdx = insertTrack(at: ai + 1, type: .audio)
-                }
-                let carriers = insertNestCarriers(
-                    for: child, start: start, duration: duration,
-                    videoIdx: videoIdx, audioIdx: audioIdx
-                )
-                pruneEmptyTracks()
-                selectedClipIds = carriers
-            }
-            openTimelineIds.append(child.id)
-            timelineTabRenameRequest = child.id
+            withTimelineSwap(actionName: "Nest Clips") { timeline = next }
+            selectedClipIds = nest.carrierIds
+            openTimelineIds.append(nest.child.id)
+            timelineTabRenameRequest = nest.child.id
             timelineTabBarExpandedOverride = true
         }
     }
@@ -162,10 +120,6 @@ extension EditorViewModel {
         }
     }
 
-    private func trackOverlaps(_ idx: Int, span: Range<Int>) -> Bool {
-        timeline.tracks[idx].clips.contains { $0.startFrame < span.upperBound && $0.endFrame > span.lowerBound }
-    }
-
     /// Group-level looks that have no per-clip equivalent after decompose.
     private func carrierHasGroupLook(_ clip: Clip, child: Timeline) -> Bool {
         clip.opacity != 1 || clip.crop != Crop() || clip.edgeRounding != 0 || clip.edgeSoftness != 0
@@ -174,42 +128,5 @@ extension EditorViewModel {
             || clip.opacityTrack != nil || clip.positionTrack != nil || clip.scaleTrack != nil
             || clip.rotationTrack != nil || clip.cropTrack != nil
             || clip.transform != fitTransform(sourceWidth: child.width, sourceHeight: child.height)
-    }
-
-    /// Inserts linked `.sequence` carrier clips on already-resolved tracks, clearing their span.
-    @discardableResult
-    private func insertNestCarriers(for child: Timeline, start: Int, duration: Int, videoIdx: Int?, audioIdx: Int?) -> Set<String> {
-        let linkGroupId = videoIdx != nil && audioIdx != nil ? UUID().uuidString : nil
-        var carrierIds: Set<String> = []
-        if let vi = videoIdx {
-            clearRegion(trackIndex: vi, start: start, end: start + duration, prune: false)
-            var clip = Clip(
-                mediaRef: child.id,
-                mediaType: .sequence,
-                sourceClipType: .sequence,
-                startFrame: start,
-                durationFrames: duration,
-                transform: fitTransform(sourceWidth: child.width, sourceHeight: child.height)
-            )
-            clip.linkGroupId = linkGroupId
-            timeline.tracks[vi].clips.append(clip)
-            sortClips(trackIndex: vi)
-            carrierIds.insert(clip.id)
-        }
-        if let ai = audioIdx {
-            clearRegion(trackIndex: ai, start: start, end: start + duration, prune: false)
-            var clip = Clip(
-                mediaRef: child.id,
-                mediaType: .audio,
-                sourceClipType: .sequence,
-                startFrame: start,
-                durationFrames: duration
-            )
-            clip.linkGroupId = linkGroupId
-            timeline.tracks[ai].clips.append(clip)
-            sortClips(trackIndex: ai)
-            carrierIds.insert(clip.id)
-        }
-        return carrierIds
     }
 }

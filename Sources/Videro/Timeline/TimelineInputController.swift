@@ -64,21 +64,9 @@ final class TimelineInputController {
                 right == .max ? editor.effectiveTrimEnd(for: clip) : right)
     }
 
-    /// Timeline-frame slip caps: the tightest source headroom across the clip
-    /// and (when linked) its partners, through each clip's own speed.
+    /// Timeline-frame slip caps: the tightest source headroom across the clip and (when linked) its partners.
     private func slipHeadroom(for clip: Clip, linked: Bool) -> (right: Int, left: Int) {
-        var clips = [clip]
-        if linked {
-            clips += editor.linkedPartnerIds(of: clip.id).compactMap { editor.clipFor(id: $0) }
-        }
-        var right = Int.max
-        var left = Int.max
-        for c in clips where editor.isSlipEligible(c) {
-            let speed = max(c.speed, 0.001)
-            right = min(right, Int((Double(c.trimStartFrame) / speed).rounded(.down)))
-            left = min(left, Int((Double(editor.effectiveTrimEnd(for: c)) / speed).rounded(.down)))
-        }
-        return (right == .max ? 0 : right, left == .max ? 0 : left)
+        editor.timeline.slipHeadroom(clipId: clip.id, propagateToLinked: linked, nestedTimeline: { editor.timeline(for: $0) })
     }
 
     /// Viewer two-up for a slip drag: the previewed in/out source frames of the

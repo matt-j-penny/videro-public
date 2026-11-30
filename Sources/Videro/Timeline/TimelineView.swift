@@ -591,7 +591,7 @@ final class TimelineView: NSView, NSPopoverDelegate {
         }()
 
         // Live ripple-trim layout: downstream clips shift while the edge is dragged.
-        let ripplePlan: EditorViewModel.RippleTrimPlan? = {
+        let ripplePlan: RippleTrimPlan? = {
             guard let (drag, isLeft) = trimDrag, drag.isRipple else { return nil }
             return editor.planRippleTrim(
                 clipId: drag.clipId, edge: isLeft ? .left : .right,
@@ -601,7 +601,7 @@ final class TimelineView: NSView, NSPopoverDelegate {
         let rippleShiftByClip: [String: Int] = ripplePlan.map {
             Dictionary(uniqueKeysWithValues: $0.shifts.map { ($0.clipId, $0.newStartFrame) })
         } ?? [:]
-        let rippleResizeByClip: [String: EditorViewModel.RippleTrimPlan.Resize] = ripplePlan.map {
+        let rippleResizeByClip: [String: RippleTrimPlan.Resize] = ripplePlan.map {
             Dictionary(uniqueKeysWithValues: $0.resizes.map { ($0.clipId, $0) })
         } ?? [:]
 

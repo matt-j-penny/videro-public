@@ -87,19 +87,14 @@ extension EditorViewModel {
     // MARK: - Speed
 
     func refusesMulticamRetime(clipIds: [String], quiet: Bool = false) -> Bool {
-        guard clipIds.contains(where: { clipFor(id: $0)?.multicamGroupId != nil }) else { return false }
-        if !quiet {
-            refuseWithToast("Can't change speed on a multicam clip — it would slip out of sync with the group.")
-        }
+        guard let reason = timeline.retimeRefusal(clipIds: clipIds) else { return false }
+        if !quiet { refuseWithToast(reason) }
         return true
     }
 
     /// `ids` plus the linked partners that must retime with them to stay in sync.
     func speedEditTargetIds(for ids: [String]) -> [String] {
-        let partners = timingPropagationPartners(of: Set(ids))
-            .filter { clipFor(id: $0)?.supportsRetiming == true }
-            .sorted()
-        return ids + partners
+        timeline.speedEditTargetIds(for: ids)
     }
 
     func applyClipSpeed(clipId: String, newSpeed: Double) {
@@ -120,9 +115,9 @@ extension EditorViewModel {
     func commitSpeedCurve(ids: [String], curve: SpeedCurve?) {
         let targets = speedEditTargetIds(for: ids).filter { clipFor(id: $0)?.supportsRetiming == true }
         guard !targets.isEmpty, !refusesMulticamRetime(clipIds: targets) else { return }
-        mutateClips(ids: Set(targets), actionName: curve == nil ? "Remove Speed Ramp" : "Speed Ramp") {
-            $0.speedCurve = curve
-        }
+        var next = timeline
+        next.setSpeedCurve(curve, clipIds: ids)
+        withTimelineSwap(actionName: curve == nil ? "Remove Speed Ramp" : "Speed Ramp") { timeline = next }
     }
 
     func commitClipSpeed(ids: [String], newSpeed: Double, ripple: Bool = true) {
@@ -161,35 +156,9 @@ extension EditorViewModel {
         notifyTimelineChanged(refreshVisuals: refreshVisuals)
     }
 
-    nonisolated static func retimedDurationFrames(durationFrames: Int, speed: Double, newSpeed: Double) -> Int {
-        max(1, Int((Double(durationFrames) * speed / newSpeed).rounded()))
-    }
-
     fileprivate func setClipSpeed(at loc: ClipLocation, newSpeed: Double, ripple: Bool = true) {
-        let ti = loc.trackIndex
-        let clip = timeline.tracks[ti].clips[loc.clipIndex]
-        let basis = dragBefore[clip.id] ?? clip
-        let newDuration = Self.retimedDurationFrames(
-            durationFrames: basis.durationFrames, speed: basis.speed, newSpeed: newSpeed)
-        let oldDuration = clip.durationFrames
-        let oldEnd = clip.endFrame
-
-        timeline.tracks[ti].clips[loc.clipIndex].speed = newSpeed
-        timeline.tracks[ti].clips[loc.clipIndex].durationFrames = newDuration
-        // Keyframe offsets are clip-relative, so retime them before the clamp drops them.
-        timeline.tracks[ti].clips[loc.clipIndex].rescaleWordTimings(from: oldDuration)
-        timeline.tracks[ti].clips[loc.clipIndex].rescaleKeyframes(by: Double(newDuration) / Double(oldDuration))
-        timeline.tracks[ti].clips[loc.clipIndex].clampKeyframesToDuration()
-        timeline.tracks[ti].clips[loc.clipIndex].clampFadesToDuration()
-
-        let rippleDelta = (clip.startFrame + newDuration) - oldEnd
-        if ripple, rippleDelta != 0 {
-            let chainIds = timeline.tracks[ti].contiguousClipIds(fromEnd: oldEnd, excludeId: clip.id)
-            for ci in timeline.tracks[ti].clips.indices where chainIds.contains(timeline.tracks[ti].clips[ci].id) {
-                timeline.tracks[ti].clips[ci].startFrame += rippleDelta
-            }
-        }
-        sortClips(trackIndex: ti)
+        let clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
+        timeline.retimeClip(id: clip.id, newSpeed: newSpeed, basis: dragBefore[clip.id], ripple: ripple)
         notifyTimelineChanged()
     }
 
@@ -586,25 +555,11 @@ extension EditorViewModel {
     }
 
     func trimStartToPlayhead() {
-        for id in selectedClipIds {
-            guard let loc = findClip(id: id) else { continue }
-            let clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
-            guard currentFrame > clip.startFrame && currentFrame < clip.endFrame else { continue }
-            let delta = currentFrame - clip.startFrame
-            let sourceDelta = Int((Double(delta) * clip.speed).rounded())
-            trimClips([(clipId: id, trimStartFrame: clip.trimStartFrame + sourceDelta, trimEndFrame: clip.trimEndFrame)])
-        }
+        trimClips(timeline.trimToPlayheadEdits(clipIds: selectedClipIds, frame: currentFrame, edge: .left))
     }
 
     func trimEndToPlayhead() {
-        for id in selectedClipIds {
-            guard let loc = findClip(id: id) else { continue }
-            let clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
-            guard currentFrame > clip.startFrame && currentFrame < clip.endFrame else { continue }
-            let delta = clip.endFrame - currentFrame
-            let sourceDelta = Int((Double(delta) * clip.speed).rounded())
-            trimClips([(clipId: id, trimStartFrame: clip.trimStartFrame, trimEndFrame: clip.trimEndFrame + sourceDelta)])
-        }
+        trimClips(timeline.trimToPlayheadEdits(clipIds: selectedClipIds, frame: currentFrame, edge: .right))
     }
 
     func deleteSelectedClips() {

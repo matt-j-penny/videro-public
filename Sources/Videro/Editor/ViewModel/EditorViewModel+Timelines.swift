@@ -129,12 +129,7 @@ extension EditorViewModel {
 
     @discardableResult
     func createTimeline(name: String? = nil, activate: Bool = true) -> String {
-        let active = timeline
-        var t = Timeline(name: name ?? nextTimelineName())
-        t.fps = active.fps
-        t.width = active.width
-        t.height = active.height
-        t.settingsConfigured = active.settingsConfigured
+        let t = timelines.newTimeline(name: name, matching: timeline)
         timelines.append(t)
         registerRemoveUndo(for: t.id, actionName: "New Timeline")
         if activate { activateTimeline(t.id) }
@@ -143,10 +138,7 @@ extension EditorViewModel {
 
     @discardableResult
     func duplicateTimeline(_ id: String, activate: Bool = true) -> String? {
-        guard var copy = timeline(for: id) else { return nil }
-        copy.id = UUID().uuidString
-        copy.name = duplicateName(for: copy.name)
-        copy.regenerateIds()
+        guard let copy = timelines.duplicate(of: id) else { return nil }
         timelines.append(copy)
         stashActiveViewState()
         liveViewStates[copy.id] = viewState(for: id)
@@ -271,32 +263,7 @@ extension EditorViewModel {
 
     // MARK: - Naming
 
-    func nextTimelineName() -> String {
-        uniqueName({ "Timeline \($0)" }, startingAt: timelines.count + 1)
-    }
-
-    private func duplicateName(for name: String) -> String {
-        uniqueName({ $0 == 1 ? "\(name) copy" : "\(name) copy \($0)" }, startingAt: 1)
-    }
-
     func uniqueName(_ candidate: (Int) -> String, startingAt start: Int) -> String {
-        let used = Set(timelines.map(\.name))
-        var n = start
-        while used.contains(candidate(n)) { n += 1 }
-        return candidate(n)
-    }
-}
-
-extension Timeline {
-    /// Fresh track/clip/group ids for a duplicated timeline so ids stay unique project-wide.
-    mutating func regenerateIds() {
-        var groups: [String: String] = [:]
-        for ti in tracks.indices {
-            tracks[ti].id = UUID().uuidString
-            for ci in tracks[ti].clips.indices {
-                tracks[ti].clips[ci].freshenIds(groups: &groups)
-            }
-        }
-        for i in markers.indices { markers[i].id = UUID().uuidString }
+        timelines.uniqueTimelineName(candidate, startingAt: start)
     }
 }

@@ -17,38 +17,14 @@ extension EditorViewModel {
     }
 
     func selectForward(from clipId: String, scope: SelectForwardScope) {
-        guard let anchorLoc = findClip(id: clipId) else { return }
-        let anchorClip = timeline.tracks[anchorLoc.trackIndex].clips[anchorLoc.clipIndex]
-        var ids: Set<String> = []
-
-        for (trackIndex, track) in timeline.tracks.enumerated() {
-            guard scope == .allTracks || trackIndex == anchorLoc.trackIndex else { continue }
-            for clip in track.clips where clip.startFrame >= anchorClip.startFrame {
-                ids.insert(clip.id)
-            }
-        }
-
-        selectedClipIds = expandToLinkGroup(ids)
+        guard timeline.location(ofClip: clipId) != nil else { return }
+        selectedClipIds = timeline.forwardSelection(from: clipId, allTracks: scope == .allTracks)
         selectedGap = nil
         selectedTimelineRange = nil
         selectedTimelineMarkerIds = []
     }
 
     private func forwardSelectionAnchorId() -> String? {
-        timeline.tracks.enumerated()
-            .flatMap { trackIndex, track in
-                track.clips
-                    .filter { selectedClipIds.contains($0.id) }
-                    .map { (trackIndex: trackIndex, clip: $0) }
-            }
-            .sorted {
-                if $0.clip.startFrame == $1.clip.startFrame {
-                    return $0.trackIndex < $1.trackIndex
-                }
-                return $0.clip.startFrame < $1.clip.startFrame
-            }
-            .first?
-            .clip
-            .id
+        timeline.forwardSelectionAnchor(in: selectedClipIds)
     }
 }
