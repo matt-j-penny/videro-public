@@ -51,10 +51,6 @@
 			<true/>
 		</dict>
 	</array>
-	<key>NSCameraUsageDescription</key>
-	<string>Videro records your camera when you include it in a recording.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Videro records your microphone when you include it in a recording or dictate a voice marker.</string>
 	<key>CFBundleExecutable</key>
 	<string>Videro</string>
 	<key>CFBundleIconFile</key>
@@ -66,13 +62,17 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.6.0</string>
+	<string>0.6.1</string>
 	<key>CFBundleVersion</key>
-	<string>6</string>
+	<string>7</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Videro records your camera when you include it in a recording.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Videro records your microphone when you include it in a recording or dictate a voice marker.</string>
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>
