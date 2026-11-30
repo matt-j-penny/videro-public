@@ -61,7 +61,7 @@ struct SourceTimecodeReaderTests {
         // at NTSC rates is DF and Resolve conforms on that reading; honoring the flag byte declared
         // an NDF origin ~0.9s off and Resolve dropped the media as out of range.
         let data = rtmdFile(timescale: 60000, delta: 1001, hh: 0, mm: 14, ss: 44, drop: 0, ff: 0)
-        let tc = SourceTimingReader.rtmdTimecode(data)
+        let tc = SourceTimecode.rtmd(in: data)
         let raw = (14 * 60 + 44) * 60 - 4 * (14 - 1)   // 4 dropped per non-tenth minute @ 60
         #expect(tc == SourceTimecode(frame: raw, quanta: 60, dropFrame: true,
                                      tick: .init(num: 1001, den: 60000)))
@@ -70,7 +70,7 @@ struct SourceTimecodeReaderTests {
     @Test func integerRateRtmdHonorsClearDropFlag() {
         // A true 60p (non-NTSC) track stays NDF when the flag byte is clear.
         let data = rtmdFile(timescale: 60000, delta: 1000, hh: 1, mm: 2, ss: 3, drop: 0, ff: 4)
-        let tc = SourceTimingReader.rtmdTimecode(data)
+        let tc = SourceTimecode.rtmd(in: data)
         #expect(tc == SourceTimecode(frame: (3600 + 120 + 3) * 60 + 4, quanta: 60, dropFrame: false,
                                      tick: .init(num: 1000, den: 60000)))
     }
@@ -79,25 +79,25 @@ struct SourceTimecodeReaderTests {
         // 14:34:12;58 @ 59.94 DF (the reporter's Sony time-of-day TC). Display TC skips 4 frame
         // numbers per non-tenth minute, so the raw count is lower than hh*3600... arithmetic.
         let data = rtmdFile(timescale: 60000, delta: 1001, hh: 14, mm: 34, ss: 12, drop: 1, ff: 58)
-        let tc = SourceTimingReader.rtmdTimecode(data)
+        let tc = SourceTimecode.rtmd(in: data)
         let unwrapped = try! #require(tc)
         #expect(unwrapped.quanta == 60)
         #expect(unwrapped.dropFrame)
         // Round-trips through the DF formatter back to the display value.
-        #expect(XMLExporter.formatTimecode(frame: unwrapped.frame, fps: 60, dropFrame: true) == "14;34;12;58")
+        #expect(XMEMLDocument.formatTimecode(frame: unwrapped.frame, fps: 60, dropFrame: true) == "14;34;12;58")
     }
 
     @Test func rtmdRejectsInvalidFields() {
         // A frame count ≥ quanta means we mis-parsed; don't fabricate a timecode from it.
         let data = rtmdFile(timescale: 30000, delta: 1001, hh: 0, mm: 0, ss: 1, drop: 0, ff: 77)
-        #expect(SourceTimingReader.rtmdTimecode(data) == nil)
+        #expect(SourceTimecode.rtmd(in: data) == nil)
     }
 
     @Test func fileWithoutRtmdTrackReturnsNil() {
         let moov = box("moov", box("trak", box("mdia", Data())))
-        #expect(SourceTimingReader.rtmdTimecode(moov + box("mdat", Data())) == nil)
-        #expect(SourceTimingReader.rtmdTimecode(Data("RIFFxxxxWAVE".utf8)) == nil)
-        #expect(SourceTimingReader.rtmdTimecode(Data()) == nil)
+        #expect(SourceTimecode.rtmd(in: moov + box("mdat", Data())) == nil)
+        #expect(SourceTimecode.rtmd(in: Data("RIFFxxxxWAVE".utf8)) == nil)
+        #expect(SourceTimecode.rtmd(in: Data()) == nil)
     }
 
     // MARK: - BWF / bext
@@ -129,27 +129,27 @@ struct SourceTimecodeReaderTests {
     @Test func bwfTimeReferenceBecomesSampleTimecode() {
         // The reporter's music master: TimeReference 01:00:00:00 at 48k.
         let data = bwfFile(sampleRate: 48000, timeReference: 172_800_000)
-        let tc = SourceTimingReader.bwfTimecode(data)
+        let tc = SourceTimecode.bwf(in: data)
         #expect(tc == SourceTimecode(frame: 172_800_000, quanta: 48000, dropFrame: false))
         #expect(tc?.seconds == 3600)
     }
 
     @Test func rf64MagicIsAccepted() {
         let data = bwfFile(magic: "RF64", sampleRate: 48000, timeReference: 2_529_397_698)
-        #expect(SourceTimingReader.bwfTimecode(data)?.seconds == 2_529_397_698.0 / 48000.0)
+        #expect(SourceTimecode.bwf(in: data)?.seconds == 2_529_397_698.0 / 48000.0)
     }
 
     @Test func zeroTimeReferenceAndNonWavReturnNil() {
-        #expect(SourceTimingReader.bwfTimecode(bwfFile(sampleRate: 48000, timeReference: 0)) == nil)
-        #expect(SourceTimingReader.bwfTimecode(Data("RIFFxxxxAVI ".utf8)) == nil)
-        #expect(SourceTimingReader.bwfTimecode(Data()) == nil)
+        #expect(SourceTimecode.bwf(in: bwfFile(sampleRate: 48000, timeReference: 0)) == nil)
+        #expect(SourceTimecode.bwf(in: Data("RIFFxxxxAVI ".utf8)) == nil)
+        #expect(SourceTimecode.bwf(in: Data()) == nil)
     }
 
     @Test func wavWithoutBextReturnsNil() {
         var fmt = Data([1, 0, 2, 0]) + u32le(48000) + Data(count: 8)
         let body = Data("WAVE".utf8) + chunk("fmt ", fmt) + chunk("data", Data(count: 16))
         fmt = Data()
-        #expect(SourceTimingReader.bwfTimecode(chunk("RIFF", body)) == nil)
+        #expect(SourceTimecode.bwf(in: chunk("RIFF", body)) == nil)
     }
 
     private func u32le(_ v: UInt32) -> Data {
@@ -162,7 +162,7 @@ struct SourceTimecodeReaderTests {
     @Test func sampleBasedTimecodeRescalesToVideoRate() {
         // BWF 1h @ 48k against a 25fps element → frame 90000, not a 48000fps timecode.
         let source = SourceTimecode(frame: 172_800_000, quanta: 48000, dropFrame: false)
-        let tc = XMLExporter.timecodeTags(source: source, videoTimebase: 25, videoNtsc: false)
+        let tc = XMEMLDocument.timecodeTags(source: source, videoTimebase: 25, videoNtsc: false)
         #expect(tc.base == 25)
         #expect(tc.frame == 90000)
         #expect(tc.string == "01:00:00:00")
@@ -171,7 +171,7 @@ struct SourceTimecodeReaderTests {
     @Test func sampleBasedTimecodeAgainstNtscRate() {
         // 3600s of wall clock at 29.97: raw frame count = 3600 * 29.97 ≈ 107892.
         let source = SourceTimecode(frame: 172_800_000, quanta: 48000, dropFrame: false)
-        let tc = XMLExporter.timecodeTags(source: source, videoTimebase: 30, videoNtsc: true)
+        let tc = XMEMLDocument.timecodeTags(source: source, videoTimebase: 30, videoNtsc: true)
         #expect(tc.base == 30)
         #expect(tc.dropFrame)
         #expect(tc.frame == 107892)

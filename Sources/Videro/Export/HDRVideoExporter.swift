@@ -8,8 +8,6 @@ enum HDRVideoExporter {
     static let sdrWorkingSpace = CGColorSpace(name: CGColorSpace.itur_709)
         ?? CGColorSpaceCreateDeviceRGB()
 
-    enum Transfer { case hlg, pq }
-
     struct HDRExportError: LocalizedError {
         let reason: String
         var errorDescription: String? { "HDR export failed: \(reason)" }
@@ -19,7 +17,7 @@ enum HDRVideoExporter {
 
     static let pixelFormat = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
 
-    static func colorProperties(_ transfer: Transfer) -> [String: Any] {
+    static func colorProperties(_ transfer: HDRTransfer) -> [String: Any] {
         [
             AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_2020,
             AVVideoTransferFunctionKey: transfer == .hlg
@@ -29,7 +27,7 @@ enum HDRVideoExporter {
         ]
     }
 
-    static func videoWriterSettings(size: CGSize, transfer: Transfer) -> [String: Any] {
+    static func videoWriterSettings(size: CGSize, transfer: HDRTransfer) -> [String: Any] {
         [
             AVVideoCodecKey: AVVideoCodecType.hevc,
             AVVideoWidthKey: Int(size.width),
@@ -56,7 +54,7 @@ enum HDRVideoExporter {
     static func export(
         _ inputs: Inputs,
         renderSize: CGSize,
-        transfer: Transfer = .hlg,
+        transfer: HDRTransfer = .hlg,
         fileType: AVFileType = .mov,
         to outputURL: URL,
         onProgress: (@Sendable (Double) -> Void)? = nil

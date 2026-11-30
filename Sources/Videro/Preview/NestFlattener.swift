@@ -3,7 +3,7 @@ import Foundation
 
 /// Expands a nest carrier one level: child clips remapped into parent frames.
 enum NestFlattener {
-    static let maxDepth = 8
+    static let maxDepth = Timeline.maxNestDepth
 
     struct Flattened: Sendable {
         /// Child visual tracks, child track order preserved (text clips included).

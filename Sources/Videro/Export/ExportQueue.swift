@@ -5,32 +5,6 @@ enum ExportJobSource: String, Sendable {
     case agent
 }
 
-enum ExportJobStatus: String, Sendable {
-    case waiting = "queued"
-    case preparing
-    case exporting = "rendering"
-    case canceling
-    case completed
-    case failed
-    case canceled
-
-    var isRunning: Bool {
-        switch self {
-        case .preparing, .exporting, .canceling: true
-        default: false
-        }
-    }
-
-    var isFinished: Bool {
-        switch self {
-        case .completed, .failed, .canceled: true
-        default: false
-        }
-    }
-
-    var isPending: Bool { self == .waiting || isRunning }
-}
-
 struct ExportJob: Identifiable, Sendable {
     let id: UUID
     let projectID: String

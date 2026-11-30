@@ -2,40 +2,54 @@ import Foundation
 
 /// Writes a self-contained `.videro` package: every resolvable media reference is copied
 /// into the new bundle's `media/` directory and rewritten to a project-relative source
-enum VideroProjectExporter {
+public enum VideroProjectExporter {
 
-    struct Report: Equatable, Sendable {
+    public struct Report: Codable, Equatable, Sendable {
         /// Entry ids that were `.external` and are now bundled.
-        var collected: [String] = []
+        public var collected: [String] = []
         /// Already-internal media files copied across.
-        var copiedInternal: Int = 0
+        public var copiedInternal: Int = 0
         /// Entries whose source file couldn't be found, so they couldn't be included.
-        var missing: [Missing] = []
+        public var missing: [Missing] = []
         /// Total bytes copied into the new bundle.
-        var totalBytes: Int64 = 0
+        public var totalBytes: Int64 = 0
 
-        struct Missing: Equatable, Sendable { var id: String; var name: String }
+        public init() {}
 
-        var warnings: [String] {
+        public struct Missing: Codable, Equatable, Sendable {
+            public var id: String
+            public var name: String
+
+            public init(id: String, name: String) {
+                self.id = id
+                self.name = name
+            }
+        }
+
+        public var warnings: [String] {
             guard !missing.isEmpty else { return [] }
             let files = missing.count == 1 ? "media file was" : "media files were"
             return ["\(missing.count) \(files) missing and could not be included."]
         }
     }
 
+    /// The staging folder is created beside `destURL`; `onStaging` names it before anything is written,
+    /// so a host that kills the export can remove it.
     @discardableResult
-    static func export(
+    public static func export(
         projectFile: ProjectFile,
         manifest: MediaManifest,
         sourceProjectURL: URL?,
         to destURL: URL,
-        progress: (@Sendable (Double) -> Void)? = nil
+        progress: (@Sendable (Double) -> Void)? = nil,
+        onStaging: (URL) -> Void = { _ in }
     ) throws -> Report {
         let fm = FileManager.default
         let parent = destURL.deletingLastPathComponent()
         try fm.createDirectory(at: parent, withIntermediateDirectories: true)
         let staging = parent.appendingPathComponent(".videro-export-\(UUID().uuidString).partial", isDirectory: true)
-        let mediaDir = staging.appendingPathComponent(Project.mediaDirectoryName, isDirectory: true)
+        let mediaDir = staging.appendingPathComponent(ProjectPackage.mediaDirectoryName, isDirectory: true)
+        onStaging(staging)
         try fm.createDirectory(at: mediaDir, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: staging) }
 
@@ -62,7 +76,7 @@ enum VideroProjectExporter {
             } else {
                 let dest = uniqueURL(in: mediaDir, preferredName: filename(for: entry, sourceURL: srcURL), fm: fm)
                 try copyFile(from: srcURL, to: dest, fm: fm)
-                relativePath = "\(Project.mediaDirectoryName)/\(dest.lastPathComponent)"
+                relativePath = "\(ProjectPackage.mediaDirectoryName)/\(dest.lastPathComponent)"
                 relativePathBySource[key] = relativePath
                 report.totalBytes += fileSize(dest, fm: fm)
                 if case .project = entry.source { report.copiedInternal += 1 }
@@ -85,7 +99,7 @@ enum VideroProjectExporter {
         // Carry across non-media bundle contents (thumbnail, chat history) when present.
         if let sourceProjectURL {
             try Task.checkCancellation()
-            copyIfPresent(Project.thumbnailFilename, from: sourceProjectURL, to: staging, fm: fm)
+            copyIfPresent(ProjectEntry.thumbnailFilename, from: sourceProjectURL, to: staging, fm: fm)
             copyIfPresent(ChatSessionStore.dirName, from: sourceProjectURL, to: staging, fm: fm)
         }
 
@@ -153,6 +167,6 @@ enum VideroProjectExporter {
     }
 
     private static func fileSize(_ url: URL, fm: FileManager) -> Int64 {
-        Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        ((try? fm.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value ?? 0
     }
 }

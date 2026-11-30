@@ -1,64 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum ExportDestination: String, CaseIterable, Identifiable {
-    case video = "Video"
-    case timeline = "Timeline"
-    case videroProject = "Videro Project"
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .video: L10n.key("Video")
-        case .timeline: L10n.key("Timeline")
-        case .videroProject: L10n.key("Videro Project")
-        }
-    }
-}
-
-enum TimelineExportFormat: String, CaseIterable, Identifiable {
-    case xmeml = "XMEML"
-    case fcpxml = "FCPXML"
-
-    var id: String { rawValue }
-
-    var exportFormat: ExportFormat {
-        switch self {
-        case .xmeml: .xml
-        case .fcpxml: .fcpxml
-        }
-    }
-
-    var extensionLabel: String {
-        switch self {
-        case .xmeml: ".xml"
-        case .fcpxml: ".fcpxml"
-        }
-    }
-
-    var versionLabel: String {
-        switch self {
-        case .xmeml: "v4"
-        case .fcpxml: ""   // user-selectable; shown via the version picker
-        }
-    }
-
-    var summary: String {
-        switch self {
-        case .xmeml: L10n.key("Older interchange format, best when Premiere Pro is the destination. Supports basic edits and keyframes, but not text, color, effects, edge softness, or edge rounding.")
-        case .fcpxml: L10n.key("Newer timeline format with better support for DaVinci Resolve and Final Cut Pro. Supports basic edits, keyframes, and text, but not color, effects, edge softness, or edge rounding.")
-        }
-    }
-
-    var compatibilityLabel: String {
-        switch self {
-        case .xmeml: "Premiere Pro and DaVinci Resolve"
-        case .fcpxml: "DaVinci Resolve and Final Cut Pro"
-        }
-    }
-}
-
 struct ExportView: View {
     @Environment(EditorViewModel.self) var editor
     @State private var exportQueue = ExportQueue.shared
@@ -609,17 +551,8 @@ struct ExportView: View {
 
     private var estimatedFileSize: String {
         let seconds = Double(exportTimeline.totalFrames) / Double(max(1, exportTimeline.fps))
-        // Bitrate scales with output pixel area, so any resolution (incl. 2K / native) is covered.
         let out = resolution.renderSize(for: CGSize(width: exportTimeline.width, height: exportTimeline.height))
-        let megapixels = Double(out.width * out.height) / 1_000_000
-        let bytesPerSecPerMP: Double = switch codec {
-        case .h264:   0.63e6
-        case .h265:   0.32e6
-        case .prores: 9.0e6
-        case .hdr:    0.45e6
-        }
-        let bytesPerSec = bytesPerSecPerMP * max(0.1, megapixels)
-        return ByteCountFormatter.string(fromByteCount: Int64(bytesPerSec * seconds), countStyle: .file)
+        return ByteCountFormatter.string(fromByteCount: codec.estimatedBytes(seconds: seconds, renderSize: out), countStyle: .file)
     }
 
     private var exportFormat: ExportFormat {

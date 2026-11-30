@@ -200,11 +200,7 @@ final class ExportService {
             resolution: resolution,
             context: analyticsContext
         )
-        // An HDR timeline delivers H.265 as HDR; the dedicated HDR format follows the timeline, HLG by default.
-        let hdrTransfer: HDRVideoExporter.Transfer? = format.isHDR
-            ? (timeline.outputColorSpace.hdrTransfer ?? .hlg)
-            : (format == .h265 ? timeline.outputColorSpace.hdrTransfer : nil)
-        if let hdrTransfer {
+        if let hdrTransfer = format.hdrTransfer(for: timeline.outputColorSpace) {
             videoAnalytics.begin()
             await exportHDR(
                 transfer: hdrTransfer,
@@ -431,7 +427,7 @@ final class ExportService {
 
     /// Encode HEVC Main10 HDR; `HDRVideoExporter` converts the composition's SDR 709 frames to HLG or PQ.
     private func exportHDR(
-        transfer: HDRVideoExporter.Transfer,
+        transfer: HDRTransfer,
         fileType: AVFileType,
         timeline: Timeline,
         resolver: MediaResolver,

@@ -1,6 +1,9 @@
 import Foundation
 
 extension Timeline {
+    /// How deep nested timelines render and export; deeper nests are dropped.
+    public static let maxNestDepth = 8
+
     /// Whether nesting `childId` into `hostId` would make a timeline contain itself.
     public static func nestingCreatesCycle(child childId: String, host hostId: String, resolve: (String) -> Timeline?) -> Bool {
         if childId == hostId { return true }

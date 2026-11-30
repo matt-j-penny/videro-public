@@ -827,7 +827,7 @@ struct XMEMLNestExportTests {
 
     private func render(_ parent: Timeline, timelines: [Timeline], resolver: MediaResolver) -> String {
         let byId = Dictionary(uniqueKeysWithValues: timelines.map { ($0.id, $0) })
-        return XMLExporter.render(timeline: parent, resolver: resolver, resolveTimeline: { byId[$0] })
+        return XMEMLDocument.render(timeline: parent, media: resolver.exportMediaLibrary(), resolveTimeline: { byId[$0] })
     }
 
     @Test func nestEmitsInlineSequenceInsideClipitem() throws {
@@ -958,7 +958,7 @@ extension XMLExporterTests {
         timeline.width = 1920
         timeline.height = 1080
 
-        let xml = XMLExporter.render(timeline: timeline, resolver: resolver)
+        let xml = XMEMLDocument.render(timeline: timeline, media: resolver.exportMediaLibrary())
 
         // clipitem rate = file rate; in/out/duration in 29.97-frame units; start/end stay timeline frames.
         #expect(xml.contains("<in>120</in>"))
@@ -975,7 +975,7 @@ extension XMLExporterTests {
         let clip = Fixtures.clip(id: "c", mediaRef: "same", start: 0, duration: 30, trimStart: 12)
         let timeline = Fixtures.timeline(tracks: [Fixtures.videoTrack(clips: [clip])])
 
-        let xml = XMLExporter.render(timeline: timeline, resolver: resolver)
+        let xml = XMEMLDocument.render(timeline: timeline, media: resolver.exportMediaLibrary())
 
         #expect(xml.contains("<in>12</in>"))
         #expect(xml.contains("<out>42</out>"))
