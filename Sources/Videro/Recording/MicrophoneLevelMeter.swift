@@ -5,8 +5,7 @@ import SwiftUI
 
 /// A rolling bar display of one microphone's input level, for checking the microphone works before recording.
 struct MicrophoneLevelMeter: View {
-    let deviceID: String?
-    @State private var monitor = MicrophoneLevelMonitor()
+    let monitor: MicrophoneLevelMonitor
 
     var body: some View {
         HStack(alignment: .center, spacing: AppTheme.Spacing.xxs) {
@@ -25,11 +24,10 @@ struct MicrophoneLevelMeter: View {
         .frame(height: AppTheme.ComponentSize.recordingMeterHeight)
         .frame(maxWidth: .infinity, alignment: .trailing)
         .accessibilityLabel(L10n.string("Microphone Level"))
-        .task(id: deviceID) { monitor.monitor(deviceID: deviceID) }
-        .onDisappear { monitor.monitor(deviceID: nil) }
     }
 }
 
+/// Runs the setup panel's microphone check. The recording controller owns it so a take can release the microphone first.
 @MainActor @Observable
 final class MicrophoneLevelMonitor {
     static let barCount = 32
@@ -63,28 +61,45 @@ final class MicrophoneLevelMonitor {
                 guard await AVCaptureDevice.requestAccess(for: .audio) else { return }
             }
             guard !Task.isCancelled else { return }
+            queue.async { Self.configure(capture.session, deviceID: deviceID, output: output) }
+        }
+    }
+
+    /// Returns once the microphone is released. Work queued before it runs first, so nothing restarts the session after.
+    func stop() async {
+        deviceID = nil
+        task?.cancel()
+        task = nil
+        output = nil
+        levels = [Float](repeating: 0, count: Self.barCount)
+        let capture = capture
+        await withCheckedContinuation { continuation in
             queue.async {
-                let session = capture.session
-                session.beginConfiguration()
-                session.inputs.forEach(session.removeInput)
-                session.outputs.forEach(session.removeOutput)
-                if let deviceID, let output,
-                   let device = AVCaptureDevice(uniqueID: deviceID),
-                   let input = try? AVCaptureDeviceInput(device: device) {
-                    let audioOutput = AVCaptureAudioDataOutput()
-                    audioOutput.setSampleBufferDelegate(output, queue: output.queue)
-                    if session.canAddInput(input), session.canAddOutput(audioOutput) {
-                        session.addInput(input)
-                        session.addOutput(audioOutput)
-                    }
-                }
-                session.commitConfiguration()
-                if session.inputs.isEmpty {
-                    session.stopRunning()
-                } else if !session.isRunning {
-                    session.startRunning()
-                }
+                Self.configure(capture.session, deviceID: nil, output: nil)
+                continuation.resume()
             }
+        }
+    }
+
+    private nonisolated static func configure(_ session: AVCaptureSession, deviceID: String?, output: MicrophoneLevelOutput?) {
+        session.beginConfiguration()
+        session.inputs.forEach(session.removeInput)
+        session.outputs.forEach(session.removeOutput)
+        if let deviceID, let output,
+           let device = AVCaptureDevice(uniqueID: deviceID),
+           let input = try? AVCaptureDeviceInput(device: device) {
+            let audioOutput = AVCaptureAudioDataOutput()
+            audioOutput.setSampleBufferDelegate(output, queue: output.queue)
+            if session.canAddInput(input), session.canAddOutput(audioOutput) {
+                session.addInput(input)
+                session.addOutput(audioOutput)
+            }
+        }
+        session.commitConfiguration()
+        if session.inputs.isEmpty {
+            session.stopRunning()
+        } else if !session.isRunning {
+            session.startRunning()
         }
     }
 

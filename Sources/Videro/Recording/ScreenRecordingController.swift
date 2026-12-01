@@ -28,6 +28,18 @@ struct RecordingPlan: Equatable, Sendable {
     var recordsSystemAudio: Bool { recordsScreen && capturesSystemAudio }
 }
 
+/// Why the chosen microphone can't be recorded. A take goes ahead without it rather than not starting.
+enum RecordingMicrophoneProblem: String, Equatable, Sendable {
+    case notConnected
+    case accessDenied
+
+    /// The shared rule for the setup panel and the start of a take: a chosen microphone missing from `available`.
+    static func connection(of microphoneID: String?, among available: [RecordingDevice]) -> RecordingMicrophoneProblem? {
+        guard let microphoneID, !available.contains(where: { $0.id == microphoneID }) else { return nil }
+        return .notConnected
+    }
+}
+
 /// Owns one editor's recording from setup and source selection to the finished media assets.
 @MainActor @Observable
 final class ScreenRecordingController: NSObject {
@@ -46,6 +58,14 @@ final class ScreenRecordingController: NSObject {
         static let cameraQuality = "recording.cameraQuality"
         static let microphoneID = "recording.microphoneID"
         static let capturesSystemAudio = "recording.capturesSystemAudio"
+    }
+
+    private enum RecordingFileError: LocalizedError {
+        case unfinished
+
+        var errorDescription: String? {
+            "A recorded file couldn't be finished."
+        }
     }
 
     private enum StopReason {
@@ -78,21 +98,35 @@ final class ScreenRecordingController: NSObject {
     }
 
     private(set) var state: State = .idle
-    var isSetupPresented = false
+    var isSetupPresented = false {
+        didSet {
+            guard isSetupPresented != oldValue else { return }
+            if isSetupPresented {
+                monitorDevices()
+            } else {
+                Task { await stopMonitoringDevices() }
+            }
+        }
+    }
     private(set) var cameras: [RecordingDevice] = []
     private(set) var microphones: [RecordingDevice] = []
+    private(set) var hasLoadedDevices = false
     private(set) var cameraResolutions: [CameraResolution] = []
     private(set) var freeSpaceBytes: Int64?
     /// The display or window chosen for the next take. It is kept between takes until it stops being recordable.
     private(set) var screenSource: ScreenRecordingSource?
 
     var mode: RecordingMode {
-        didSet { defaults.set(mode.rawValue, forKey: DefaultsKey.mode) }
+        didSet {
+            defaults.set(mode.rawValue, forKey: DefaultsKey.mode)
+            monitorDevices()
+        }
     }
     var cameraID: String? {
         didSet {
             defaults.set(cameraID, forKey: DefaultsKey.cameraID)
             if cameraID != oldValue { refreshCameraResolutions() }
+            monitorDevices()
         }
     }
     var cameraQuality: CameraQuality {
@@ -100,7 +134,10 @@ final class ScreenRecordingController: NSObject {
     }
     /// `nil` leaves the microphone out of the recording.
     var microphoneID: String? {
-        didSet { defaults.set(microphoneID, forKey: DefaultsKey.microphoneID) }
+        didSet {
+            defaults.set(microphoneID, forKey: DefaultsKey.microphoneID)
+            monitorDevices()
+        }
     }
     var capturesSystemAudio: Bool {
         didSet { defaults.set(capturesSystemAudio, forKey: DefaultsKey.capturesSystemAudio) }
@@ -114,6 +151,9 @@ final class ScreenRecordingController: NSObject {
     @ObservationIgnored private var freeSpaceTask: Task<Void, Never>?
     @ObservationIgnored private var statusItem: NSStatusItem?
     @ObservationIgnored private let overlayPanels = RecordingOverlayPanels()
+    /// The setup panel's live checks. Only this controller starts them, so a take can stop them before taking the devices.
+    let cameraPreview = CameraPreviewMonitor()
+    let microphoneLevels = MicrophoneLevelMonitor()
 
     /// The system picker and the menu bar item are app-wide, so only one editor records at a time.
     private static weak var active: ScreenRecordingController?
@@ -148,6 +188,12 @@ final class ScreenRecordingController: NSObject {
         cameraQuality.effective(for: cameraResolutions)
     }
 
+    /// Shown in the setup panel before a take that would go ahead without the chosen microphone.
+    var microphoneProblem: RecordingMicrophoneProblem? {
+        guard hasLoadedDevices else { return nil }
+        return RecordingMicrophoneProblem.connection(of: microphoneID, among: microphones)
+    }
+
     /// A take is in progress, whether running or paused.
     var isRecording: Bool {
         switch state {
@@ -177,12 +223,26 @@ final class ScreenRecordingController: NSObject {
             async let freeSpace = RecordingDevice.freeSpace(onVolumesOf: volumes)
             self.cameras = await cameras
             self.microphones = await microphones
+            hasLoadedDevices = true
             freeSpaceBytes = await freeSpace
             if cameraID == nil || !self.cameras.contains(where: { $0.id == cameraID }) {
                 cameraID = self.cameras.first?.id ?? cameraID
             }
             refreshCameraResolutions()
         }
+    }
+
+    /// Points the setup panel's camera preview and microphone meter at the chosen devices while the panel is open.
+    private func monitorDevices() {
+        guard isSetupPresented, state == .idle else { return }
+        cameraPreview.show(deviceID: mode.includesCamera ? cameraID : nil)
+        microphoneLevels.monitor(deviceID: microphoneID)
+    }
+
+    /// A camera opened by two sessions starves the recording one, so a take waits for this before it starts.
+    private func stopMonitoringDevices() async {
+        await cameraPreview.stop()
+        await microphoneLevels.stop()
     }
 
     private func refreshCameraResolutions() {
@@ -241,6 +301,7 @@ final class ScreenRecordingController: NSObject {
             camera: plan.activeCameraID == nil ? nil : plan.cameraQuality.resolution
         )
         task = Task { [weak self] in
+            await self?.stopMonitoringDevices()
             if let freeSpace = await RecordingDevice.freeSpace(onVolumesOf: volumes),
                freeSpace < minimumFreeSpace {
                 guard let self, state == .preparing else { return }
@@ -249,14 +310,21 @@ final class ScreenRecordingController: NSObject {
                 reset()
                 return
             }
-            let refusal = await Self.deviceRefusal(cameraID: plan.activeCameraID, microphoneID: plan.microphoneID)
+            let refusal = await Self.cameraRefusal(cameraID: plan.activeCameraID)
+            let microphoneProblem = await Self.microphoneProblem(microphoneID: plan.microphoneID)
             guard let self, !Task.isCancelled, state == .preparing else { return }
             if let refusal {
                 self.editor?.refuseWithToast(refusal)
                 reset()
-            } else {
-                begin(plan, source: source, minimumFreeSpace: minimumFreeSpace)
+                return
             }
+            var plan = plan
+            if let microphoneProblem {
+                Log.recording.warning("recording without microphone: \(microphoneProblem.rawValue)")
+                plan.microphoneID = nil
+                self.editor?.mediaPanelToast = MediaPanelToast(message: Self.message(for: microphoneProblem))
+            }
+            begin(plan, source: source, minimumFreeSpace: minimumFreeSpace)
         }
     }
 
@@ -280,24 +348,32 @@ final class ScreenRecordingController: NSObject {
         if state == .idle { isSetupPresented = true }
     }
 
-    private static func deviceRefusal(cameraID: String?, microphoneID: String?) async -> String? {
-        if let cameraID {
-            guard await RecordingDevice.cameras().contains(where: { $0.id == cameraID }) else {
-                return L10n.string("The selected camera is not connected.")
-            }
-            guard await AVCaptureDevice.requestAccess(for: .video) else {
-                return L10n.string("Allow Videro to use the camera in System Settings > Privacy & Security.")
-            }
+    private static func cameraRefusal(cameraID: String?) async -> String? {
+        guard let cameraID else { return nil }
+        guard await RecordingDevice.cameras().contains(where: { $0.id == cameraID }) else {
+            return L10n.string("The selected camera is not connected.")
         }
-        if let microphoneID {
-            guard await RecordingDevice.microphones().contains(where: { $0.id == microphoneID }) else {
-                return L10n.string("The selected microphone is not connected.")
-            }
-            guard await AVCaptureDevice.requestAccess(for: .audio) else {
-                return L10n.string("Allow Videro to use the microphone in System Settings > Privacy & Security.")
-            }
+        guard await AVCaptureDevice.requestAccess(for: .video) else {
+            return L10n.string("Allow Videro to use the camera in System Settings > Privacy & Security.")
         }
         return nil
+    }
+
+    private static func microphoneProblem(microphoneID: String?) async -> RecordingMicrophoneProblem? {
+        guard microphoneID != nil else { return nil }
+        if let problem = RecordingMicrophoneProblem.connection(of: microphoneID, among: await RecordingDevice.microphones()) {
+            return problem
+        }
+        return await AVCaptureDevice.requestAccess(for: .audio) ? nil : .accessDenied
+    }
+
+    static func message(for problem: RecordingMicrophoneProblem) -> String {
+        switch problem {
+        case .notConnected:
+            L10n.string("Recording without a microphone because the selected one isn't connected.")
+        case .accessDenied:
+            L10n.string("Recording without a microphone. Allow Videro to use it in System Settings > Privacy & Security.")
+        }
     }
 
     /// `source` is the chosen display or window, or `nil` for a camera-only take.
@@ -386,7 +462,7 @@ final class ScreenRecordingController: NSObject {
             state = .recording(since: .now)
             showStatusItem()
             watchFreeSpace()
-            overlayPanels.show(recording: self, camera: camera?.capture)
+            overlayPanels.show(recording: self, camera: camera?.preview)
             Log.recording.notice(
                 "recording started mode=\(plan.mode.rawValue) screen=\(size.map { "\($0.width)x\($0.height)" } ?? "none") camera=\(camera != nil) microphone=\(plan.microphoneID != nil) systemAudio=\(plan.recordsSystemAudio)"
             )
@@ -470,8 +546,13 @@ final class ScreenRecordingController: NSObject {
     }
 
     /// Moves a take that couldn't be added to the project into the Movies folder so it isn't lost.
-    private func rescue(directory: URL, name: String, after error: any Error) async {
-        Log.recording.error("recording could not be added to the project: \(Log.detail(error))")
+    private func rescue(
+        directory: URL,
+        name: String,
+        title: String = L10n.string("The recording couldn't be added to the project."),
+        after error: any Error
+    ) async {
+        Log.recording.error("recording kept outside the project: \(Log.detail(error))")
         let location: URL
         do {
             location = try await RecordingTakeStore.rescue(directory, named: name)
@@ -482,7 +563,7 @@ final class ScreenRecordingController: NSObject {
         NSApp.activate()
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = L10n.string("The recording couldn't be added to the project.")
+        alert.messageText = title
         alert.informativeText = L10n.string("\(error.localizedDescription) Its files were kept in “\(location.path)”.")
         alert.addButton(withTitle: L10n.string("Reveal in Finder"))
         alert.addButton(withTitle: L10n.string("OK"))
@@ -585,6 +666,16 @@ final class ScreenRecordingController: NSObject {
                 if take.plan.microphoneID != nil, !wroteMicrophone { missing.append(L10n.string("microphone")) }
                 if take.plan.recordsSystemAudio, !wroteSystemAudio { missing.append(L10n.string("system audio")) }
                 reportSaved(saved.map(\.asset), editor: editor, reason: outcome, missing: missing)
+                // A file whose writer failed may still hold recoverable media, so it is never deleted with the take.
+                if !(await RecordingTakeStore.remainingMedia(in: take.files)).isEmpty {
+                    keepsFiles = true
+                    await rescue(
+                        directory: take.files.directory,
+                        name: name,
+                        title: L10n.string("Part of the recording couldn't be added to the project."),
+                        after: RecordingFileError.unfinished
+                    )
+                }
             } catch {
                 // Whatever is still readable is kept, even when the take couldn't be finished or installed.
                 if await RecordingTakeStore.readableMedia(in: take.files).isEmpty {

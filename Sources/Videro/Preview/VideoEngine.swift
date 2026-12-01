@@ -65,6 +65,8 @@ final class VideoEngine {
         self.editor = editor
         scrubAudioEngine = ScrubAudioEngine(meter: editor.audioMeter)
         player.defaultRate = editor.playbackRate.rawValue
+        // Local media: start on the first frame instead of waiting to buffer.
+        player.automaticallyWaitsToMinimizeStalling = false
         installTimeObserver(for: editor.playbackRate)
         installPlaybackEndObserver()
     }
@@ -101,14 +103,24 @@ final class VideoEngine {
         editor.isPlaying = true
         guard rebuildTask == nil, sourcePreviewTask == nil else { return }
         let frame = playbackStartFrame(for: editor)
-        seek(to: frame, mode: .exact)
+        if pendingInteractiveSeek != nil || playerFrame(for: editor) != frame {
+            seek(to: frame, mode: .exact)
+        }
         player.play()
     }
 
     func pause() {
         scrubAudioEngine.stopScrubbing()
-        editor?.isPlaying = false
+        let wasRunning = player.timeControlStatus != .paused
         player.pause()
+        if wasRunning { syncPlayheadToPlayer() }
+        editor?.isPlaying = false
+    }
+
+    private func syncPlayheadToPlayer() {
+        guard let editor, editor.isPlaying, !editor.isScrubbing,
+              rebuildTask == nil, sourcePreviewTask == nil else { return }
+        setPlayhead(toPlayerFrame: playerFrame(for: editor), editor: editor)
     }
 
     func resumePlayback() {
@@ -764,18 +776,8 @@ final class VideoEngine {
             scrubAudioEngine.meterPlayback(at: time)
         }
 
-        let frame = SourceMediaTimebase.relativeFrame(
-            absoluteTime: time,
-            fps: editor.timeline.fps,
-            trackStart: sourceTrackStart
-        )
-        let duration = playbackDurationFrames(for: editor)
-        let clamped = duration > 0 ? min(frame, duration) : frame
-        if editor.activePreviewTab == .timeline {
-            editor.currentFrame = clamped
-        } else {
-            editor.sourcePlayheadFrame = clamped
-        }
+        let frame = playerFrame(for: editor, at: time)
+        let duration = setPlayhead(toPlayerFrame: frame, editor: editor)
         if duration > 0, frame >= duration {
             pause()
         }
@@ -786,6 +788,27 @@ final class VideoEngine {
         return CMTime(
             seconds: Double(playbackRate.rawValue) / updatesPerSecond,
             preferredTimescale: 600
+        )
+    }
+
+    /// Returns the playback duration in frames used for clamping.
+    @discardableResult
+    private func setPlayhead(toPlayerFrame frame: Int, editor: EditorViewModel) -> Int {
+        let duration = playbackDurationFrames(for: editor)
+        let clamped = duration > 0 ? min(frame, duration) : frame
+        if editor.activePreviewTab == .timeline {
+            editor.currentFrame = clamped
+        } else {
+            editor.sourcePlayheadFrame = clamped
+        }
+        return duration
+    }
+
+    private func playerFrame(for editor: EditorViewModel, at time: CMTime? = nil) -> Int {
+        SourceMediaTimebase.relativeFrame(
+            absoluteTime: time ?? player.currentTime(),
+            fps: editor.timeline.fps,
+            trackStart: sourceTrackStart
         )
     }
 

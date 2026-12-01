@@ -7,7 +7,7 @@ final class RecordingOverlayPanels {
     private var controls: NSPanel?
     private var camera: NSPanel?
 
-    func show(recording: ScreenRecordingController, camera: SharedCaptureSession?) {
+    func show(recording: ScreenRecordingController, camera: CameraFrameFeed?) {
         close()
         guard let screen = NSScreen.main?.visibleFrame else { return }
         let inset = AppTheme.ComponentSize.recordingOverlayInset
@@ -17,8 +17,8 @@ final class RecordingOverlayPanels {
         controls.orderFrontRegardless()
         self.controls = controls
 
-        guard let session = camera else { return }
-        let camera = Self.makePanel(content: RecordingCameraPreview(session: session), isResizable: true)
+        guard let feed = camera else { return }
+        let camera = Self.makePanel(content: RecordingCameraPreview(feed: feed), isResizable: true)
         camera.contentAspectRatio = NSSize(
             width: AppTheme.ComponentSize.recordingCameraPreviewWidth,
             height: AppTheme.ComponentSize.recordingCameraPreviewHeight
@@ -118,10 +118,10 @@ private struct RecordingControlsView: View {
 
 /// Fills its panel, which the user resizes by dragging the grip in its corner.
 private struct RecordingCameraPreview: View {
-    let session: SharedCaptureSession
+    let feed: CameraFrameFeed
 
     var body: some View {
-        CameraPreviewView(recordingSession: session)
+        CameraFramePreview(feed: feed)
             .frame(
                 minWidth: AppTheme.ComponentSize.recordingCameraPreviewWidth / 2,
                 idealWidth: AppTheme.ComponentSize.recordingCameraPreviewWidth,
