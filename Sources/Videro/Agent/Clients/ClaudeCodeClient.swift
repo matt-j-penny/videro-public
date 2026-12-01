@@ -156,7 +156,7 @@ struct ClaudeCodeClient: AgentClient {
     }
 
     /// A fixed, empty folder: Claude Code keeps this app's sessions together and finds no project files or instructions.
-    private static func workingDirectory() throws -> URL {
+    static func workingDirectory() throws -> URL {
         let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Videro/ClaudeCode", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

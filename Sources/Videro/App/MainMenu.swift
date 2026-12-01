@@ -181,6 +181,7 @@ enum MainMenuBuilder {
     private static func helpMenu() -> NSMenuItem {
         let item = NSMenuItem()
         let menu = NSMenu(title: L10n.string("Help"))
+        menu.addItem(withTitle: L10n.string("Set Up Videro…"), action: #selector(AppDelegate.showOnboarding(_:)), keyEquivalent: "")
         menu.addItem(withTitle: L10n.string("Tutorial"), action: #selector(AppDelegate.showTutorial(_:)), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: L10n.string("Keyboard Shortcuts"), action: #selector(AppDelegate.showKeyboardShortcuts(_:)), keyEquivalent: "?")

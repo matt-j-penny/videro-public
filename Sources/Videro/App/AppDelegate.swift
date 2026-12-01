@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = Updater.shared
 
         HomeWindowController.shared.showWindow(nil)
+        Task { await OnboardingWindowController.shared.showIfNeeded() }
         SkillStore.shared.startSkillSync()
         Task { await ParakeetModelStore.shared.refresh() }
         Task.detached(priority: .utility) {
@@ -131,6 +132,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     @objc func showMCPInstructions(_ sender: Any?) {
         HelpWindowController.shared.show(tab: .mcp)
+    }
+
+    @MainActor
+    @objc func showOnboarding(_ sender: Any?) {
+        OnboardingWindowController.shared.show()
     }
 
     @MainActor
