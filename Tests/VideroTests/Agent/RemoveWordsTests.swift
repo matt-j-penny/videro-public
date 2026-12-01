@@ -47,20 +47,36 @@ struct WordCutPlannerTests {
         let cuts = WordCutPlanner.cuts(words: words([1]), clipStart: 0, clipEnd: 100, keepGapFrames: 6, slackFrames: 3)
         var loudness = [Float](repeating: 1, count: 40)
         for frame in [10, 11, 19, 20] { loudness[frame] = 0 }
-        #expect(WordCutPlanner.snapToQuiet(cuts, loudness: loudness, loudnessStart: 0) == [FrameRange(start: 11, end: 20)])
+        #expect(WordCutPlanner.snapToQuiet(cuts, loudness: loudness, loudnessStart: 0, reachFrames: 10, pauseFrames: 3) == [FrameRange(start: 11, end: 20)])
     }
 
     @Test func loudEdgesMoveToNearestQuietFrameInsideTheRemovedWord() {
         let cuts = WordCutPlanner.cuts(words: words([1]), clipStart: 0, clipEnd: 100, keepGapFrames: 6, slackFrames: 3)
         var loudness = [Float](repeating: 1, count: 40)
         for frame in [12, 13, 17, 18] { loudness[frame] = 0 }
-        #expect(WordCutPlanner.snapToQuiet(cuts, loudness: loudness, loudnessStart: 0) == [FrameRange(start: 13, end: 18)])
+        #expect(WordCutPlanner.snapToQuiet(cuts, loudness: loudness, loudnessStart: 0, reachFrames: 10, pauseFrames: 3) == [FrameRange(start: 13, end: 18)])
+    }
+
+    @Test func loudEdgesMoveIntoTheNearestRealPausePastDriftedWordTimings() {
+        let cuts = WordCutPlanner.cuts(words: words([1]), clipStart: 0, clipEnd: 100, keepGapFrames: 0, slackFrames: 3)
+        var loudness = [Float](repeating: 1, count: 40)
+        for frame in [6, 7, 8, 9, 23, 24, 25, 26] { loudness[frame] = 0 }
+        #expect(WordCutPlanner.snapToQuiet(cuts, loudness: loudness, loudnessStart: 0, reachFrames: 10, pauseFrames: 3)
+            == [FrameRange(start: 8, end: 25)])
+    }
+
+    @Test func pausesOutOfReachFallBackToTheWordWindow() {
+        let cuts = WordCutPlanner.cuts(words: words([1]), clipStart: 0, clipEnd: 100, keepGapFrames: 0, slackFrames: 3)
+        var loudness = [Float](repeating: 1, count: 40)
+        for frame in [12, 13, 34, 35, 36, 37] { loudness[frame] = 0 }
+        #expect(WordCutPlanner.snapToQuiet(cuts, loudness: loudness, loudnessStart: 0, reachFrames: 10, pauseFrames: 3)
+            == [FrameRange(start: 13, end: 21)])
     }
 
     @Test func flatLoudnessLeavesCutsAlone() {
         let cuts = WordCutPlanner.cuts(words: words([1]), clipStart: 0, clipEnd: 100, keepGapFrames: 6, slackFrames: 3)
         let loudness = [Float](repeating: 1, count: 40)
-        #expect(WordCutPlanner.snapToQuiet(cuts, loudness: loudness, loudnessStart: 0) == [FrameRange(start: 11, end: 20)])
+        #expect(WordCutPlanner.snapToQuiet(cuts, loudness: loudness, loudnessStart: 0, reachFrames: 10, pauseFrames: 3) == [FrameRange(start: 11, end: 20)])
     }
 }
 

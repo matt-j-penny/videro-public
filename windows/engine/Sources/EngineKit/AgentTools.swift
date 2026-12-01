@@ -175,6 +175,11 @@ extension Engine {
             return try commit(try removeSilence(project, args, requestId: requestId), project: project, requestId: requestId)
         case .checkCuts:
             return reply(requestId, .ok(try checkCuts(project, args, requestId: requestId)))
+        case .tightenCuts:
+            switch try tightenCuts(project, args, requestId: requestId) {
+            case .unchanged(let receipt): return reply(requestId, .ok(receipt))
+            case .edited(let edit): return try commit(edit, project: project, requestId: requestId)
+            }
         default:
             return reply(requestId, .error("Unknown tool: \(tool.rawValue)"))
         }

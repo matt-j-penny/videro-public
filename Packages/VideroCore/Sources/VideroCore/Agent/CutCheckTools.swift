@@ -16,7 +16,7 @@ public enum CutCheckTools {
     /// `defaultMinimumPause` is the editor's Minimum Pause control.
     public static func request(_ project: AgentProjectState, _ args: [String: Any], defaultMinimumPause: Double) throws -> CheckCutsRequest {
         try validateUnknownKeys(args, allowed: allowedKeys, path: "check_cuts")
-        let trackIndex = try trackIndex(project.timeline, args)
+        let trackIndex = try audioTrackIndex(project.timeline, args, tool: "check_cuts")
         let minimumPause: Double
         if args["minimumPauseSeconds"] != nil {
             let range = SilenceRemovalSettings.minimumPauseRange
@@ -84,22 +84,23 @@ public enum CutCheckTools {
         return agentJSONString(out) ?? "{}"
     }
 
-    private static func trackIndex(_ timeline: Timeline, _ args: [String: Any]) throws -> Int {
+    /// The audio track `args.trackIndex` names, or the first audio track with clips when omitted.
+    static func audioTrackIndex(_ timeline: Timeline, _ args: [String: Any], tool: String) throws -> Int {
         let tracks = timeline.tracks
         guard let raw = args["trackIndex"] else {
             guard let index = tracks.firstIndex(where: { $0.type == .audio && !$0.clips.isEmpty }) else {
-                throw ToolError("check_cuts: the timeline has no audio clips.")
+                throw ToolError("\(tool): the timeline has no audio clips.")
             }
             return index
         }
         guard let index = exactJSONInt(raw) else {
-            throw ToolError("check_cuts: trackIndex must be an integer.")
+            throw ToolError("\(tool): trackIndex must be an integer.")
         }
         guard tracks.indices.contains(index) else {
-            throw ToolError("check_cuts: trackIndex \(index) is out of range (valid range: 0..\(tracks.count - 1)).")
+            throw ToolError("\(tool): trackIndex \(index) is out of range (valid range: 0..\(tracks.count - 1)).")
         }
         guard tracks[index].type == .audio else {
-            throw ToolError("check_cuts: track \(index) is not an audio track. Pass the dialogue audio track's index from get_timeline.")
+            throw ToolError("\(tool): track \(index) is not an audio track. Pass the dialogue audio track's index from get_timeline.")
         }
         return index
     }

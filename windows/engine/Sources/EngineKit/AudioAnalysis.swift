@@ -140,4 +140,14 @@ extension Engine {
         }
         return try CutCheckTools.report(request, fps: fps, loudness: loudness)
     }
+
+    func tightenCuts(_ project: AgentProjectState, _ args: [String: Any], requestId: Int) throws -> TightenCutsOutcome {
+        let request = try TightenCutsTools.request(project, args)
+        let fps = project.timeline.fps
+        var loudness: [String: (start: Int, frames: [Float])] = [:]
+        for clip in request.clips where clip.durationFrames > 0 {
+            loudness[clip.id] = try clipLoudness(clip, fps: fps, requestId: requestId)
+        }
+        return try TightenCutsTools.tighten(project, request, loudness: loudness)
+    }
 }

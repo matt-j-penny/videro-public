@@ -285,6 +285,10 @@ public enum TranscriptTools {
     public static let transcriptWordLimit = 10000
     /// How far a cut edge may move into the removed words to find quiet audio.
     private static let cutSnapSlackMs: Double = 80
+    /// How far a cut edge may move to reach a real pause; on-device word timings drift by up to ~300 ms.
+    private static let pauseReachMs: Double = 400
+    /// The shortest quiet run that counts as a pause rather than a consonant gap.
+    private static let pauseMs: Double = 100
 
     public static func scope(_ project: AgentProjectState, _ args: [String: Any], path: String) throws -> TranscriptionScope {
         let timeline = project.timeline
@@ -517,7 +521,10 @@ public enum TranscriptTools {
             )
             let ranges: [FrameRange]
             if let level = loudness[group.clipId] {
-                ranges = WordCutPlanner.snapToQuiet(cuts, loudness: level.frames, loudnessStart: level.start)
+                ranges = WordCutPlanner.snapToQuiet(
+                    cuts, loudness: level.frames, loudnessStart: level.start,
+                    reachFrames: msToFrames(pauseReachMs, fps: fps), pauseFrames: max(2, msToFrames(pauseMs, fps: fps))
+                )
             } else {
                 ranges = RippleEngine.mergeRanges(cuts.map(\.range))
             }

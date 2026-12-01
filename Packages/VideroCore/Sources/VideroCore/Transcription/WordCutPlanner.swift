@@ -65,11 +65,43 @@ public enum WordCutPlanner {
         return cuts
     }
 
-    /// Moves cut edges that land in loud audio to the nearest quiet frame inside their window.
-    /// `loudness` is one value per timeline frame starting at `loudnessStart`.
-    public static func snapToQuiet(_ cuts: [Cut], loudness: [Float], loudnessStart: Int) -> [FrameRange] {
+    /// Moves each cut edge into a real pause: a quiet run of at least `pauseFrames` within `reachFrames`,
+    /// else the nearest quiet frame inside its window. Word timings can be off by a few hundred
+    /// milliseconds, so the pause search ignores them. `loudness` is one value per timeline frame from `loudnessStart`.
+    public static func snapToQuiet(
+        _ cuts: [Cut], loudness: [Float], loudnessStart: Int, reachFrames: Int, pauseFrames: Int
+    ) -> [FrameRange] {
         guard let quiet = DialogueLoudness.quietThreshold(loudness) else {
             return RippleEngine.mergeRanges(cuts.map(\.range))
+        }
+
+        // Pause runs as half-open timeline frame ranges.
+        var pauses: [Range<Int>] = []
+        var runStart: Int?
+        for (i, value) in loudness.enumerated() {
+            if value <= quiet {
+                if runStart == nil { runStart = i }
+            } else if let start = runStart {
+                if i - start >= pauseFrames { pauses.append((loudnessStart + start)..<(loudnessStart + i)) }
+                runStart = nil
+            }
+        }
+        if let start = runStart, loudness.count - start >= pauseFrames {
+            pauses.append((loudnessStart + start)..<(loudnessStart + loudness.count))
+        }
+
+        // A cut inside a pause, at its middle when the pause is in reach; `allowed` keeps the edge on its side of the cut.
+        func inPause(_ edge: Int, allowed: Range<Int>) -> Int? {
+            if pauses.contains(where: { $0.lowerBound < edge && edge < $0.upperBound }) { return edge }
+            let reachable = pauses.filter {
+                $0.lowerBound < edge + reachFrames && $0.upperBound > edge - reachFrames
+                    && allowed.contains(($0.lowerBound + $0.upperBound) / 2)
+            }
+            let nearest = reachable.min { distance($0, edge) < distance($1, edge) }
+            return nearest.map { ($0.lowerBound + $0.upperBound) / 2 }
+        }
+        func distance(_ pause: Range<Int>, _ edge: Int) -> Int {
+            edge < pause.lowerBound ? pause.lowerBound - edge : max(0, edge - (pause.upperBound - 1))
         }
 
         // Loudness across a cut boundary: the frame before it and the frame after it.
@@ -78,7 +110,8 @@ public enum WordCutPlanner {
             guard i >= 1, i < loudness.count else { return nil }
             return max(loudness[i - 1], loudness[i])
         }
-        func snapped(_ edge: Int, in window: ClosedRange<Int>) -> Int {
+        func snapped(_ edge: Int, in window: ClosedRange<Int>, allowed: Range<Int>) -> Int {
+            if let pause = inPause(edge, allowed: allowed) { return pause }
             guard let current = level(at: edge), current > quiet else { return edge }
             let candidates: [(frame: Int, level: Float)] = window.compactMap { frame in
                 level(at: frame).map { (frame, $0) }
@@ -91,8 +124,8 @@ public enum WordCutPlanner {
             return quietest.frame
         }
         return RippleEngine.mergeRanges(cuts.compactMap { cut in
-            let start = snapped(cut.range.start, in: cut.startWindow)
-            let end = snapped(cut.range.end, in: cut.endWindow)
+            let start = snapped(cut.range.start, in: cut.startWindow, allowed: Int.min..<cut.range.end)
+            let end = snapped(cut.range.end, in: cut.endWindow, allowed: (cut.range.start + 1)..<Int.max)
             return end > start ? FrameRange(start: start, end: end) : cut.range
         })
     }

@@ -1,80 +1,68 @@
 ---
 name: Rough Cut
-description: Turn raw talking-head or narration footage into a clean rough cut — remove bad takes (false starts, repeated takes, fluffs) and dead air. Use when the user asks for a rough cut, to remove silences or pauses, cut the ums, drop bad takes, or tighten raw dialogue before a final edit.
+description: Turn raw talking-head or narration footage into a clean rough cut — remove bad takes (false starts, repeated takes, stutters, fluffs, fillers) from the transcript, then remove pauses and tighten every edit point to the profile from the waveform. Use when the user asks for a rough cut, to remove silences or pauses, cut the ums, drop bad takes, or tighten raw dialogue before a final edit.
 ---
 
 # Rough Cut
-
-You are doing the first-pass assembly on talking-head or narration footage: drop bad takes, strip dead air, leave a clean cut ready for a polish pass. This is mechanical, not creative — every cut must be justified by the transcript, every pause cut must come from Videro's audio measurement, not a guess, and no rough cut is done until `check_cuts` comes back clean.
-
+You are doing the first-pass assembly on talking-head or narration footage. It runs in two halves. First, read the transcript and cut the bad takes: this is the only part that needs your judgment. Then put the transcript away: `tighten_cuts` works from the waveform alone, removing pauses longer than the profile's minimum and trimming every edit point to the profile's handles, then reports any cut in loud audio for you to check.
 ## Before starting
-
-1. Call `get_timeline`. Identify the dialogue track. With several mics or a multicam, pick the track to cut by `trackIndex`, and confirm with the user if it is ambiguous.
-2. Check `editing_profiles` for the user's pacing preferences and follow them over the defaults below.
-3. Defaults when the user states no preference: `cutAggressiveness` `balanced`, minimum pause `0.4` seconds, speech padding `0.12` seconds. Natural pauses for emphasis should survive; only dead air goes.
-
-## Why transcript and speech detection, not loudness
-
-A fixed loudness threshold breaks on real footage: a music bed, room tone, or camera noise sits close to speech level, so real dead air fragments into short blips that never get cut, while raising the threshold clips the first consonant of the next word elsewhere. Videro avoids both:
-
-- `get_transcript` separates speech from non-speech on-device. Each word row is `[index, text, startFrame, endFrame]`, and the span from one word's end to the next word's start is non-speech regardless of what plays under it.
-- `remove_silence` cuts only non-speech runs that sit well below the recording's own speech level, so music beds and loud ambience are never cut.
-- `remove_words` snaps each cut to the surrounding pause, so survivors are not clipped or double-spaced.
-- `check_cuts` measures the finished track against the recording's own levels and reports edit points in loud audio and quiet stretches that were left behind.
-
-Never hand-cut dead air with `ripple_delete_ranges` from frame guesses. Use it only for a pause `check_cuts` reported, or a span the user points at.
-
+1. Call `get_timeline`. Find every dialogue track. A recording session often puts each recording's mic on its own audio track, one after another; every one of them needs the full workflow. With several mics on one recording or a multicam, pick the track to cut by `trackIndex`, and ask the user if it is ambiguous.
+2. Call `editing_profiles` with `action: "get"`. Its `cutting` holds the minimum pause, the handles and the filler words. `tighten_cuts` applies the pause and handles itself; use `fillerWords` when finding bad takes. With no active profile the defaults apply.
+## What the transcript can and cannot tell you
+- `get_transcript` uses Deepgram when the user has connected it, and on-device recognition otherwise. Both clean up: immediate repeats ("this this"), cut-off words ("sex… section") and fillers can disappear. When the words read cleanly, the audio may still stutter. Read for the traces it leaves: a phrase that restarts mid-sentence, a sentence whose start appears twice, a single word stretched far longer than it takes to say.
+- Word timings are approximate, up to about 0.3 seconds off the audio. Never cut pauses from word timings. `remove_words` moves each cut edge into the nearest real pause in the audio, so pass whole words and let it place the frames.
 ## Workflow
-
-Work in this order. Bad takes go first because every edit shifts transcript indices, and `remove_silence` needs no transcript.
-
+Bad takes go first because every edit shifts transcript indices.
 ### 1. Read the transcript
 
-Call `get_transcript` with `granularity: "segments"` (and the dialogue `trackIndex`) to read the take as prose. Page with `nextStartFrame` on long timelines.
+Call `get_transcript` with `granularity: "segments"` and the dialogue `trackIndex` to read the take as prose. Page with `nextStartFrame` on long timelines. Then read every section again in word mode. Most mistakes hide at the word level.
 
 ### 2. Find every bad take
 
-| Type | How to find it |
-|---|---|
-| Repeated take | Consecutive sentences that say the same thing again. Keep the **last** clean instance; remove every earlier attempt. |
-| Unfinished sentence | A sentence that breaks off with no ending or trails into a filler, followed by a new sentence covering the same ground. |
-| Fluff or mistake | Stutters, false starts ("I— I think"), self-corrections ("no wait, let me say that again"), or an explicit flag ("sorry, let me redo that"). |
+| Type | How to find it | What to cut |
+|---|---|---|
+| Repeated take | A sentence or clause said again. | Everything from the **first word of the abandoned attempt** up to the first word of the last clean take. |
+| Unfinished sentence | A sentence that breaks off ("So that's the part that…") and is followed by a new attempt. | The whole fragment, including its trailing words. |
+| Stutter or restart | A word or 2–4-word phrase repeated back-to-back: "but this but this", "what and what", "helps me take helps me take", "so so", "and… And". | The first instance only. |
+| Cut-off word | A word that stops part-way and is said again ("the fourth sex… the fourth section"). | The broken word and anything repeated after it. |
+| Filler | A word from the profile's `fillerWords` (default "um", "uh", "erm", "ah") standing on its own. | The filler. Never "like", "you know" or "so" unless the profile lists them or the user asks. |
+| Self-correction | "no wait", "let me say that again", "sorry". | The flag and the attempt it corrects. |
 
-Drill into each candidate with `get_transcript` word mode, windowed by `startFrame`/`endFrame` around the segment, and collect the exact word indices. Verify reworded retakes against the word list, not the summary.
+Drill into each candidate with `get_transcript` word mode, windowed by `startFrame`/`endFrame`, and collect exact word indices. Verify reworded retakes against the word list, not the summary.
 
-Use the gaps between words as evidence: a long gap before a re-said line usually marks where the speaker stopped and restarted, while a retake with no gap ran straight on. Gaps help you find takes; they are not cut ranges — leave pause removal to `remove_words` and `remove_silence`.
+**Keep the best take whole.** Keep the last complete take of a line, but keep a sentence's ending when the retake never says it again. Do not cut "that." from "helps me do exactly that." or a call to action such as "down below, go check it out" because a nearby line was retaken.
 
-### 3. Cut every bad take in one call
+### 3. Check every seam before cutting
 
-Call `remove_words` once with every index and inclusive span collected in step 2, on one track. It removes the surrounding pause, cuts linked A/V partners, and closes the gaps. Use `matches` only when the user wants every "um"/"uh" gone; never pass broad words like "like" unless asked.
+For every planned cut, write out the last kept word before it and the first kept word after it, then read the join aloud in your head:
 
-### 4. Remove dead air
+- No word or phrase may appear on both sides ("First / First of all", "Now / now previously", "and / And it allows", "which / which helps"). If one does, extend the cut to cover the earlier copy.
+- The join must be grammatical and keep its connecting word ("…helpful to people and what content resonates", not "…helpful to people what and what content").
+- No sentence may lose its ending, and no kept clause may be left dangling ("That's" before a cut, "…do exactly" without "that").
 
-Call `remove_silence` for the same track or clips, passing `minimumPauseSeconds` and `speechPaddingSeconds` only when they differ from the user's controls. This catches leading and trailing dead air and long mid-take pauses. If it reports no dead air on footage that clearly has some, speech analysis may still be running — wait a moment and retry once.
+Fix the plan until every seam reads as one natural sentence.
 
-### 5. Check every cut and pause
+### 4. Cut every bad take in one call per track
 
-Call `check_cuts` on the dialogue track with the same minimum pause you used in step 4. Fix everything it reports, then call it again. Repeat until `status` is `clean`.
+Call `remove_words` once per dialogue track with every index and inclusive span from steps 2–3. It removes the surrounding pause, snaps each edge into real silence, cuts linked A/V partners, and closes the gaps. Re-read `get_transcript` before any further `remove_words` call on the same track, because indices shift.
 
-- **`loudCuts`** — the audio is loud right at an edit point, so a word is probably clipped. Read `get_transcript` words around `frame`. If the cut came from `remove_words`, `undo` back to it and retry with corrected indices (often one more or one fewer word at the edge). Accept a loud cut only when the words show the speaker ran one line straight into the next with no breath, and say so in your report.
-- **`longPauses`** — a quiet stretch speech detection missed. Read `get_transcript` over `startFrame`–`endFrame`. If no word falls inside, cut it with one `ripple_delete_ranges` call on the dialogue `trackIndex`, covering every confirmed pause and leaving about 0.1s of quiet on each side. If a word does fall inside, it is soft speech: leave it.
-- **`incomplete`** — some clips' audio could not be read (`unmeasuredClipIds`). Tell the user those clips were not checked.
-
-### 6. Verify the transcript
-
-Re-read `get_transcript` in word mode and read it end to end:
-
-- Every line should appear once, in its best take.
-- No half words or orphaned fragments at the seams.
-- No sentence lost that the user did not ask to cut.
-
-Report what was removed (number of bad takes, dead air removed, new duration), any loud cuts you accepted and why, and how many undo steps the rough cut took.
-
+### 5. Finish each track from the waveform
+Call `tighten_cuts` once per dialogue track, with no arguments other than `trackIndex`. In one undoable action it removes every pause longer than the profile's minimum, removes coughs, throat clears and sneezes that sit between pauses, trims the quiet at every edit point to the profile's handles, and removes silent scraps. Never cut coughs from the transcript yourself. Do not call `remove_silence` or cut pauses yourself. Do not read the transcript to judge pauses: the waveform is the source of truth here.
+### 6. Check the loud cuts
+The `tighten_cuts` result ends with `check`. When `check.status` is `clean`, the track is done. For each `check.loudCuts` entry, read `get_transcript` words in a window around its `frame` and decide:
+- A cut clipped a kept word: `undo` back to before that `remove_words` call, retry with one fewer word at that edge, then run `tighten_cuts` on the track again.
+- A cut left the tail of a removed word ("…oila", "…ours"): remove that short clip with one `ripple_delete_ranges` call on the track, then run `tighten_cuts` again.
+- The speaker ran one line straight into the next with no breath: accept it and say so in the report.
+- The cut sits next to a removed cough (`vocalNoisesFound` above 0): listen-worthy but usually fine; accept it unless the words show a clipped word, and say so in the report.
+If `check.status` is `incomplete`, some clips' audio could not be read (`unmeasuredClipIds`): tell the user those clips were not checked.
+### 7. Report
+Report what was removed (bad takes, fillers, pauses, coughs and sneezes, new duration), the minimum pause and handles used, any loud cuts you accepted and why, and how many undo steps the rough cut took. Tell the user the transcript can hide stutters, and list any spots where you suspect one so they can check them by ear. If you stop early, say exactly which steps and tracks are unfinished.
 ## Common mistakes
-
-1. Removing every repeated take instead of keeping one — the goal is one clean instance per line.
-2. Running `remove_words` again with indices read before the previous edit — re-read `get_transcript` first.
-3. Passing indices that span two unlinked mic tracks to one `remove_words` call — cut one track at a time.
-4. Cutting pauses by eye with `ripple_delete_ranges` instead of `remove_silence`, or cutting a `check_cuts` pause without confirming no word falls inside it.
-5. Reporting the rough cut as done before `check_cuts` returns `clean`.
-6. Choosing `tight` when the user did not ask for snappy pacing — it can feel clipped on narration.
+1. Removing every repeated take instead of keeping one. The goal is one clean instance per line.
+2. Keeping the opening words of an abandoned take ("First", "Now", "and") in front of the retake's own opening words.
+3. Cutting the end of a sentence that was never retaken.
+4. Reading only segments. Stutters and restarts show up only in word mode.
+5. Running `remove_words` again with indices read before the previous edit. Re-read `get_transcript` first.
+6. Passing indices that span two unlinked mic tracks to one `remove_words` call. Cut one track at a time.
+7. Cutting pauses with `remove_silence`, `ripple_delete_ranges` or word timings instead of `tighten_cuts`.
+8. Making a cut after `tighten_cuts` without running it again on that track.

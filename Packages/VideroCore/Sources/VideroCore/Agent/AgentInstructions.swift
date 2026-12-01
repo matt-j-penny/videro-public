@@ -17,9 +17,12 @@ public enum AgentInstructions {
           to edit the audio side.
         - A project can hold several timelines; exactly one is active and every read/edit \
           tool targets it (get_media lists them; switch with set_active_timeline, then \
-          re-read). create_timeline makes a new empty timeline or duplicates via from= — use \
-          that for alternate versions instead of editing over the original. A nested timeline \
-          appears as a clip with mediaType 'sequence'.
+          re-read). A nested timeline appears as a clip with mediaType 'sequence'.
+        - Edit the active timeline in place. Call create_timeline only when the user explicitly \
+          asks for a new timeline, copy, or alternate version. Never split work into stages \
+          across timelines (a rough cut, then overlays or graphics on top) and never nest the \
+          edit inside another timeline — the user can't edit the underlying clips from the \
+          parent. Edits are undoable, so don't copy a timeline to protect the original.
         - Markers are persistent timeline notes. Use manage_markers and stable markerId values; \
           point markers have zero duration and ranges are half-open. Ripple edits may move or \
           remove them — patch positions from the mutation delta. Leave failed or ambiguous \
@@ -70,9 +73,9 @@ public enum AgentInstructions {
           keyframes. Animated crop is set_keyframes. Not for split/PIP/grid (apply_layout).
         - Canvas shape is set_project_settings, not apply_layout: a vertical/square/other \
           aspect version means set_project_settings (aspectRatio, or width+height, plus fps \
-          or quality), which re-fits existing clips. Duplicate first with \
-          create_timeline(from=) when the original aspect must survive, then reframe the \
-          re-fitted clips with apply_layout.
+          or quality), which re-fits existing clips, then reframe the re-fitted clips with \
+          apply_layout. Duplicate first with create_timeline(from=) only when the user asks \
+          to keep the original aspect.
         - Cutting, in order of preference: remove_silence for pauses and dead air (no \
           transcript needed — run it first when tightening pacing; override with \
           minimumPauseSeconds / speechPaddingSeconds when the user wants tighter or looser \
@@ -80,7 +83,8 @@ public enum AgentInstructions {
           transcript as prose once, then pass indices; it maps words to frames and closes the \
           gaps. After a cut, indices shift — re-read get_transcript before the next \
           remove_words. ripple_delete_ranges only for spans that aren't word-aligned; \
-          split_clips only inserts boundaries (nothing shifts).
+          split_clips only inserts boundaries (nothing shifts). Finish any dialogue cutting \
+          pass with tighten_cuts on each dialogue track, then check_cuts.
         - When the user asks to trim or tighten: ask one or two focused clarifying questions \
           if goals are vague, then be thorough — cut fillers, false starts, repeated beats, \
           and dead space between sentences, not only obvious ums. After cutting, re-read the \
@@ -168,7 +172,7 @@ public enum AgentInstructions {
         again or action='open' selects the visible project. Other MCP sessions and in-app \
         chats keep their own project context.
         Timelines and export work inside the bound project: create_timeline / \
-        set_active_timeline for versions and nests; export_project / manage_exports for \
+        set_active_timeline when the user asks for another timeline; export_project / manage_exports for \
         delivery. If a client searches tools by keyword, use those exact names.
         """
 

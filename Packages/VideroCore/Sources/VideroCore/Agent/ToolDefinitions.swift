@@ -49,6 +49,7 @@ public enum ToolName: String, CaseIterable, Sendable {
     case removeWords = "remove_words"
     case removeSilence = "remove_silence"
     case checkCuts = "check_cuts"
+    case tightenCuts = "tighten_cuts"
     case analyzeGaze = "analyze_gaze"
     case detectBeats = "detect_beats"
 
@@ -67,6 +68,10 @@ public enum ToolName: String, CaseIterable, Sendable {
 
     // Profiles
     case editingProfiles = "editing_profiles"
+
+    // Storyboard
+    case writeStoryboard = "write_storyboard"
+    case getStoryboard = "get_storyboard"
 
     // Meta
     case readSkill = "read_skill"
@@ -96,7 +101,7 @@ public struct AgentTool: @unchecked Sendable {
 public enum SharedToolDefinitions {
     public static let all: [AgentTool] = [
         getTimeline, getMedia, splitClips, removeClips, moveClips, rippleDeleteRanges, setClipProperties, setKeyframes, manageMarkers,
-        undo, getTranscript, removeWords, removeSilence, checkCuts, readSkill, addClips, insertClips, manageTracks, setProjectSettings, addTexts, updateText, addCaptions,
+        undo, getTranscript, removeWords, removeSilence, checkCuts, tightenCuts, readSkill, addClips, insertClips, manageTracks, setProjectSettings, addTexts, updateText, addCaptions,
         importMedia,
     ]
 
@@ -174,6 +179,28 @@ public enum SharedToolDefinitions {
                     "minimum": SilenceRemovalSettings.minimumPauseRange.lowerBound,
                     "maximum": SilenceRemovalSettings.minimumPauseRange.upperBound,
                     "description": "Shortest quiet stretch to report. Omit to use the current Minimum Pause control.",
+                ],
+            ]
+        )
+    )
+
+    public static let tightenCuts = AgentTool(
+        name: .tightenCuts,
+        description: "Finish a dialogue track from its waveform alone, after remove_words has taken out the bad takes. It measures the track's audio loudness on every frame and, in one undoable action: removes every pause inside a clip longer than the minimum pause, keeping the handles either side; trims the quiet before each clip's first sound and after its last sound to the handles, so every join plays as the outgoing clip's after-handle of quiet + the incoming clip's before-handle; and removes clips under one second with no audible sound. On the Mac it also finds coughs, throat clears and sneezes with the system sound classifier and treats them as quiet, so one between pauses is cut like a pause; one in the middle of a sentence stays. The minimum pause and handles come from the user's active editing profile; pass minimumPauseSeconds or handleFrames only when the user asks for something different in this request. Edges where one clip plays straight on into the next from the same source are not edit points. Pauses inside multicam clips are left, because another mic may be speaking. Cuts linked A/V partners and honors sync lock.\n\nRun it once per dialogue track, after every transcript-based cut. On the Mac it then checks the result: check.loudCuts lists edit points in loud audio, which usually means a cut clipped a word; check.status is clean when there are none. It cannot restore a word an earlier cut clipped. Returns handleBeforeFrames, handleAfterFrames, minimumPauseSeconds, pausesRemoved, vocalNoisesFound (Mac), edgesTrimmed, removedFrames, scrapsRemoved and scrapClipIds; changed:false when nothing needed trimming.",
+        inputSchema: objectSchema(
+            properties: [
+                "trackIndex": ["type": "integer", "description": "Dialogue audio track to tighten, from get_timeline. Omit to use the first audio track with clips; the result names the track."],
+                "handleFrames": [
+                    "type": "integer",
+                    "minimum": CutHandles.range.lowerBound,
+                    "maximum": CutHandles.range.upperBound,
+                    "description": "Overrides both handles for this call: frames of quiet to keep before a clip's first sound and after its last sound. Omit to use the active editing profile's handles.",
+                ],
+                "minimumPauseSeconds": [
+                    "type": "number",
+                    "minimum": SilenceRemovalSettings.minimumPauseRange.lowerBound,
+                    "maximum": SilenceRemovalSettings.minimumPauseRange.upperBound,
+                    "description": "Overrides the shortest pause to remove for this call. Omit to use the active editing profile's minimum pause.",
                 ],
             ]
         )
