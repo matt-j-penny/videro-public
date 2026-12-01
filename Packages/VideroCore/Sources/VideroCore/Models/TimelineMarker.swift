@@ -19,6 +19,9 @@ public struct TimelineMarker: Codable, Sendable, Equatable, Hashable, Identifiab
     public var comment: String = ""
     public var status: Status = .open
 
+    /// Resolved markers stay in the project as feedback but leave the timeline.
+    public var showsOnTimeline: Bool { status != .resolved }
+
     public init(
         id: String = UUID().uuidString,
         name: String,

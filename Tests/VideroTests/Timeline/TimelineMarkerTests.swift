@@ -86,6 +86,18 @@ struct TimelineMarkerTests {
         undo.undo()
         #expect(editor.timeline.markers[0].status == .open)
     }
+    @Test func resolvedMarkersLeaveTheTimelineButStayInTheProject() throws {
+        let editor = EditorViewModel()
+        editor.timeline.markers = [
+            TimelineMarker(id: "open", name: "Open", startFrame: 10),
+            TimelineMarker(id: "done", name: "Done", startFrame: 20, status: .resolved),
+        ]
+
+        #expect(editor.displayedTimelineMarkers().map(\.id) == ["open"])
+        #expect(editor.timelineMarkerSnapFrames() == [10])
+        #expect(editor.timeline.markers.map(\.id) == ["open", "done"])
+    }
+
     @Test func committingMarkerChangeClearsItsPreview() throws {
         let editor = EditorViewModel()
         let marker = TimelineMarker(id: "marker", name: "Review", startFrame: 12)

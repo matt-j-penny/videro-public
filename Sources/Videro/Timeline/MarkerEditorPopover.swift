@@ -73,6 +73,12 @@ struct MarkerEditorPopover: View {
                     onDismiss()
                 }
                 .buttonStyle(.capsule(.secondary, size: .small))
+                Button(L10n.string("Resolve")) {
+                    draft.status = .resolved
+                    apply(actionName: "Resolve Marker")
+                }
+                .buttonStyle(.capsule(.secondary, size: .small))
+                .help(L10n.string("Hide this marker from the timeline and keep it in the Markers list."))
                 VoiceMarkerStatus(activity: editor.voiceMarkerActivity, markerId: marker.id)
                 Spacer()
                 Button(L10n.string("Done")) { apply() }
@@ -130,11 +136,11 @@ struct MarkerEditorPopover: View {
             onCommit: update
         )
     }
-    private func apply() {
+    private func apply(actionName: String = "Edit Marker") {
         do {
             _ = try editor.changeTimelineMarkers(
                 updates: [draft],
-                actionName: "Edit Marker"
+                actionName: actionName
             )
             editor.selectedTimelineMarkerIds = []
             onDraftChange(nil)

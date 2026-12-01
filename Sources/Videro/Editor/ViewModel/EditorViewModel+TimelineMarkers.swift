@@ -7,6 +7,7 @@ extension EditorViewModel {
     func displayedTimelineMarkers(preview: TimelineMarker? = nil) -> [TimelineMarker] {
         timeline.markers
             .map { $0.id == preview?.id ? preview ?? $0 : $0 }
+            .filter(\.showsOnTimeline)
             .sorted(by: TimelineMarker.displayOrder)
     }
     func timelineMarkerSnapFrames(excludingMarkerIds: Set<String> = []) -> [Int] {
