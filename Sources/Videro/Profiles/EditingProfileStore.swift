@@ -56,11 +56,6 @@ final class EditingProfileStore {
     }
 
     @discardableResult
-    func importManifest(at url: URL) throws -> EditingProfile {
-        try add(EditingProfile(manifest: Data(contentsOf: url)))
-    }
-
-    @discardableResult
     func duplicate(_ id: String) throws -> EditingProfile? {
         guard var copy = profiles.first(where: { $0.id == id }) else { return nil }
         copy.id = UUID().uuidString
@@ -79,6 +74,17 @@ final class EditingProfileStore {
         try write(profile)
         profiles[index] = profile
         sortProfiles()
+    }
+
+    func addTemplate(_ template: MotionTemplate, to id: String) throws {
+        try update(id) { profile in
+            guard !profile.templates.contains(where: { $0.templateID == template.id }) else { return }
+            profile.templates.append(EditingProfile.TemplateNote(templateID: template.id, name: template.name))
+        }
+    }
+
+    func removeTemplate(_ templateID: String, from id: String) throws {
+        try update(id) { $0.templates.removeAll { $0.templateID == templateID } }
     }
 
     func delete(_ id: String) throws {

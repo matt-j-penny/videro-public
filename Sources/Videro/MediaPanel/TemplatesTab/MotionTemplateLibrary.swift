@@ -1,15 +1,17 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Observation
 
-struct MotionTemplate: Decodable, Identifiable, Equatable, Sendable {
-    struct Technical: Decodable, Equatable, Sendable {
+struct MotionTemplate: Codable, Identifiable, Equatable, Sendable {
+    struct Technical: Codable, Equatable, Sendable {
         let width: Int
         let height: Int
     }
 
     let id: String
     let name: String
+    /// Relative to the library root the template comes from.
     let path: String
     let description: String
     let technical: Technical
@@ -23,28 +25,59 @@ struct MotionTemplate: Decodable, Identifiable, Equatable, Sendable {
     }
 }
 
+/// The bundled templates plus the user's own, each read from its own root.
 struct MotionTemplateLibrary: Equatable, Sendable {
-    let root: URL
+    let builtInRoot: URL
+    let userRoot: URL
+    /// The user's own templates first, then the bundled ones.
     let templates: [MotionTemplate]
+    private let userIDs: Set<String>
+
+    init(builtInRoot: URL, userRoot: URL, builtIn: [MotionTemplate], user: [MotionTemplate]) {
+        self.builtInRoot = builtInRoot
+        self.userRoot = userRoot
+        templates = user + builtIn
+        userIDs = Set(user.map(\.id))
+    }
+
+    func isUserTemplate(_ template: MotionTemplate) -> Bool {
+        userIDs.contains(template.id)
+    }
+
+    func template(id: String) -> MotionTemplate? {
+        templates.first { $0.id == id }
+    }
+
+    func root(for template: MotionTemplate) -> URL {
+        isUserTemplate(template) ? userRoot : builtInRoot
+    }
 
     func pageURL(for template: MotionTemplate) -> URL {
-        root.appendingPathComponent(template.path)
+        root(for: template).appendingPathComponent(template.path)
     }
 
     func thumbnailURL(for template: MotionTemplate) -> URL {
-        root.appendingPathComponent("thumbnails/\(template.id).jpg")
+        root(for: template).appendingPathComponent("thumbnails/\(template.id).jpg")
+    }
+
+    func replacingUserTemplates(_ user: [MotionTemplate]) -> MotionTemplateLibrary {
+        MotionTemplateLibrary(
+            builtInRoot: builtInRoot,
+            userRoot: userRoot,
+            builtIn: templates.filter { !userIDs.contains($0.id) },
+            user: user
+        )
     }
 
     @concurrent
-    static func load() async throws -> MotionTemplateLibrary {
+    static func load(userStore: UserTemplateStore) async throws -> MotionTemplateLibrary {
         guard let root = BundledResource.url("Templates") else {
             throw CocoaError(.fileNoSuchFile)
         }
         let catalog = try Data(contentsOf: root.appendingPathComponent("catalog.json"))
-        return MotionTemplateLibrary(
-            root: root,
-            templates: try JSONDecoder().decode([MotionTemplate].self, from: catalog)
-        )
+        let builtIn = try JSONDecoder().decode([MotionTemplate].self, from: catalog)
+        let user = try await userStore.templates()
+        return MotionTemplateLibrary(builtInRoot: root, userRoot: userStore.root, builtIn: builtIn, user: user.templates)
     }
 
     @concurrent
@@ -52,5 +85,188 @@ struct MotionTemplateLibrary: Equatable, Sendable {
         let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, options)
+    }
+}
+
+/// The one owner of the loaded template library, shared by the Templates tab, Profiles and the agent.
+@Observable
+@MainActor
+final class MotionTemplateCatalog {
+    static let shared = MotionTemplateCatalog()
+
+    private(set) var library: MotionTemplateLibrary?
+    private(set) var loadFailed = false
+
+    @ObservationIgnored private let userStore: UserTemplateStore
+    @ObservationIgnored private var loading: Task<MotionTemplateLibrary, Error>?
+    @ObservationIgnored private var appliedRevision = 0
+
+    init(userStore: UserTemplateStore = UserTemplateStore(root: UserTemplateStore.defaultRoot)) {
+        self.userStore = userStore
+    }
+
+    @discardableResult
+    func load() async throws -> MotionTemplateLibrary {
+        if let library { return library }
+        let task: Task<MotionTemplateLibrary, Error>
+        if let loading {
+            task = loading
+        } else {
+            task = Task { [userStore] in try await MotionTemplateLibrary.load(userStore: userStore) }
+            loading = task
+        }
+        do {
+            let loaded = try await task.value
+            loadFailed = false
+            if library == nil { library = loaded }
+            return library ?? loaded
+        } catch {
+            loading = nil
+            loadFailed = true
+            throw error
+        }
+    }
+
+    /// For views: a failure is shown through `loadFailed` and logged.
+    func loadForDisplay() async {
+        do {
+            try await load()
+        } catch {
+            Log.app.error("template catalog failed to load: \(Log.detail(error))")
+        }
+    }
+
+    /// Copies an HTML file, or a folder holding one, into the user's own templates.
+    func importTemplate(from source: URL) async throws -> MotionTemplate {
+        try await load()
+        let result = try await userStore.importTemplate(from: source)
+        apply(result.list)
+        return result.template
+    }
+
+    /// Deletes Videro's copy of one of the user's own templates; the file they imported from is untouched.
+    func removeUserTemplate(id: String) async throws {
+        try await load()
+        apply(try await userStore.remove(id: id))
+    }
+
+    private func apply(_ list: UserTemplateStore.List) {
+        guard list.revision > appliedRevision, let library else { return }
+        appliedRevision = list.revision
+        self.library = library.replacingUserTemplates(list.templates)
+    }
+}
+
+/// The user's own templates: one folder each under `root`, listed in `root/catalog.json`.
+actor UserTemplateStore {
+    struct List: Sendable {
+        let templates: [MotionTemplate]
+        /// Increases with every change, so a stale list never replaces a newer one.
+        let revision: Int
+    }
+
+    enum ImportError: LocalizedError {
+        case notHTML
+        case noEntryPage
+
+        var errorDescription: String? {
+            switch self {
+            case .notHTML: "Choose an HTML file or a folder that holds one."
+            case .noEntryPage: "This folder needs an index.html, or exactly one HTML file."
+            }
+        }
+    }
+
+    static var defaultRoot: URL {
+        URL.applicationSupportDirectory.appendingPathComponent("Videro/Templates", isDirectory: true)
+    }
+
+    nonisolated let root: URL
+    private var revision = 0
+
+    init(root: URL) {
+        self.root = root
+    }
+
+    func templates() throws -> List {
+        List(templates: try readCatalog(), revision: revision)
+    }
+
+    func importTemplate(from source: URL) throws -> (template: MotionTemplate, list: List) {
+        let fileManager = FileManager.default
+        let isFolder = try source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
+        let entry = try isFolder ? entryPage(in: source) : source
+        guard entry.pathExtension.lowercased() == "html" else { throw ImportError.notHTML }
+
+        let id = "user-\(UUID().uuidString.lowercased())"
+        try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+        let staging = root.appendingPathComponent(".import-\(id)", isDirectory: true)
+        defer { try? fileManager.removeItem(at: staging) }
+        if isFolder {
+            try fileManager.copyItem(at: source, to: staging)
+        } else {
+            try fileManager.createDirectory(at: staging, withIntermediateDirectories: false)
+            try fileManager.copyItem(at: source, to: staging.appendingPathComponent(source.lastPathComponent))
+        }
+
+        let html = try String(contentsOf: staging.appendingPathComponent(entry.lastPathComponent), encoding: .utf8)
+        let template = MotionTemplate(
+            id: id,
+            name: (isFolder ? source : entry).deletingPathExtension().lastPathComponent,
+            path: "\(id)/\(entry.lastPathComponent)",
+            description: String(),
+            technical: Self.canvasSize(of: html)
+        )
+        let destination = root.appendingPathComponent(id, isDirectory: true)
+        try fileManager.moveItem(at: staging, to: destination)
+        do {
+            try writeCatalog(try readCatalog() + [template])
+        } catch {
+            try? fileManager.removeItem(at: destination)
+            throw error
+        }
+        revision += 1
+        return (template, List(templates: try readCatalog(), revision: revision))
+    }
+
+    func remove(id: String) throws -> List {
+        let remaining = try readCatalog().filter { $0.id != id }
+        try writeCatalog(remaining)
+        revision += 1
+        do {
+            try FileManager.default.removeItem(at: root.appendingPathComponent(id, isDirectory: true))
+        } catch {
+            Log.app.error("user template folder was not removed id=\(id): \(Log.detail(error))")
+        }
+        return List(templates: remaining, revision: revision)
+    }
+
+    private func entryPage(in folder: URL) throws -> URL {
+        let index = folder.appendingPathComponent("index.html")
+        if FileManager.default.fileExists(atPath: index.path) { return index }
+        let pages = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension.lowercased() == "html" }
+        guard pages.count == 1 else { throw ImportError.noEntryPage }
+        return pages[0]
+    }
+
+    private var catalogURL: URL { root.appendingPathComponent("catalog.json") }
+
+    private func readCatalog() throws -> [MotionTemplate] {
+        guard FileManager.default.fileExists(atPath: catalogURL.path) else { return [] }
+        return try JSONDecoder().decode([MotionTemplate].self, from: Data(contentsOf: catalogURL))
+    }
+
+    private func writeCatalog(_ templates: [MotionTemplate]) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(templates).write(to: catalogURL, options: .atomic)
+    }
+
+    /// The composition's data-width and data-height, or 1920×1080 when the page doesn't say.
+    static func canvasSize(of html: String) -> MotionTemplate.Technical {
+        let width = html.firstMatch(of: /data-width="(\d+)"/).flatMap { Int($0.1) }.flatMap { $0 > 0 ? $0 : nil }
+        let height = html.firstMatch(of: /data-height="(\d+)"/).flatMap { Int($0.1) }.flatMap { $0 > 0 ? $0 : nil }
+        return MotionTemplate.Technical(width: width ?? 1920, height: height ?? 1080)
     }
 }

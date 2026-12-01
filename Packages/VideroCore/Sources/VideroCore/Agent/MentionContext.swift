@@ -42,7 +42,7 @@ public enum MentionContext {
             notes.append("Entries with \"timelineRange\" refer to selected timeline time spans; their frame ranges are half-open: startFrame inclusive, endFrame exclusive.")
         }
         if referencesTemplates {
-            notes.append("Entries with \"motionTemplate\" are bundled HyperFrames HTML motion templates; read htmlPath for the source. catalog.json at the Templates root describes each template. A htmlPath under registry/ comes from the HyperFrames registry: its folder holds registry-item.json with the editable variables, TEMPLATE.md editing rules when present, and, when htmlPath is a bundled index.html, the original sub-composition sources.")
+            notes.append("Entries with \"motionTemplate\" are HyperFrames HTML motion templates; read htmlPath for the source. catalog.json at the root of the template's library describes each template; a templateId starting with user- is one the user added themselves. A htmlPath under registry/ comes from the HyperFrames registry: its folder holds registry-item.json with the editable variables, TEMPLATE.md editing rules when present, and, when htmlPath is a bundled index.html, the original sub-composition sources.")
         }
         return notes
     }

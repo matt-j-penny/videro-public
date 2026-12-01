@@ -2,6 +2,10 @@ import Foundation
 
 extension ToolExecutor {
     func addCaptions(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
+        var args = args
+        if args["subtitleMediaRef"] == nil, let brand = EditingProfileStore.shared.activeProfile?.brand {
+            args = brand.filling(args, font: brand.bodyFont)
+        }
         let project = editor.agentProjectState
         let request = try CaptionTools.request(project, args)
         guard let scope = request.scope else {

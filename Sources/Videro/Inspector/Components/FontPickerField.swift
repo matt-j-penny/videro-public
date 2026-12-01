@@ -6,6 +6,7 @@ struct FontPickerField: View {
     let onPreview: (String) -> Void
     let onChange: (String) -> Void
     let onCancel: () -> Void
+    var unsetTitle = L10n.key("Mixed")
 
     @State private var anchorHolder = FontMenuAnchorHolder()
 
@@ -90,7 +91,7 @@ struct FontPickerField: View {
     }
 
     private var displayName: String {
-        guard let current else { return L10n.string("Mixed") }
+        guard let current else { return L10n.string(key: unsetTitle) }
         return NSFont(name: current, size: 12)?.familyName ?? current
     }
 }

@@ -3,8 +3,16 @@ import Testing
 @testable import Videro
 
 struct MotionTemplateLibraryTests {
+    private static func temporaryDirectory() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("templates-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
     @Test func everyBundledTemplateHasAPageAndThumbnail() async throws {
-        let library = try await MotionTemplateLibrary.load()
+        let userRoot = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: userRoot) }
+        let library = try await MotionTemplateLibrary.load(userStore: UserTemplateStore(root: userRoot))
 
         #expect(!library.templates.isEmpty)
         #expect(Set(library.templates.map(\.id)).count == library.templates.count)
@@ -28,5 +36,65 @@ struct MotionTemplateLibraryTests {
         #expect(template.matches("lower"))
         #expect(template.matches("GRADIENT"))
         #expect(!template.matches("karaoke"))
+    }
+
+    @Test func importsAFolderWithItsAssetsAndListsItFirst() async throws {
+        let workspace = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        let source = workspace.appendingPathComponent("Stat Card", isDirectory: true)
+        try FileManager.default.createDirectory(at: source.appendingPathComponent("assets"), withIntermediateDirectories: true)
+        try Data(#"<div data-width="1080" data-height="1920"></div>"#.utf8).write(to: source.appendingPathComponent("index.html"))
+        try Data("sfx".utf8).write(to: source.appendingPathComponent("assets/pop.m4a"))
+        let store = UserTemplateStore(root: workspace.appendingPathComponent("Library"))
+
+        let (template, list) = try await store.importTemplate(from: source)
+        let library = MotionTemplateLibrary(
+            builtInRoot: workspace, userRoot: store.root, builtIn: [], user: list.templates
+        )
+
+        #expect(template.name == "Stat Card")
+        #expect(template.technical == .init(width: 1080, height: 1920))
+        #expect(library.isUserTemplate(template) && library.templates.first == template)
+        #expect(FileManager.default.fileExists(atPath: library.pageURL(for: template).path))
+        #expect(FileManager.default.fileExists(atPath: store.root.appendingPathComponent("\(template.id)/assets/pop.m4a").path))
+        #expect(try await store.templates().templates == [template])
+    }
+
+    @Test func folderWithoutAnEntryPageIsRefusedAndLeavesNothingBehind() async throws {
+        let workspace = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        let source = workspace.appendingPathComponent("Pages", isDirectory: true)
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        try Data().write(to: source.appendingPathComponent("a.html"))
+        try Data().write(to: source.appendingPathComponent("b.html"))
+        let store = UserTemplateStore(root: workspace.appendingPathComponent("Library"))
+
+        await #expect(throws: UserTemplateStore.ImportError.self) { try await store.importTemplate(from: source) }
+        #expect(try await store.templates().templates.isEmpty)
+        #expect((try? FileManager.default.contentsOfDirectory(atPath: store.root.path))?.isEmpty ?? true)
+    }
+
+    @Test func removingATemplateDeletesOnlyVideroCopy() async throws {
+        let workspace = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        let source = workspace.appendingPathComponent("title.html")
+        try Data("<div></div>".utf8).write(to: source)
+        let store = UserTemplateStore(root: workspace.appendingPathComponent("Library"))
+        let (template, imported) = try await store.importTemplate(from: source)
+
+        let removed = try await store.remove(id: template.id)
+
+        #expect(removed.templates.isEmpty && removed.revision > imported.revision)
+        #expect(!FileManager.default.fileExists(atPath: store.root.appendingPathComponent(template.id).path))
+        #expect(FileManager.default.fileExists(atPath: source.path))
+    }
+
+    @Test(arguments: [
+        (#"<div data-width="720" data-height="1280">"#, 720, 1280),
+        (#"<div data-width="0">"#, 1920, 1080),
+        ("<div>", 1920, 1080),
+    ])
+    func canvasSizeComesFromTheComposition(html: String, width: Int, height: Int) {
+        #expect(UserTemplateStore.canvasSize(of: html) == .init(width: width, height: height))
     }
 }
