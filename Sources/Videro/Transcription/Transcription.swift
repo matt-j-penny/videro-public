@@ -36,11 +36,57 @@ enum Transcription {
         return makeFailure(error.localizedDescription)
     }
 
+    /// Deepgram when connected, otherwise on-device.
     static func transcribeVideoAudio(videoURL: URL, censorProfanity: Bool = false, preferredLocale: Locale? = nil, sourceRange: ClosedRange<Double>? = nil) async throws -> TranscriptionResult {
+        if let result = try await deepgramTranscript(
+            url: videoURL, range: sourceRange, preferredLocale: preferredLocale, censorProfanity: censorProfanity
+        ) { return result }
+        return try await transcribeVideoAudioOnDevice(
+            videoURL: videoURL, censorProfanity: censorProfanity, preferredLocale: preferredLocale, sourceRange: sourceRange
+        )
+    }
+
+    /// Deepgram when connected, otherwise on-device.
+    static func transcribe(fileURL: URL, censorProfanity: Bool = false, preferredLocale: Locale? = nil, sourceRange: ClosedRange<Double>? = nil) async throws -> TranscriptionResult {
+        if let result = try await deepgramTranscript(
+            url: fileURL, range: sourceRange, preferredLocale: preferredLocale, censorProfanity: censorProfanity
+        ) { return result }
+        return try await transcribeOnDevice(
+            fileURL: fileURL, censorProfanity: censorProfanity, preferredLocale: preferredLocale, sourceRange: sourceRange
+        )
+    }
+
+    /// Deepgram's transcript; nil when no key is connected or the request fails, so the caller falls back to on-device.
+    static func deepgramTranscript(
+        url: URL, range: ClosedRange<Double>?, preferredLocale: Locale?, censorProfanity: Bool
+    ) async throws -> TranscriptionResult? {
+        guard let apiKey = await DeepgramConnection.apiKey() else { return nil }
+        do {
+            let result = try await DeepgramTranscriber.transcribe(
+                url: url, range: range, preferredLocale: preferredLocale, censorProfanity: censorProfanity, apiKey: apiKey
+            )
+            Log.transcription.notice(
+                "deepgram ok words=\(result.words.count) lang=\(result.language ?? "?")",
+                telemetry: "Deepgram transcription finished",
+                data: ["words": result.words.count, "language": result.language ?? "unknown"]
+            )
+            return result
+        } catch {
+            try Task.checkCancellation()
+            Log.transcription.warning(
+                "deepgram failed, using on-device error=\(error.localizedDescription)",
+                telemetry: "Deepgram transcription failed",
+                data: ["error": error.localizedDescription]
+            )
+            return nil
+        }
+    }
+
+    static func transcribeVideoAudioOnDevice(videoURL: URL, censorProfanity: Bool = false, preferredLocale: Locale? = nil, sourceRange: ClosedRange<Double>? = nil) async throws -> TranscriptionResult {
         try Task.checkCancellation()
         let tempAudioURL = try await extractAudioTrack(from: videoURL, range: sourceRange)
         defer { try? FileManager.default.removeItem(at: tempAudioURL) }
-        let result = try await transcribe(fileURL: tempAudioURL, censorProfanity: censorProfanity, preferredLocale: preferredLocale)
+        let result = try await transcribeOnDevice(fileURL: tempAudioURL, censorProfanity: censorProfanity, preferredLocale: preferredLocale)
         return result.offsetting(by: sourceRange?.lowerBound ?? 0)
     }
 
@@ -69,12 +115,12 @@ enum Transcription {
         return nil
     }
 
-    static func transcribe(fileURL: URL, censorProfanity: Bool = false, preferredLocale: Locale? = nil, sourceRange: ClosedRange<Double>? = nil) async throws -> TranscriptionResult {
+    static func transcribeOnDevice(fileURL: URL, censorProfanity: Bool = false, preferredLocale: Locale? = nil, sourceRange: ClosedRange<Double>? = nil) async throws -> TranscriptionResult {
         try Task.checkCancellation()
         if let sourceRange {
             let tempURL = try await extractAudioTrack(from: fileURL, range: sourceRange)
             defer { try? FileManager.default.removeItem(at: tempURL) }
-            let result = try await transcribe(fileURL: tempURL, censorProfanity: censorProfanity, preferredLocale: preferredLocale)
+            let result = try await transcribeOnDevice(fileURL: tempURL, censorProfanity: censorProfanity, preferredLocale: preferredLocale)
             return result.offsetting(by: sourceRange.lowerBound)
         }
 

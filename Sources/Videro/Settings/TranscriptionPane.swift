@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct TranscriptionPane: View {
-    private let store = ParakeetModelStore.shared
     @AppStorage(VoiceMarkerSettings.Key.microphoneID) private var microphoneID = ""
     @AppStorage(VoiceMarkerSettings.Key.holdDelaySeconds) private var holdDelay = VoiceMarkerSettings.defaultHoldDelaySeconds
     @AppStorage(VoiceMarkerSettings.Key.resumesPlayback) private var resumesPlayback = VoiceMarkerSettings.defaultResumesPlayback
@@ -11,14 +10,16 @@ struct TranscriptionPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.xxl) {
+            SettingsSection(title: L10n.string("Cloud Transcription")) {
+                DeepgramKeySection()
+            }
             SettingsSection(title: L10n.string("Models")) {
-                parakeetRow
+                ParakeetModelRow()
             }
             SettingsSection(title: L10n.string("Voice Markers")) {
                 voiceMarkerSettings
             }
         }
-        .task { await store.refresh() }
         .task { microphones = await RecordingDevice.microphones() }
     }
 
@@ -94,84 +95,5 @@ struct TranscriptionPane: View {
             control()
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private var parakeetRow: some View {
-        VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
-            HStack(alignment: .top, spacing: AppTheme.Spacing.md) {
-                VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
-                    Text(verbatim: ParakeetModelStore.displayName)
-                        .font(.system(size: AppTheme.FontSize.md, weight: AppTheme.FontWeight.regular))
-                        .foregroundStyle(AppTheme.Text.primaryColor)
-                    Text(L10n.string("On-device speech recognition for voice markers. Hold M while watching to dictate a marker."))
-                        .font(.system(size: AppTheme.FontSize.sm))
-                        .foregroundStyle(AppTheme.Text.tertiaryColor)
-                        .fixedSize(horizontal: false, vertical: true)
-                    statusText
-                        .font(.system(size: AppTheme.FontSize.xs).monospacedDigit())
-                        .foregroundStyle(AppTheme.Text.secondaryColor)
-                        .padding(.top, AppTheme.Spacing.xs)
-                }
-                Spacer(minLength: AppTheme.Spacing.lg)
-                actionButton
-            }
-            if case .downloading(let fraction) = store.state {
-                ProgressView(value: fraction)
-                    .progressViewStyle(.linear)
-                    .controlSize(.small)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var statusText: some View {
-        switch store.state {
-        case .unknown:
-            Text(verbatim: " ")
-        case .unavailable:
-            Text(L10n.string("Not available in this build."))
-        case .notInstalled:
-            Text(L10n.string("\(Self.downloadSize) download"))
-        case .downloading(let fraction):
-            Text(L10n.string("Downloading… \(fraction.formatted(.percent.precision(.fractionLength(0))))"))
-        case .removing:
-            Text(L10n.string("Removing…"))
-        case .installed:
-            Text(L10n.string("Downloaded"))
-        case .failed(let message):
-            Text(verbatim: message)
-        }
-    }
-
-    @ViewBuilder
-    private var actionButton: some View {
-        switch store.state {
-        case .notInstalled:
-            Button(L10n.string("Download")) { store.download() }
-                .buttonStyle(actionButtonStyle)
-        case .failed:
-            Button(L10n.string("Try Again")) { store.download() }
-                .buttonStyle(actionButtonStyle)
-        case .downloading:
-            Button(L10n.string("Cancel")) { store.cancelDownload() }
-                .buttonStyle(actionButtonStyle)
-        case .installed:
-            Button(L10n.string("Remove")) { Task { await store.remove() } }
-                .buttonStyle(actionButtonStyle)
-        case .unknown, .unavailable, .removing:
-            EmptyView()
-        }
-    }
-
-    private static let downloadSize = ByteCountFormatter.string(
-        fromByteCount: ParakeetModelStore.downloadBytes, countStyle: .file
-    )
-
-    private var actionButtonStyle: CapsuleButtonStyle {
-        .init(
-            variant: .secondary,
-            size: .small,
-            fill: AnyShapeStyle(AppTheme.Background.raisedColor)
-        )
     }
 }

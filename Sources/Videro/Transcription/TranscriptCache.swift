@@ -20,38 +20,52 @@ actor TranscriptCache {
                 : try await Transcription.transcribe(fileURL: url, preferredLocale: preferredLocale, sourceRange: range)
         }
         // Cache full transcripts only; windowed calls filter the cached result for consistency.
-        let key = Self.key(for: url)
         let full: TranscriptionResult
-        if let key, let cached = cached(key) {
-            full = cached
+        if let key = Self.key(for: url) {
+            full = try await cachedOrTranscribed(url: url, isVideo: isVideo, key: key)
         } else {
             full = isVideo
                 ? try await Transcription.transcribeVideoAudio(videoURL: url)
                 : try await Transcription.transcribe(fileURL: url)
-            try Task.checkCancellation()
-            if let key { store(full, key: key) }
         }
         try Task.checkCancellation()
         return range.map { Self.filter(full, to: $0) } ?? full
+    }
+
+    /// A Deepgram transcript wins; an on-device one is used only while Deepgram is unavailable.
+    private func cachedOrTranscribed(url: URL, isVideo: Bool, key: String) async throws -> TranscriptionResult {
+        let deepgramKey = Self.deepgramKey(key)
+        if let cached = cached(deepgramKey) { return cached }
+        if let result = try await Transcription.deepgramTranscript(url: url, range: nil, preferredLocale: nil, censorProfanity: false) {
+            store(result, key: deepgramKey)
+            return result
+        }
+        if let cached = cached(key) { return cached }
+        let result = isVideo
+            ? try await Transcription.transcribeVideoAudioOnDevice(videoURL: url)
+            : try await Transcription.transcribeOnDevice(fileURL: url)
+        try Task.checkCancellation()
+        store(result, key: key)
+        return result
     }
 
     func cachedTranscript(
         for url: URL,
         range: ClosedRange<Double>?
     ) -> TranscriptionResult? {
-        guard let key = Self.key(for: url), let full = cached(key) else { return nil }
+        guard let key = Self.key(for: url), let full = cached(Self.deepgramKey(key)) ?? cached(key) else { return nil }
         return range.map { Self.filter(full, to: $0) } ?? full
     }
 
     nonisolated static func hasCachedOnDisk(for url: URL) -> Bool {
         guard let key = key(for: url) else { return false }
-        return FileManager.default.fileExists(atPath: diskURL(key).path)
+        return [deepgramKey(key), key].contains { FileManager.default.fileExists(atPath: diskURL($0).path) }
     }
 
     /// Disk-only read
     nonisolated static func cachedOnDisk(for url: URL) -> TranscriptionResult? {
         guard let key = key(for: url),
-              let data = try? Data(contentsOf: diskURL(key)) else { return nil }
+              let data = (try? Data(contentsOf: diskURL(deepgramKey(key)))) ?? (try? Data(contentsOf: diskURL(key))) else { return nil }
         return try? JSONDecoder().decode(TranscriptionResult.self, from: data)
     }
 
@@ -92,6 +106,8 @@ actor TranscriptCache {
         if memory.count >= Self.memoryMax { memory.removeAll() }
         memory[key] = result
     }
+
+    private static func deepgramKey(_ key: String) -> String { "\(key)-deepgram" }
 
     private static func diskURL(_ key: String) -> URL {
         directory.appendingPathComponent("\(key).json")
