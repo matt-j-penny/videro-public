@@ -7,19 +7,22 @@ public struct ProjectFile: Codable, Sendable {
     public var openTimelineIds: [String]?
     public var viewStates: [String: TimelineViewState]?
     public var multicamGroups: [MulticamSource]?
+    public var storyboard: Storyboard?
 
     public init(
         timelines: [Timeline],
         activeTimelineId: String? = nil,
         openTimelineIds: [String]? = nil,
         viewStates: [String: TimelineViewState]? = nil,
-        multicamGroups: [MulticamSource]? = nil
+        multicamGroups: [MulticamSource]? = nil,
+        storyboard: Storyboard? = nil
     ) {
         self.timelines = timelines
         self.activeTimelineId = activeTimelineId
         self.openTimelineIds = openTimelineIds
         self.viewStates = viewStates
         self.multicamGroups = multicamGroups
+        self.storyboard = storyboard
     }
 
     public static func decode(_ data: Data) throws -> ProjectFile {

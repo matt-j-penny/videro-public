@@ -5,7 +5,7 @@ import Testing
 @MainActor
 @Suite("Bundled skills")
 struct BundledSkillTests {
-    @Test(arguments: ["rough-cut", "screen-recording-edit"])
+    @Test(arguments: ["rough-cut", "screen-recording-edit", "storyboard"])
     func bundledSkillShipsWithinLimits(id: String) async throws {
         let entry = try #require(await SkillCatalog.loadBundledEntries().first { $0.id == id })
         let url = try #require(entry.bundledURL)

@@ -474,6 +474,9 @@ enum AppTheme {
         static let skillDetailMinHeight: CGFloat = 600
         static let skillToastWidth: CGFloat = 380
         static let skillMenuWidth: CGFloat = 168
+        static let templatePickerSize = CGSize(width: 600, height: 520)
+        static let templatePickerTileMinWidth: CGFloat = 170
+        static let templateRowThumbnailWidth: CGFloat = 128
         static let skillToastDuration: Duration = .seconds(5)
     }
 
@@ -553,6 +556,14 @@ enum AppTheme {
         static let followLatestDistance: CGFloat = 80
     }
 
+    enum Storyboard {
+        static let sheetWidth: CGFloat = 1080
+        static let sheetHeight: CGFloat = 760
+        static let cardWidth: CGFloat = 300
+        static let stillPixelWidth: CGFloat = 960
+        static let noteMinLines = 2
+    }
+
     enum Matte {
         static let sheetWidth: CGFloat = 280
         static let controlWidth: CGFloat = 116
@@ -586,6 +597,7 @@ enum AppTheme {
         static let transition: Double = 0.2
         static let pulse: Double = 0.8
         static let voiceLevel: Double = 0.12
+        static let templateHoverPlayDelay: Duration = .milliseconds(250)
         static let slipPreviewRefresh: Duration = .milliseconds(67)
         static let agentChangeHighlightHold: Double = 1.0
         static let agentChangeHighlightFade: Double = 0.3

@@ -123,7 +123,14 @@ final class ToolExecutor {
             )
             return result
         case .editingProfiles:
-            let result = editingProfiles(args)
+            let templates: MotionTemplateLibrary?
+            do {
+                templates = try await MotionTemplateCatalog.shared.load()
+            } catch {
+                Log.agent.error("editing_profiles could not load the template library: \(Log.detail(error))")
+                templates = nil
+            }
+            let result = editingProfiles(args, templates: templates)
             captureToolAnalytics(
                 toolName: tool.rawValue,
                 origin: origin,
@@ -271,7 +278,8 @@ final class ToolExecutor {
     private static func canReadInactiveProject(_ tool: ToolName) -> Bool {
         switch tool {
         case .getTimeline, .inspectTimeline, .getMedia, .inspectMedia, .searchMedia,
-             .getMulticam, .getTranscript, .checkCuts, .analyzeGaze, .detectBeats, .inspectColor:
+             .getMulticam, .getTranscript, .checkCuts, .analyzeGaze, .detectBeats, .inspectColor,
+             .getStoryboard:
             true
         default:
             false
@@ -343,6 +351,7 @@ final class ToolExecutor {
         case .getTranscript: return try await getTranscript(editor, args)
         case .detectBeats:   return try await detectBeats(editor, args)
         case .checkCuts:     return try await checkCuts(editor, args)
+        case .tightenCuts:   return try await tightenCuts(editor, args)
         case .analyzeGaze:   return try await analyzeGaze(editor, args)
         case .inspectTimeline: return try await inspectTimeline(editor, args)
         case .searchMedia:   return try await searchMedia(editor, args)
@@ -379,6 +388,8 @@ final class ToolExecutor {
         case .manageExports: return try manageExports(editor, args)
         case .importMedia:   return try await importMedia(editor, args)
         case .editingProfiles: return editingProfiles(args)
+        case .writeStoryboard: return try await writeStoryboard(editor, args)
+        case .getStoryboard: return try await getStoryboard(editor, args)
         case .organizeMedia: return try organizeMedia(editor, args)
         case .setProjectSettings: return try setProjectSettings(editor, args)
         case .createTimeline:     return try createTimeline(editor, args)

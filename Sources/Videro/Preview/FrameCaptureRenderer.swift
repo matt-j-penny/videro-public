@@ -48,6 +48,27 @@ enum FrameCaptureRenderer {
         resolveTimeline: @escaping @Sendable (String) -> Timeline?,
         missingMediaRefs: Set<String>
     ) async throws -> RenderedFrame {
+        let canvas = CGSize(width: timeline.width, height: timeline.height)
+        let image = try await timelineImage(
+            timeline,
+            frame: frame,
+            maximumSize: canvas,
+            mediaURLs: mediaURLs,
+            resolveTimeline: resolveTimeline,
+            missingMediaRefs: missingMediaRefs
+        )
+        return try stage(image, actualSourceSeconds: nil)
+    }
+
+    @concurrent
+    static func timelineImage(
+        _ timeline: Timeline,
+        frame: Int,
+        maximumSize: CGSize,
+        mediaURLs: [String: URL],
+        resolveTimeline: @escaping @Sendable (String) -> Timeline?,
+        missingMediaRefs: Set<String>
+    ) async throws -> CGImage {
         try await renderGate.wait()
         defer { Task { await renderGate.signal() } }
         try Task.checkCancellation()
@@ -69,13 +90,12 @@ enum FrameCaptureRenderer {
         let generator = AVAssetImageGenerator(asset: result.composition)
         generator.videoComposition = result.videoComposition
         generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = canvas
+        generator.maximumSize = maximumSize
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
 
         let time = CMTime(value: CMTimeValue(frame), timescale: CMTimeScale(timeline.fps))
-        let image = try await generateImage(using: generator, at: time).image
-        return try stage(image, actualSourceSeconds: nil)
+        return try await generateImage(using: generator, at: time).image
     }
 
     @concurrent

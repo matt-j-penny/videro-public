@@ -17,7 +17,7 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .createTimeline,
-            description: "Creates a timeline and switches to it — every read and edit tool now targets it. Without 'from', the new timeline is empty and inherits fps/resolution from the previously active one. With 'from', it's a full copy of that timeline — the versioning primitive: copy, then edit the copy (\"a tighter cut\", \"a 9:16 version\") while the original stays intact; every clip and track id in the copy is NEW, so re-read get_timeline before editing. Undoable.\n\nUse timelines to organize a project: alternate versions, sections assembled separately, or reusable groups. A timeline can be placed inside another as a single clip (add_clips with the timelineId as mediaRef); it then appears as a clip with mediaType 'sequence'.",
+            description: "Creates a timeline and switches to it — every read and edit tool now targets it. Without 'from', the new timeline is empty and inherits fps/resolution from the previously active one. With 'from', it's a full copy of that timeline — the versioning primitive: copy, then edit the copy (\"keep this and make a tighter version\", \"make a 9:16 version too\") while the original stays intact; every clip and track id in the copy is NEW, so re-read get_timeline before editing. Undoable.\n\nOnly call this when the user explicitly asks for a new timeline, copy, or alternate version. Never create one to stage work (a rough cut, then a timeline of overlays or graphics) or to protect the original — edit the active timeline in place; edits are undoable. A timeline can be placed inside another as a single clip (add_clips with the timelineId as mediaRef); it then appears as a clip with mediaType 'sequence'.",
             inputSchema: objectSchema(
                 properties: [
                     "name": ["type": "string", "description": "Optional display name. Defaults to 'Timeline N', or '<source> copy' when duplicating."],
@@ -355,6 +355,7 @@ enum ToolDefinitions {
         SharedToolDefinitions.removeWords,
         SharedToolDefinitions.removeSilence,
         SharedToolDefinitions.checkCuts,
+        SharedToolDefinitions.tightenCuts,
         AgentTool(
             name: .analyzeGaze,
             description: "Measure where the speaker on a webcam track is facing — toward the camera, or away toward their screen, notes, or off frame — across the timeline. Use it to decide when a screencast should switch to a full-screen webcam. It samples the webcam twice a second with on-device face detection and reads each frame's head yaw and pitch.\n\nCalibration is required: cameraFrames is a range where the speaker clearly talks into the camera, and screenFrames a range where they clearly look at their screen. Each pose is judged on the line between those two: on the camera's half it is a camera look (tilting further from the screen still counts), past halfway it is the screen, and more than 20° off the line is looking elsewhere — the last two are reported as 'away'.\n\nIt measures the head, not the eyes. Sustained screen work and camera talk separate well; quick glances made with the eyes alone, and looking up into the lens with the head still tipped down, are missed. Use cameraLooks and their cameraShare for stretches rather than trusting single frames.\n\nReturns, in project frames: cameraLooks — stretches of at least minimumSeconds (default 5) facing the camera, allowing glances away of up to 1 second, each with cameraShare; runs — every [startFrame, endFrame, 'camera'|'away'|'noFace'] stretch, at most 400 with totalRuns when capped; the share of camera, away, and noFace; the calibration (camera and screen head poses in degrees, their separation, and a warning when they are too close to separate); and unmeasuredClipIds for clips whose video could not be read. Confirm with get_transcript before changing a layout. Read-only; long timelines take a while.",
@@ -615,16 +616,26 @@ enum ToolDefinitions {
         AgentTool(
             name: .editingProfiles,
             description: """
-            The user's editing profiles: saved descriptions of how they like their videos edited (pacing and \
-            cut tightness, audio, music, sound effects, transitions, camera, B-roll, layouts, structure, \
-            captions, motion graphics, colour, effects, and their working rules). action='list' returns each \
-            profile's name, which one is active, and its sections. action='get' returns one profile in full: \
-            pass profile (a name or id), or omit it for the active profile.
+            The user's editing profiles: saved descriptions of how they like their videos edited. action='list' \
+            returns each profile's name and which one is active. action='get' returns one profile \
+            in full: pass profile (a name or id), or omit it for the active profile.
+
+            A profile has rules (plain-language rules that always apply), brand (colors as hex and font \
+            families), cutting (handleBeforeFrames and handleAfterFrames of quiet kept at each edit point, \
+            minimumPauseSeconds, and fillerWords to remove) and templates. The active profile's handles and \
+            minimum pause are tighten_cuts' defaults, and its fonts and \
+            colors fill in add_texts and add_captions wherever you leave them unset, so pass those only to \
+            depart from the profile. Use its brand colors and fonts for graphics and templates too, and pass \
+            its fillerWords to remove_words as matches when cutting fillers.
+
+            templates lists library motion templates the user wants used, each with templateId, htmlPath and \
+            whenToUse (missing:true when it has left the library). When you plan graphics or a storyboard, or \
+            the user asks for an edit where a moment matches a template's whenToUse, use that template before \
+            any other. Read htmlPath for its source; whenToUse overrides the catalog's general guidance.
 
             Read the profile before editing whenever the user names one ("edit this with my Shorts profile", \
             "create a video with the Tutorial profile") or asks for their usual style, and follow it for every \
-            decision it covers. A profile's variants override its sections for a platform or format; apply the \
-            variant that matches what you are making. Where the profile is silent, use your judgement. Works \
+            decision it covers. Where the profile is silent, use your judgement. Works \
             with no project open.
             """,
             inputSchema: objectSchema(
@@ -633,6 +644,69 @@ enum ToolDefinitions {
                     "profile": ["type": "string", "description": "Profile name or id for get. Omit for the active profile."],
                 ]
             )
+        ),
+        AgentTool(
+            name: .writeStoryboard,
+            description: """
+            Creates or extends the motion-graphics storyboard for the active timeline and opens it for the user \
+            in the Storyboard window. A storyboard is a review board: one part per planned graphic, each part \
+            covering the frames where it plays, each with one or more options the user accepts, asks to revise \
+            with a note, or asks to replace with a new idea. Read the storyboard skill (read_skill id \
+            'storyboard') before the first call: it holds the creative rules.
+
+            One call is one atomic change. parts adds new parts (ids B1, B2… are assigned and returned). \
+            options adds options to existing parts, for revisions (replaces: the option being revised) and new \
+            ideas (replaces plus fresh: true); they get the next round. removeParts retires parts without \
+            deleting their history. Option ids are never renamed or reused. startOver: true discards the \
+            existing board and starts from parts; only use it when the user asks to start again.
+
+            Each option is a static mockup drawn over the timeline frame at the part's midpoint: overlay is \
+            HTML and CSS laid out at the timeline's canvas size in pixels (get_timeline width/height) with a \
+            transparent background. No scripts, event handlers, images, links, url() or web fonts: use system \
+            fonts and CSS shapes. template names the bundled motion template the build will use (ids from \
+            the Templates catalog). layout is a short name for the screen layout. zoom [x, y, width, height] frames a region of the canvas as fractions. cues are phrases copied \
+            exactly from the part's spoken words, one per animated element; each must be spoken inside the \
+            part. Everything is validated before anything is written; any error leaves the board unchanged.
+            """,
+            inputSchema: objectSchema(
+                properties: [
+                    "startOver": ["type": "boolean", "description": "Replace the existing board. Default false."],
+                    "parts": [
+                        "type": "array",
+                        "description": "New parts, in timeline frames [startFrame, endFrame).",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "startFrame": ["type": "integer"],
+                                "endFrame": ["type": "integer", "description": "Exclusive."],
+                                "intent": ["type": "string", "description": "What the graphic must get across. Not shown to the user."],
+                                "options": ["type": "array", "items": storyboardOptionSchema(revision: false)],
+                            ],
+                            "required": ["startFrame", "endFrame", "intent", "options"],
+                        ],
+                    ],
+                    "options": [
+                        "type": "array",
+                        "description": "New options for existing parts: revisions and new ideas.",
+                        "items": storyboardOptionSchema(revision: true),
+                    ],
+                    "removeParts": ["type": "array", "items": ["type": "string"], "description": "Part ids to retire."],
+                ]
+            )
+        ),
+        AgentTool(
+            name: .getStoryboard,
+            description: """
+            Returns the storyboard: every part with its frames, spoken line and options (overlay, template, \
+            layout, zoom, cues, the user's verdict and note, and replacedBy when a later option answers it), \
+            plus jobs, the comments still waiting for a new option, and accepted, the option chosen for each \
+            part. Job action 'revise' means follow the note exactly and change nothing else; earlierNotes were \
+            already applied. Job action 'new_idea' means a completely different concept unlike previousIdeas. \
+            Answer jobs with write_storyboard options. timelineChanged marks a part whose spoken words differ \
+            from when it was written. Call this when the user asks to apply their storyboard comments or to \
+            build from the storyboard.
+            """,
+            inputSchema: objectSchema()
         ),
     ]
 
@@ -712,6 +786,25 @@ enum ToolDefinitions {
 
     static var mcpServer: [AgentTool] { all + [SharedToolDefinitions.readSkill, manageProject] }
     static var inAppAgent: [AgentTool] { all + [SharedToolDefinitions.readSkill, manageSkills] }
+
+    private static func storyboardOptionSchema(revision: Bool) -> [String: Any] {
+        var properties: [String: Any] = [
+            "title": ["type": "string", "description": "Short name for the idea. Not shown to the user."],
+            "overlay": ["type": "string", "description": "Static HTML/CSS mockup at canvas size, transparent background."],
+            "template": ["type": "string", "description": "Bundled motion template id the build will use."],
+            "layout": ["type": "string", "description": "Layout id from the editing profile."],
+            "zoom": ["type": "array", "items": ["type": "number"], "description": "[x, y, width, height] as canvas fractions."],
+            "cues": ["type": "array", "items": ["type": "string"], "description": "Spoken phrases that bring in each element."],
+        ]
+        var required = ["title", "overlay"]
+        if revision {
+            properties["part"] = ["type": "string", "description": "Existing part id."]
+            properties["replaces"] = ["type": "string", "description": "The option this one answers."]
+            properties["fresh"] = ["type": "boolean", "description": "true for a new idea rather than a revision."]
+            required.append("part")
+        }
+        return ["type": "object", "properties": properties, "required": required]
+    }
 
     private static func objectSchema(
         properties: [String: [String: Any]] = [:],

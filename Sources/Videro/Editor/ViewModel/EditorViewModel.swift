@@ -149,6 +149,8 @@ final class EditorViewModel {
     var isScrubbing: Bool = false
     var toolMode: ToolMode = .pointer
     var showExportDialog: Bool = false
+    var showStoryboard: Bool = false
+    var storyboard: Storyboard?
     var agentActivity = AgentActivityHighlight()
     @ObservationIgnored var agentActivityClearTask: Task<Void, Never>?
     var cropEditingActive: Bool = false
@@ -321,6 +323,9 @@ final class EditorViewModel {
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshMissingMediaCache() }
+        }
+        if let settings = EditingProfileStore.shared.activeProfile?.cutting.silenceRemovalSettings {
+            silenceRemovalSettings = settings
         }
     }
 

@@ -37,6 +37,16 @@ struct ToolbarView: View {
                 textGlyphButton("T", help: L10n.string("Add Text"), action: { _ = editor.addTextClip() })
                 markerButton
                 markerRequestsButton
+                agentButton(
+                    "waveform.path.badge.minus",
+                    help: L10n.string("Rough Cut with AI"),
+                    action: editor.requestRoughCut
+                )
+                agentButton(
+                    "rectangle.split.3x3",
+                    help: L10n.string("Storyboard"),
+                    action: { editor.showStoryboard = true }
+                )
             }
 
             toolbarDivider
@@ -160,6 +170,21 @@ struct ToolbarView: View {
         .disabled(editor.agentService.isStreaming)
         .accessibilityLabel(help)
         .accessibilityValue(isApplying ? Text(editor.markerRequestProgress, format: .percent.precision(.fractionLength(0))) : Text(verbatim: ""))
+        .hoverTooltip(help)
+    }
+
+    private func agentButton(_ systemName: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: AppTheme.FontSize.md))
+                .foregroundStyle(AppTheme.Text.secondaryColor)
+                .frame(width: AppTheme.IconSize.mdLg, height: AppTheme.IconSize.mdLg)
+                .contentShape(Rectangle())
+                .hoverHighlight()
+        }
+        .buttonStyle(.plain)
+        .disabled(editor.agentService.isStreaming)
+        .accessibilityLabel(help)
         .hoverTooltip(help)
     }
 
