@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<!--
+  cursor-glyph-trail demo. Mounts the component full-frame over a flat light
+  ground; the component draws its own settings window. --brand carries the
+  trail color through the default "green" accent.
+-->
+<html lang="en">
+  <head><style data-hyperframes-text-rendering="true">html,body,*{text-rendering:geometricPrecision}</style><script data-hf-after-fonts-fallback="">document.addEventListener("DOMContentLoaded", function () {
+  if (window.__hfAfterFontsClaimed) return;
+  var T = "text/hf-after-fonts";
+  var all = [].slice.call(document.querySelectorAll('script[type="text/hf-after-fonts"], script[type="text/hf-after-fonts+module"]'));
+  if (!all.length) return;
+  console.warn("[hyperframes] the runtime has no web-font gate; composition scripts run without waiting for fonts");
+  var late = function (el) { return el.type !== T || el.matches('[defer][src], [defer][data-hf-inlined-src]'); };
+  var queue = all.filter(function (el) { return !late(el); }).concat(all.filter(late));
+  (function next() {
+    var el = queue.shift();
+    if (!el) return;
+    var s = document.createElement("script");
+    for (var i = 0; i < el.attributes.length; i++) s.setAttribute(el.attributes[i].name, el.attributes[i].value);
+    if (el.type === T) s.removeAttribute("type"); else s.type = "module";
+    s.async = el.hasAttribute("async");
+    s.text = el.text;
+    var waits = s.type !== "module" && s.hasAttribute("src") && !s.async && !s.noModule;
+    if (waits) { s.addEventListener("load", next); s.addEventListener("error", next); }
+    el.replaceWith(s);
+    if (!waits) next();
+  })();
+});
+//# sourceURL=hyperframes://after-fonts-fallback</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <title>Cursor Glyph Trail Demo</title>
+    <style>* {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #f4f4f5;
+      }
+
+      #root {
+        --bg: #eef0f3;
+        --fg: #14161b;
+        --muted: #5b6472;
+        --surface: #ffffff;
+        --border: #d3d8e0;
+        --brand: #0a84ff;
+        --accent: #3f3f46;
+        --accent-2: #3f3f46;
+        --font-display: "Inter", system-ui, sans-serif;
+        --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #f4f4f5;
+      }
+
+      .mount-bleed {
+        width: 100%;
+        height: 100%;
+        left: 0;
+        top: 0;
+        container-type: size;
+        overflow: hidden;
+      }
+
+[data-composition-id="cursor-glyph-trail"] [data-hf-authored-id="root"] {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          font-family: Inter, system-ui, sans-serif;
+          -webkit-font-smoothing: antialiased;
+          color: #1d1d1f;
+          pointer-events: none;
+          --cgt-ink: #1d1d1f;
+          --cgt-dim: #6e6e73;
+          --cgt-line: rgba(0, 0, 0, 0.07);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-stage {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-win {
+          width: 60cqw;
+          border-radius: 1.1cqw;
+          background: #ffffff;
+          overflow: hidden;
+          box-shadow:
+            0 0 0 1px rgba(0, 0, 0, 0.06),
+            0 0.1cqw 0.2cqw rgba(0, 0, 0, 0.05),
+            0 1.4cqw 3.6cqw rgba(0, 0, 0, 0.1);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-bar {
+          position: relative;
+          display: flex;
+          align-items: center;
+          gap: 0.45cqw;
+          height: 2.8cqw;
+          padding: 0 1.1cqw;
+          border-bottom: 1px solid var(--cgt-line);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-bar i {
+          width: 0.62cqw;
+          height: 0.62cqw;
+          border-radius: 50%;
+          background: rgba(0, 0, 0, 0.12);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-bar span {
+          position: absolute;
+          left: 0;
+          right: 0;
+          text-align: center;
+          font-size: 0.8cqw;
+          font-weight: 600;
+          color: var(--cgt-dim);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-body {
+          display: flex;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-nav {
+          width: 14cqw;
+          padding: 1.2cqw 0.8cqw;
+          background: #f7f7f8;
+          border-right: 1px solid var(--cgt-line);
+          font-size: 0.86cqw;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-nav b {
+          display: block;
+          margin: 0.9cqw 0.6cqw 0.35cqw;
+          font-size: 0.66cqw;
+          font-weight: 600;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+          color: var(--cgt-dim);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-nav b:first-child {
+          margin-top: 0;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-nav div {
+          padding: 0.42cqw 0.6cqw;
+          border-radius: 0.4cqw;
+          color: #3a3a3c;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-nav .is-on {
+          background: rgba(0, 0, 0, 0.06);
+          color: var(--cgt-ink);
+          font-weight: 600;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-main {
+          flex: 1;
+          padding: 2cqw 2.4cqw 1.8cqw;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-main h1 {
+          margin: 0;
+          font-size: 1.5cqw;
+          font-weight: 650;
+          letter-spacing: -0.01em;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-lede {
+          margin: 0.35cqw 0 1.2cqw;
+          font-size: 0.9cqw;
+          color: var(--cgt-dim);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 2cqw;
+          padding: 1.1cqw 0;
+          border-top: 1px solid var(--cgt-line);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-label {
+          font-size: 0.98cqw;
+          font-weight: 600;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-desc {
+          margin-top: 0.2cqw;
+          font-size: 0.84cqw;
+          color: var(--cgt-dim);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-toggle {
+          --cgt-on: 0;
+          position: relative;
+          flex: none;
+          width: 2.5cqw;
+          height: 1.44cqw;
+          border-radius: 1cqw;
+          background: #e3e3e6;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-toggle::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          border-radius: inherit;
+          background: var(--cgt-ink);
+          opacity: var(--cgt-on);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-toggle i {
+          position: absolute;
+          left: 0.16cqw;
+          top: 0.16cqw;
+          width: 1.12cqw;
+          height: 1.12cqw;
+          border-radius: 50%;
+          background: #ffffff;
+          box-shadow: 0 0.06cqw 0.16cqw rgba(0, 0, 0, 0.25);
+          transform: translateX(calc(var(--cgt-on) * 1.06cqw));
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-seg {
+          position: relative;
+          display: flex;
+          flex: none;
+          padding: 0.16cqw;
+          border-radius: 0.55cqw;
+          background: #efeff1;
+          font-size: 0.84cqw;
+          font-weight: 500;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-seg span {
+          position: relative;
+          padding: 0.36cqw 0.95cqw;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-seg .cgt-pill {
+          position: absolute;
+          top: 0.16cqw;
+          bottom: 0.16cqw;
+          left: 0;
+          padding: 0;
+          border-radius: 0.42cqw;
+          background: #ffffff;
+          box-shadow:
+            0 0 0 0.5px rgba(0, 0, 0, 0.06),
+            0 0.06cqw 0.16cqw rgba(0, 0, 0, 0.14);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-foot {
+          display: flex;
+          justify-content: flex-end;
+          gap: 0.6cqw;
+          padding-top: 1.2cqw;
+          border-top: 1px solid var(--cgt-line);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-btn {
+          position: relative;
+          padding: 0.5cqw 1cqw;
+          border-radius: 0.5cqw;
+          font-size: 0.86cqw;
+          font-weight: 600;
+          box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-primary {
+          background: var(--cgt-ink);
+          color: #ffffff;
+          box-shadow: none;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-primary span {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.3cqw;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-primary .cgt-saved {
+          position: absolute;
+          inset: 0;
+          opacity: 0;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-saved svg {
+          width: 0.8cqw;
+          height: 0.8cqw;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-trail {
+          position: absolute;
+          inset: 0;
+          overflow: visible;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-trail polyline {
+          fill: none;
+          stroke: var(--cgt-accent);
+          stroke-linecap: round;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-trail circle {
+          fill: none;
+          stroke: var(--cgt-accent);
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-step {
+          position: absolute;
+          left: 0;
+          top: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 50%;
+          background: var(--cgt-accent);
+          color: #ffffff;
+          font-weight: 650;
+          font-variant-numeric: tabular-nums;
+          box-shadow: 0 0 0 0.12cqw #ffffff;
+          opacity: 0;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-actor {
+          position: absolute;
+          left: 0;
+          top: 0;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-cursor {
+          position: absolute;
+          transform-origin: 20.833% 12.5%;
+          filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.3));
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-cursor path {
+          fill: #ffffff;
+          stroke: #141414;
+          stroke-width: 1.4;
+          stroke-linejoin: round;
+        }
+        [data-composition-id="cursor-glyph-trail"] .cgt-slot {
+          position: absolute;
+          transform: translate(-50%, -50%);
+        }
+
+[data-composition-id="cursor-glyph-trail"] {
+  --density: med;
+  --path: sweep;
+  --fade: 0.5;
+  --exit: none;
+}</style>
+  <script data-hyperframes-preview-runtime="1" src="../../vendor/hyperframe.runtime.iife.js"></script>
+<script>window.__hfVariablesByComp = Object.assign({}, window.__hfVariablesByComp || {}, {"cursor-glyph-trail":{"glyphs":"","density":"med","path":"sweep","fade":0.5,"accent":"green","exit":"none"}});</script></head>
+  <body>
+    <div id="root" data-composition-id="cursor-glyph-trail-demo" data-start="0" data-width="1920" data-height="1080" data-duration="3.5" data-fps="30">
+      <div data-composition-file="./cursor-glyph-trail.html" id="cursor-glyph-trail-mount" class="mount-bleed clip" data-composition-id="cursor-glyph-trail" data-variable-values="{&quot;path&quot;:&quot;sweep&quot;,&quot;density&quot;:&quot;med&quot;,&quot;accent&quot;:&quot;green&quot;}" data-start="0" data-duration="3.5" data-track-index="0" data-width="1920" data-height="1080"><div style="width:100%;height:100%" data-hf-inner-root="true" data-hf-authored-id="root">
+        <div class="cgt-stage" id="cgt-stage">
+          <div class="cgt-win" id="cgt-win">
+            <div class="cgt-bar"><i></i><i></i><i></i><span>Settings</span></div>
+            <div class="cgt-body">
+              <nav class="cgt-nav">
+                <b>Account</b>
+                <div>Profile</div>
+                <div class="is-on">Notifications</div>
+                <div>Appearance</div>
+                <b>Workspace</b>
+                <div>Members</div>
+                <div>Billing</div>
+                <div>Integrations</div>
+              </nav>
+              <section class="cgt-main">
+                <h1>Notifications</h1>
+                <p class="cgt-lede">Choose what we email you, and how often.</p>
+                <div class="cgt-row">
+                  <div>
+                    <div class="cgt-label">Email digest</div>
+                    <div class="cgt-desc">Comments, mentions and file changes in one email.</div>
+                  </div>
+                  <span class="cgt-toggle" id="cgt-digest"><i></i></span>
+                </div>
+                <div class="cgt-row" id="cgt-freq">
+                  <div>
+                    <div class="cgt-label">Frequency</div>
+                    <div class="cgt-desc">When the digest lands in your inbox.</div>
+                  </div>
+                  <div class="cgt-seg">
+                    <span class="cgt-pill" id="cgt-pill"></span><span id="cgt-daily">Daily</span><span id="cgt-weekly">Weekly</span><span>Monthly</span>
+                  </div>
+                </div>
+                <div class="cgt-row">
+                  <div>
+                    <div class="cgt-label">Mentions</div>
+                    <div class="cgt-desc">Email me right away when someone mentions me.</div>
+                  </div>
+                  <span class="cgt-toggle" style="--cgt-on: 1"><i></i></span>
+                </div>
+                <div class="cgt-foot">
+                  <span class="cgt-btn">Cancel</span>
+                  <span class="cgt-btn cgt-primary" id="cgt-save"><span id="cgt-save-label">Save changes</span><span class="cgt-saved" id="cgt-saved"><svg viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>Saved</span></span>
+                </div>
+              </section>
+            </div>
+          </div>
+          <svg class="cgt-trail" id="cgt-trail" aria-hidden="true">
+            <polyline />
+            <polyline />
+            <polyline />
+            <circle />
+          </svg>
+          <div class="cgt-step">1</div>
+          <div class="cgt-step">2</div>
+          <div class="cgt-step">3</div>
+          <div class="cgt-actor" id="cgt-actor">
+            <svg class="cgt-cursor" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 3 L5 19 L9 15 L12 22 L15 20.5 L11.5 14 L18 14 Z" />
+            </svg>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    <script type="text/hf-after-fonts" src="../../vendor/cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    
+  <script type="text/hf-after-fonts">window.__timelines = window.__timelines || {};
+window.__timelines["cursor-glyph-trail-demo"] = gsap.timeline({ paused: true });
+(function() {
+  (function() {
+    "use strict";
+    (() => {
+      function q(e) {
+        return e ? /[\w-]/.test(e) || e.charCodeAt(0) >= 128 : false;
+      }
+      function L(e) {
+        return e === " " || e === "	" || e === `
+` || e === "\r" || e === "\f";
+      }
+      var Y = /^[0-9a-fA-F]{1,6}/;
+      function Z(e) {
+        let n = e >= 55296 && e <= 57343;
+        return e === 0 || e > 1114111 || n ? 65533 : e;
+      }
+      function K(e, n) {
+        return e[n] === "\r" && e[n + 1] === `
+` ? n + 2 : L(e[n]) ? n + 1 : n;
+      }
+      function T(e, n) {
+        let t = e[n + 1];
+        if (t === void 0 || /[\n\r\f]/.test(t)) return null;
+        let s = Y.exec(e.slice(n + 1, n + 7));
+        if (!s) return { value: t, end: n + 2 };
+        let r = Z(Number.parseInt(s[0], 16));
+        return { value: String.fromCodePoint(r), end: K(e, n + 1 + s[0].length) };
+      }
+      function ee(e, n) {
+        let t = (r) => q(r) && !/[0-9-]/.test(r), s = (r) => e[r] === "\\" && T(e, r) !== null;
+        return e[n] === "-" ? e[n + 1] === "-" || t(e[n + 1]) || s(n + 1) : t(e[n]) || s(n);
+      }
+      function C(e, n) {
+        let t = n;
+        for (; e.startsWith("/*", t); ) {
+          let s = e.indexOf("*/", t + 2);
+          t = s < 0 ? e.length : s + 2;
+        }
+        return t;
+      }
+      function I(e, n) {
+        let t = C(e, n);
+        for (; L(e[t]); ) t = C(e, t + 1);
+        return t;
+      }
+      function y(e, n) {
+        if (!ee(e, n)) return null;
+        let t = n, s = "";
+        for (; t < e.length; ) {
+          let r = e[t];
+          if (r === "\\") {
+            let i = T(e, t);
+            if (!i) break;
+            s += i.value, t = i.end;
+            continue;
+          }
+          if (!q(r)) break;
+          s += r, t += 1;
+        }
+        return t === n ? null : { value: s, end: t };
+      }
+      var $ = 45;
+      function O(e) {
+        return e >= 48 && e <= 57;
+      }
+      function ne(e) {
+        return e >= 128 || e === $ || e === 95 || O(e) || e >= 65 && e <= 90 || e >= 97 && e <= 122;
+      }
+      function te(e, n) {
+        let t = e.charCodeAt(n);
+        return t >= 1 && t <= 31 || t === 127 ? true : O(t) ? n === 0 || n === 1 && e.charCodeAt(0) === $ : false;
+      }
+      function x(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          let s = e.charCodeAt(t), r = e[t];
+          s === 0 ? n += "\uFFFD" : te(e, t) ? n += `\\${s.toString(16)} ` : t === 0 && e.length === 1 && s === $ ? n += `\\${r}` : ne(s) ? n += r : n += `\\${r}`;
+        }
+        return n;
+      }
+      var A = -1, R = -2, M = /\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|[\s\S])/y;
+      function H(e) {
+        let n = e.length, t = new Int32Array(n + 2).fill(A);
+        for (let o = n - 2; o >= 0; o -= 1) t[o] = e[o] === "*" && e[o + 1] === "/" ? o : t[o + 1];
+        let s = (o) => {
+          let l = t[o + 2];
+          return l === A ? A : l + 2;
+        }, r = (o, l, S) => {
+          let W = [], h = l, k;
+          for (; ; ) {
+            if (h >= n) {
+              k = A;
+              break;
+            }
+            if (o[h] !== R) {
+              k = o[h];
+              break;
+            }
+            W.push(h);
+            let w = S(h);
+            if (typeof w != "number") {
+              k = w[0];
+              break;
+            }
+            h = w;
+          }
+          for (let w of W) o[w] = k;
+          return k;
+        }, i = { '"': new Int32Array(n).fill(R), "'": new Int32Array(n).fill(R) }, a = (o, l) => r(i[o], l, (S) => e[S] === o ? [S] : e[S] === "\\" ? S + 1 < n ? S + 2 : [A] : S + 1), f = (o) => {
+          let l = a(e[o], o + 1);
+          return l === A ? A : l + 1;
+        }, g = (o) => {
+          let l = e[o];
+          return l === "/" && e[o + 1] === "*" ? s(o) : l === '"' || l === "'" ? f(o) : l !== "\\" ? o + 1 : o + 1 < n ? o + 2 : A;
+        }, m = new Int32Array(n).fill(R), p = (o) => r(m, o, (l) => {
+          if (e[l] === "]") return [l];
+          let S = g(l);
+          return S === A ? [A] : S;
+        }), c = (o) => (M.lastIndex = o, M.test(e) ? M.lastIndex : A), u = (o) => {
+          let l = p(o + 1);
+          return l === A ? A : l + 1;
+        }, d = (o) => {
+          let l = e[o];
+          return l === "/" ? e[o + 1] === "*" ? s(o) : A : l === "\\" ? c(o) : l === '"' || l === "'" ? f(o) : l === "[" ? u(o) : A;
+        }, b = [];
+        for (let o = 0; o < n; ) {
+          let l = d(o);
+          l === A ? o += 1 : (b.push([o, l]), o = l);
+        }
+        return b;
+      }
+      function U(e) {
+        let n = new Array(e.length).fill(true);
+        for (let [t, s] of H(e)) n.fill(false, t, s);
+        return n;
+      }
+      function j(e) {
+        let n = [];
+        if (!e.includes("#")) return n;
+        let t = U(e);
+        for (let s = 0; s < e.length; s += 1) {
+          if (!t[s] || e[s] !== "#") continue;
+          let r = y(e, s + 1);
+          r && (n.push(r.value), s = r.end - 1);
+        }
+        return n;
+      }
+      function V(e, n, t) {
+        if (n.length === 0 || !e.includes("#")) return e;
+        let s = new Set(n), r = U(e), i = "", a = 0;
+        for (; a < e.length; ) {
+          let f = r[a] && e[a] === "#" ? y(e, a + 1) : null;
+          f && s.has(f.value) ? (i += t(f.value, e.slice(a, f.end)), a = f.end) : (i += e[a], a += 1);
+        }
+        return i;
+      }
+      function re(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          if (e[t] === "\\") {
+            let s = e[t + 1];
+            if (s !== void 0 && /[\n\r\f]/.test(s)) {
+              t = K(e, t + 1) - 1;
+              continue;
+            }
+            let r = T(e, t);
+            if (r) {
+              n += r.value, t = r.end - 1;
+              continue;
+            }
+          }
+          n += e[t];
+        }
+        return n;
+      }
+      function F(e) {
+        return Array.from(e, (n) => {
+          let t = n.charCodeAt(0);
+          return t === 0 ? "\uFFFD" : t < 32 || t === 127 || n === "<" ? `\\${t.toString(16)} ` : n === '"' || n === "\\" ? `\\${n}` : n;
+        }).join("");
+      }
+      function se(e, n) {
+        return e ? { kind: "any" } : n === void 0 ? { kind: "none" } : { kind: "named", prefix: n };
+      }
+      function ie(e, n) {
+        return e[n] === "|" && e[n + 1] !== "=";
+      }
+      function oe(e, n) {
+        let t = e[n] === "*", s = t ? { value: "*", end: n + 1 } : y(e, n), r = C(e, s?.end ?? n);
+        if (!ie(e, r)) return t ? null : s ? { token: s, namespace: { kind: "none" } } : null;
+        let i = y(e, C(e, r + 1));
+        return i ? { token: i, namespace: se(t, s?.value) } : null;
+      }
+      function ae(e) {
+        if (e[0] !== "[") return null;
+        let n = I(e, 1), t = oe(e, n);
+        if (!t) return null;
+        let { token: s, namespace: r } = t;
+        return { name: s.value, rawName: e.slice(n, s.end), namespace: r, end: s.end };
+      }
+      function ue(e, n) {
+        let t = /^(?:"((?:\\[\s\S]|[^"\\])*)"|'((?:\\[\s\S]|[^'\\])*)')/.exec(e.slice(n));
+        return t ? { value: re(t[1] ?? t[2]), end: n + t[0].length } : y(e, n);
+      }
+      function le(e, n) {
+        let t = I(e, n), s = y(e, t);
+        if (s) {
+          if (!/^[is]$/i.test(s.value)) return null;
+          t = I(e, s.end);
+        }
+        return e[t] !== "]" || t !== e.length - 1 ? null : { flag: s?.value };
+      }
+      function z(e) {
+        let n = ae(e);
+        if (!n) return null;
+        let t = I(e, n.end), r = ["=", "~=", "|=", "^=", "$=", "*="].find((f) => e.startsWith(f, t));
+        if (!r) return null;
+        let i = ue(e, I(e, t + r.length));
+        if (!i) return null;
+        let a = le(e, i.end);
+        return a ? { name: n.name, rawName: n.rawName, namespace: n.namespace, operator: r, value: i.value, flag: a.flag } : null;
+      }
+      function _(e, n) {
+        let t = "", s = 0;
+        for (let [r, i] of H(e)) e[r] === "[" && (t += e.slice(s, r) + n(e.slice(r, i)), s = i);
+        return t + e.slice(s);
+      }
+      var fe = "data-hf-svg-reference-aliases", v = (e) => e.replace(/[A-Z]/g, (n) => n.toLowerCase()), G = (e, n) => JSON.stringify([v(e), n]), D = /* @__PURE__ */ new WeakMap();
+      function P(e, n, t) {
+        let s = e.get(n);
+        s || e.set(n, s = { all: [], lookups: /* @__PURE__ */ new Map() }), s.all.push(t);
+      }
+      function de(e, n) {
+        let { namespaceURI: t } = n;
+        t === null && P(e.unprefixed, v(n.name), n), P(e.anyNamespace, v(n.localName), n), P(e.inNamespace, G(n.localName, t), n);
+      }
+      function ge(e) {
+        let n = D.get(e);
+        if (n) return n;
+        n = { everyRecordedId: /* @__PURE__ */ new Set(), renamedIdAlternatives: /* @__PURE__ */ new Map(), unprefixed: /* @__PURE__ */ new Map(), anyNamespace: /* @__PURE__ */ new Map(), inNamespace: /* @__PURE__ */ new Map() };
+        let t = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Set();
+        for (let r of e) {
+          if (r.name === "id" && n.everyRecordedId.add(r.before), r.before === r.after) continue;
+          let i = JSON.stringify([r.name, r.localName, r.namespaceURI, r.before, r.after]);
+          if (s.has(i) || (s.add(i), de(n, r), r.name !== "id")) continue;
+          let a = t.get(r.before);
+          a || t.set(r.before, a = /* @__PURE__ */ new Set([`#${x(r.before)}`])), a.add(`#${x(r.after)}`);
+        }
+        for (let [r, i] of t) n.renamedIdAlternatives.set(r, `:is(${[...i].join(", ")})`);
+        return D.set(e, n), n;
+      }
+      var me = (e) => e, J = (e) => e.split("").reverse().join(""), pe = /[ \t\r\n\f]+/;
+      function Q(e, n, t) {
+        let s = e.lookups.get(n);
+        if (s) return s;
+        let r = e.all.map((i, a) => [t(i.before), a]);
+        return r.sort(([i], [a]) => i < a ? -1 : i > a ? 1 : 0), s = { keys: r.map(([i]) => i), at: r.map(([, i]) => i) }, e.lookups.set(n, s), s;
+      }
+      function N({ keys: e, at: n }, t, s = false) {
+        let r = 0;
+        for (let a = e.length; r < a; ) {
+          let f = r + a >>> 1;
+          e[f] < t ? r = f + 1 : a = f;
+        }
+        let i = [];
+        for (let a = r; a < e.length && (s ? e[a] === t : e[a].startsWith(t)); a++) i.push(n[a]);
+        return i;
+      }
+      function be(e, n, t, s) {
+        let r = e.lookups.get(n);
+        if (!r) {
+          r = /* @__PURE__ */ new Map();
+          for (let [i, a] of e.all.entries()) for (let f of new Set(t(a.before).split(pe))) {
+            let g = r.get(f);
+            g ? g.push(i) : r.set(f, [i]);
+          }
+          e.lookups.set(n, r);
+        }
+        return r.get(s) ?? [];
+      }
+      var E = ({ entry: e, fold: n, id: t }) => Q(e, t("^="), n), Ae = { "=": (e) => N(E(e), e.value, true), "^=": (e) => N(E(e), e.value), "$=": ({ entry: e, value: n, fold: t, id: s }) => N(Q(e, s("$="), (r) => J(t(r))), J(n)), "|=": (e) => [...N(E(e), e.value, true), ...N(E(e), `${e.value}-`)], "~=": ({ entry: e, value: n, fold: t, id: s }) => be(e, s("~="), t, n), "*=": ({ entry: e, value: n, fold: t, chargeScan: s }) => e.all.flatMap((r, i) => (s?.(r.before.length), t(r.before).includes(n) ? [i] : [])) };
+      function Se(e, { operator: n, value: t, flag: s }, r) {
+        if (!t && n !== "=" && n !== "|=") return [];
+        let i = s?.toLowerCase() === "i", a = i ? v : me, f = (g) => i ? `${g} i` : g;
+        return Ae[n]({ entry: e, value: a(t), fold: a, id: f, chargeScan: r });
+      }
+      function he(e, { name: n, namespace: t }, s) {
+        if (t.kind === "none") return e.unprefixed.get(v(n));
+        if (t.kind === "any") return e.anyNamespace.get(v(n));
+        let r = s.get(t.prefix);
+        return r === void 0 ? void 0 : e.inNamespace.get(G(n, r));
+      }
+      function ye(e, n, t, s) {
+        let r = he(e, n, t);
+        return r ? Se(r, n, s).sort((i, a) => i - a).map((i) => r.all[i]) : [];
+      }
+      function B(e, n, t, s, r, i) {
+        let a = ge(t), f = (c) => {
+          let u = z(c);
+          if (!u || u.namespace.kind === "named" != (s !== void 0)) return c;
+          let { rawName: d, flag: b } = u, o = /* @__PURE__ */ new Set([c]);
+          for (let l of ye(a, u, s, i)) {
+            let S = `[${d}="${F(l.after)}"${b ? ` ${b}` : ""}]`;
+            o.has(S) || (r?.(S.length + (o.size === 1 ? 7 : 2)), o.add(S));
+          }
+          return o.size === 1 ? c : `:is(${[...o].join(", ")})`;
+        };
+        if (s) return _(e, f);
+        let g = new Map(n.map(({ id: c, replacement: u }) => [c, u])), m = j(e).filter((c) => g.has(c) || a.renamedIdAlternatives.has(c)), p = V(e, m, (c, u) => {
+          let d = g.get(c) ?? a.renamedIdAlternatives.get(c);
+          return r?.(d.length - u.length), d;
+        });
+        return _(p, f);
+      }
+      function ve(e, n, t = true) {
+        let s = [], i = (t ? [...e.querySelectorAll(`[${n}]`)] : []).map((f) => f.getAttribute(n)), a = e.getAttribute?.(n);
+        a && i.unshift(a);
+        for (let f of i) {
+          let g;
+          try {
+            g = JSON.parse(f);
+          } catch {
+            continue;
+          }
+          if (!Array.isArray(g)) continue;
+          let m = g;
+          for (let p of m) {
+            if (!ke(p)) continue;
+            let { name: c, localName: u, namespaceURI: d, before: b, after: o } = p;
+            s.push({ name: c, localName: u, namespaceURI: d, before: b, after: o });
+          }
+        }
+        return s;
+      }
+      function ke(e) {
+        if (!e || typeof e != "object") return false;
+        let { name: n, localName: t, namespaceURI: s, before: r, after: i } = e;
+        return typeof n == "string" && typeof t == "string" && (s === null || typeof s == "string") && typeof r == "string" && typeof i == "string";
+      }
+      function we(e) {
+        let n = [], t = [], s = false, r, i = /* @__PURE__ */ new WeakMap(), a = (m, p) => {
+          for (let c of m) {
+            if ("selectorText" in c) {
+              let u = c, d = i.get(u), b = u.selectorText, o = d?.applied === b ? d.authored : b, l = B(o, [], t, p);
+              l !== b && (u.selectorText = l), l === o ? i.delete(u) : i.set(u, { authored: o, applied: u.selectorText });
+            }
+            "cssRules" in c && a(c.cssRules, p);
+          }
+        }, f = () => {
+          if (t.length) for (let m of e.document.styleSheets) {
+            let p;
+            try {
+              p = m.cssRules;
+            } catch {
+              continue;
+            }
+            let c = /* @__PURE__ */ new Map();
+            for (let u of p) {
+              if (!("namespaceURI" in u)) continue;
+              let { prefix: d, namespaceURI: b } = u;
+              d && c.set(d, b || null);
+            }
+            c.size && a(p, c);
+          }
+        }, g = { rewrite: (m, p = []) => {
+          if (typeof m != "string" || !m.includes("#") && !m.includes("[")) return m;
+          let c = B(m, p.length ? [...p, ...n] : n, t);
+          if (c !== m) {
+            if (!r) {
+              let u = e.document.createElement("div");
+              r = u.matches.bind(u);
+            }
+            r(m);
+          }
+          return c;
+        }, refresh() {
+          t = ve(e.document, fe).filter((u) => u.before !== u.after);
+          let m = new Set(t.filter((u) => u.name === "id").map((u) => u.before)), p = /* @__PURE__ */ new Set();
+          n = [];
+          for (let u of e.document.querySelectorAll("[data-hf-authored-id][id]")) {
+            let d = u.getAttribute("data-hf-authored-id");
+            if (!d || d === u.id || p.has(d) || m.has(d)) continue;
+            p.add(d);
+            let b = F(d);
+            n.push({ id: d, replacement: `:is(#${x(d)}, [data-hf-authored-id="${b}"])` });
+          }
+          if (f(), s || !n.length && !t.length) return;
+          let c = e.Element.prototype;
+          c.querySelector = new Proxy(c.querySelector, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), c.querySelectorAll = new Proxy(c.querySelectorAll, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), s = true;
+        } };
+        e.__hfSvgSelectorAliases = g, g.refresh();
+      }
+      function X() {
+        let e = window;
+        e.__hfSvgSelectorAliases || we(e);
+      }
+      X();
+    })();
+  })();
+  var __hfCompId = "cursor-glyph-trail";
+  var __hfTimelineCompId = "cursor-glyph-trail";
+  var __hfErrorLabel = "[HyperFrames] composition script error:";
+  var __hfAuthoredRootId = "root";
+  var __hfCompositionSrc = "./cursor-glyph-trail.html";
+  var __hfAuthoredRootAttr = "data-hf-authored-id";
+  var __hfEscapeAttr = function(value) {
+    return (value + "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  };
+  var __hfRootSelector = '[data-composition-id="cursor-glyph-trail"]';
+  var __hfRoot = null;
+  var __hfRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"cursor-glyph-trail"|'cursor-glyph-trail')\\s*\\]`;
+  var __hfTimelineRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"cursor-glyph-trail"|'cursor-glyph-trail')\\s*\\]`;
+  var __hfTimingSelectorPattern = `\\s*\\[\\s*data-(?:start|duration)\\s*=\\s*(?:"[^"]*"|'[^']*')\\s*\\]`;
+  var __hfAuthoredRootSelector = __hfAuthoredRootId ? "[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(__hfAuthoredRootId) + '"]' : "";
+  var __hfAuthoredRootEntries = __hfAuthoredRootSelector ? [{ id: __hfAuthoredRootId, replacement: __hfAuthoredRootSelector }] : [];
+  var __hfRootSelectorText = function() {
+    return __hfRootSelector;
+  };
+  var __hfNormalizeSelector = function(selector) {
+    if (!__hfCompId || typeof selector !== "string") return selector;
+    var normalized = selector.replace(new RegExp(__hfRootSelectorPattern + "(?:" + __hfTimingSelectorPattern + ")+", "g"), __hfRootSelectorText).replace(new RegExp("(?:" + __hfTimingSelectorPattern + ")+" + __hfRootSelectorPattern, "g"), __hfRootSelectorText).replace(new RegExp(__hfRootSelectorPattern, "g"), __hfRootSelectorText);
+    if (__hfTimelineCompId !== __hfCompId) {
+      normalized = normalized.replace(new RegExp(__hfTimelineRootSelectorPattern, "g"), __hfRootSelectorText);
+    }
+    return window.__hfSvgSelectorAliases.rewrite(normalized, __hfAuthoredRootEntries);
+  };
+  var __hfFindRoot = function() {
+    if (!__hfRoot && __hfRootSelector) {
+      __hfRoot = window.document.querySelector(__hfRootSelector);
+    }
+    return __hfRoot;
+  };
+  var __hfContains = function(node) {
+    var root = __hfFindRoot();
+    return !root || node === root || root.contains(node);
+  };
+  var __hfQueryAll = function(selector) {
+    var root = __hfFindRoot();
+    if (!root || typeof selector !== "string") {
+      return window.document.querySelectorAll(selector);
+    }
+    return Array.prototype.filter.call(window.document.querySelectorAll(__hfNormalizeSelector(selector)), function(node) {
+      return __hfContains(node);
+    });
+  };
+  var __hfQueryOne = function(selector) {
+    var matches = __hfQueryAll(selector);
+    return matches[0] || null;
+  };
+  var __hfGetElementById = function(id) {
+    var found = window.document.getElementById(id);
+    if (found && __hfContains(found)) return found;
+    var root = __hfFindRoot();
+    if (!root) return found || null;
+    var idValue = id + "";
+    if (__hfAuthoredRootId && __hfAuthoredRootId === idValue && root.getAttribute && root.getAttribute(__hfAuthoredRootAttr) === idValue) {
+      return root;
+    }
+    if (root.id === idValue) return root;
+    if (typeof root.querySelector !== "function") return null;
+    try {
+      var authoredRootMatch = root.querySelector("[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(idValue) + '"]');
+      if (authoredRootMatch) return authoredRootMatch;
+    } catch {
+    }
+    if (typeof CSS !== "undefined" && CSS && typeof CSS.escape === "function") {
+      try {
+        return root.querySelector("#" + CSS.escape(idValue)) || null;
+      } catch {
+      }
+    }
+    try {
+      return root.querySelector('[id="' + __hfEscapeAttr(idValue) + '"]') || null;
+    } catch {
+    }
+    return null;
+  };
+  var __hfScopedDocument = typeof Proxy === "function" ? new Proxy(window.document, {
+    get: function(target, prop, receiver) {
+      if (prop === "querySelector") return __hfQueryOne;
+      if (prop === "querySelectorAll") return __hfQueryAll;
+      if (prop === "getElementById") return __hfGetElementById;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  }) : window.document;
+  var __hfTimelineRegistryProxy = null;
+  var __hfGetTimelineRegistry = function() {
+    window.__timelines = window.__timelines || {};
+    if (!__hfCompId || __hfCompId === __hfTimelineCompId || typeof Proxy !== "function") {
+      return window.__timelines;
+    }
+    if (!__hfTimelineRegistryProxy) {
+      __hfTimelineRegistryProxy = new Proxy(window.__timelines, {
+        get: function(target, prop, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.get(target, prop, target);
+          }
+          var runtimeValue = Reflect.get(target, __hfTimelineCompId, target);
+          return runtimeValue === void 0 ? Reflect.get(target, prop, target) : runtimeValue;
+        },
+        set: function(target, prop, value, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.set(target, prop, value, target);
+          }
+          var authoredValue = Reflect.get(target, __hfCompId, target);
+          var ownsAuthored = authoredValue === void 0 || authoredValue === Reflect.get(target, __hfTimelineCompId, target);
+          var runtimeSet = Reflect.set(target, __hfTimelineCompId, value, target);
+          if (!ownsAuthored) return runtimeSet;
+          return Reflect.set(target, __hfCompId, value, target) && runtimeSet;
+        }
+      });
+    }
+    return __hfTimelineRegistryProxy;
+  };
+  var __hfScopedWindow = typeof Proxy === "function" ? new Proxy(window, {
+    get: function(target, prop, receiver) {
+      if (prop === "__timelines") return __hfGetTimelineRegistry();
+      if (prop === "__hyperframes") return __hfScopedHyperframes;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" && value.prototype === void 0 ? value.bind(target) : value;
+    },
+    set: function(target, prop, value, receiver) {
+      if (prop === "__timelines") {
+        if (value === __hfTimelineRegistryProxy) return true;
+        target.__timelines = value || {};
+        __hfTimelineRegistryProxy = null;
+        return true;
+      }
+      return Reflect.set(target, prop, value, target);
+    }
+  }) : window;
+  var __hfResolveGsapTarget = function(target) {
+    if (typeof target !== "string" && !Array.isArray(target)) return target;
+    var resolved = typeof target === "string" ? __hfQueryAll(target) : target.reduce(function(resolved2, item) {
+      if (typeof item === "string") {
+        return resolved2.concat(Array.prototype.slice.call(__hfQueryAll(item)));
+      }
+      resolved2.push(item);
+      return resolved2;
+    }, []);
+    if (!resolved.length) {
+      var originalTarget = String(target);
+      resolved = [];
+      resolved.toString = function() {
+        return originalTarget;
+      };
+    }
+    return resolved;
+  };
+  var __hfScopeTimeline = function(timeline) {
+    if (!timeline || timeline.__hfScopedCompositionRoot === __hfFindRoot()) return timeline;
+    ["to", "from", "fromTo", "set"].forEach(function(method) {
+      var original = timeline[method];
+      if (typeof original !== "function") return;
+      timeline[method] = function(target) {
+        var args = Array.prototype.slice.call(arguments);
+        args[0] = __hfResolveGsapTarget(target);
+        return original.apply(timeline, args);
+      };
+    });
+    try {
+      Object.defineProperty(timeline, "__hfScopedCompositionRoot", {
+        value: __hfFindRoot(),
+        configurable: true
+      });
+    } catch {
+    }
+    return timeline;
+  };
+  var __hfBaseGsap = typeof gsap === "undefined" ? window.gsap : gsap;
+  var __hfScopedGsap = !__hfBaseGsap || typeof Proxy !== "function" ? __hfBaseGsap : new Proxy(__hfBaseGsap, {
+    get: function(target, prop, receiver) {
+      if (prop === "timeline") {
+        return function() {
+          return __hfScopeTimeline(target.timeline.apply(target, arguments));
+        };
+      }
+      if (prop === "to" || prop === "from" || prop === "fromTo" || prop === "set") {
+        return function(firstArg) {
+          var args = Array.prototype.slice.call(arguments);
+          args[0] = __hfResolveGsapTarget(firstArg);
+          return target[prop].apply(target, args);
+        };
+      }
+      if (prop === "utils" && target.utils && typeof Proxy === "function") {
+        return new Proxy(target.utils, {
+          get: function(utilsTarget, utilsProp, utilsReceiver) {
+            if (utilsProp === "toArray") {
+              return function(firstArg) {
+                var args = Array.prototype.slice.call(arguments);
+                args[0] = __hfResolveGsapTarget(firstArg);
+                return utilsTarget.toArray.apply(utilsTarget, args);
+              };
+            }
+            if (utilsProp === "selector") {
+              return function(base) {
+                var baseEl = typeof base === "string" ? __hfQueryOne(base) : base;
+                var root = baseEl || __hfFindRoot();
+                return function(selector) {
+                  if (!root || typeof selector !== "string") return [];
+                  return Array.prototype.filter.call(
+                    window.document.querySelectorAll(__hfNormalizeSelector(selector)),
+                    function(node) {
+                      return node === root || typeof root.contains === "function" && root.contains(node);
+                    }
+                  );
+                };
+              };
+            }
+            var value2 = Reflect.get(utilsTarget, utilsProp, utilsTarget);
+            return typeof value2 === "function" ? value2.bind(utilsTarget) : value2;
+          }
+        });
+      }
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+  var __hfBaseHyperframes = window.__hyperframes;
+  var __hfScopedHyperframes = !__hfBaseHyperframes ? __hfBaseHyperframes : Object.assign({}, __hfBaseHyperframes, {
+    assetUrl: function(path) {
+      var page = window.document.baseURI;
+      return new URL(path, __hfCompositionSrc ? new URL(__hfCompositionSrc, page) : page).href;
+    },
+    getVariables: function() {
+      var byComp = window.__hfVariablesByComp;
+      var scoped = byComp && __hfTimelineCompId ? byComp[__hfTimelineCompId] : null;
+      return scoped ? Object.assign({}, scoped) : {};
+    }
+  });
+  var __hfRun = function() {
+    var report = window.__hfScriptState;
+    if (typeof report === "function") report("start", __hfCompositionSrc || "index.html");
+    try {
+      (function(document, gsap2, window2, __hyperframes) {
+        (function() {
+          "use strict";
+          var html = document.documentElement;
+          var root = document.getElementById("root");
+          var stage = document.getElementById("cgt-stage");
+          var win = document.getElementById("cgt-win");
+          var trail = document.getElementById("cgt-trail");
+          var lines = trail.querySelectorAll("polyline");
+          var ring = trail.querySelector("circle");
+          var badges = root.querySelectorAll(".cgt-step");
+          var actor = document.getElementById("cgt-actor");
+          var cursor = actor.querySelector(".cgt-cursor");
+          var digest = document.getElementById("cgt-digest");
+          var freq = document.getElementById("cgt-freq");
+          var pill = document.getElementById("cgt-pill");
+          var daily = document.getElementById("cgt-daily");
+          var weekly = document.getElementById("cgt-weekly");
+          var save = document.getElementById("cgt-save");
+          var saveLabel = document.getElementById("cgt-save-label");
+          var saved = document.getElementById("cgt-saved");
+          var DEFAULTS = {};
+          try {
+            JSON.parse(html.getAttribute("data-composition-variables") || "[]").forEach(
+              function(variable) {
+                DEFAULTS[variable.id] = variable.default;
+              }
+            );
+          } catch (error) {
+          }
+          var scopedVariables = {};
+          try {
+            if (window2.__hyperframes && typeof window2.__hyperframes.getVariables === "function") {
+              scopedVariables = window2.__hyperframes.getVariables() || {};
+            }
+          } catch (error) {
+          }
+          var vars = Object.assign({}, DEFAULTS, window2.__hfVariables || {}, scopedVariables);
+          var compositionId = "cursor-glyph-trail";
+          var duration = Math.max(
+            1e-3,
+            parseFloat(
+              root.dataset.duration || html.getAttribute("data-composition-duration") || "3.5"
+            )
+          );
+          var SPACING = { low: 30, med: 21, high: 15 }[vars.density] || 21;
+          var BEND = { sweep: 0.12, arc: 0.26, zigzag: 0 }[vars.path];
+          if (BEND === void 0) BEND = 0.12;
+          var fadeRaw = parseFloat(vars.fade);
+          var fade = isFinite(fadeRaw) ? Math.min(1.5, Math.max(0.3, fadeRaw)) : 0.5;
+          var accentColors = {
+            green: "var(--brand, #34c759)",
+            blue: "var(--accent, #0a84ff)",
+            violet: "var(--accent-2, #af52de)"
+          };
+          root.style.setProperty("--cgt-accent", accentColors[vars.accent] || accentColors.green);
+          var exit = vars.exit === "fade" || vars.exit === "up" ? vars.exit : "none";
+          var slot = document.querySelector('template[data-slot="cursor-glyph-trail-actor"]');
+          if (slot) {
+            var slotBox = document.createElement("div");
+            slotBox.className = "cgt-slot";
+            slotBox.appendChild(document.importNode(slot.content, true));
+            cursor.replaceWith(slotBox);
+            cursor = slotBox;
+          }
+          var W = root.clientWidth || 1920;
+          var u = W / 1920;
+          var ARROW = 64 * u;
+          if (!slot) {
+            cursor.style.width = cursor.style.height = ARROW + "px";
+            cursor.style.left = -5 / 24 * ARROW + "px";
+            cursor.style.top = -3 / 24 * ARROW + "px";
+          }
+          var DOT = 6 * u;
+          var BADGE = 30 * u;
+          lines.forEach(function(line) {
+            line.setAttribute("stroke-width", DOT);
+            line.setAttribute("stroke-dasharray", "0 " + SPACING * u);
+          });
+          ring.setAttribute("stroke-width", 2 * u);
+          badges.forEach(function(badge) {
+            badge.style.width = badge.style.height = BADGE + "px";
+            badge.style.fontSize = 15 * u + "px";
+          });
+          var BASE = 3.5;
+          var OUT_BASE = exit === "none" ? 0 : 0.45;
+          var squeeze = Math.min(1, duration / (BASE + OUT_BASE));
+          var MOVE = 0.5 * squeeze;
+          var STEPS = [
+            { go: 0.1, click: 0.8, bx: -34, by: -30 },
+            { go: 1.1, click: 1.8, bx: -28, by: -36 },
+            { go: 2.1, click: 2.8, bx: 34, by: -36 }
+          ];
+          STEPS.forEach(function(s) {
+            s.go *= squeeze;
+            s.click *= squeeze;
+          });
+          var LAST_FADE = 2.95 * squeeze;
+          var OUT = OUT_BASE * squeeze;
+          var OUT_START = duration - OUT;
+          var easeOut = gsap2.parseEase("power3.out");
+          var easeInOut = gsap2.parseEase("power2.inOut");
+          var fadeEase = gsap2.parseEase("power1.out");
+          var exitEase = gsap2.parseEase("power2.in");
+          var ringEase = gsap2.parseEase("power2.out");
+          function seg(t, a, b) {
+            return Math.max(0, Math.min(1, (t - a) / (b - a)));
+          }
+          function offsetIn(el) {
+            var x = 0;
+            var y = 0;
+            while (el && el !== root) {
+              x += el.offsetLeft;
+              y += el.offsetTop;
+              el = el.offsetParent;
+            }
+            return { x, y };
+          }
+          function pointIn(el, fx, fy) {
+            var o = offsetIn(el);
+            return { x: o.x + el.offsetWidth * fx, y: o.y + el.offsetHeight * fy };
+          }
+          function leg(a, b) {
+            var dx = b.x - a.x;
+            var dy = b.y - a.y;
+            var c = { x: (a.x + b.x) / 2 - dy * BEND, y: (a.y + b.y) / 2 + dx * BEND };
+            var pts = [];
+            var len = [0];
+            for (var i = 0; i <= 48; i++) {
+              var k = i / 48;
+              var m = 1 - k;
+              pts.push({
+                x: m * m * a.x + 2 * m * k * c.x + k * k * b.x,
+                y: m * m * a.y + 2 * m * k * c.y + k * k * b.y
+              });
+              if (i)
+                len.push(len[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+            }
+            return { pts, len, total: len[48] };
+          }
+          function at(L, s) {
+            var i = 1;
+            while (i < 48 && L.len[i] < s) i++;
+            var k = (s - L.len[i - 1]) / (L.len[i] - L.len[i - 1] || 1);
+            var a = L.pts[i - 1];
+            var b = L.pts[i];
+            return { i, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+          }
+          function trailPoints(L, s0, s1) {
+            if (s1 <= s0) return "";
+            var p0 = at(L, s0);
+            var p1 = at(L, s1);
+            var out = [p0.x.toFixed(2) + "," + p0.y.toFixed(2)];
+            for (var i = p0.i; i < p1.i; i++)
+              out.push(L.pts[i].x.toFixed(2) + "," + L.pts[i].y.toFixed(2));
+            out.push(p1.x.toFixed(2) + "," + p1.y.toFixed(2));
+            return out.join(" ");
+          }
+          function press(t, click) {
+            var d = t - click;
+            if (d < 0 || d > 0.22 * squeeze) return 1;
+            if (d < 0.06 * squeeze) return 1 - 0.1 * (d / (0.06 * squeeze));
+            if (d < 0.1 * squeeze) return 0.9;
+            return 0.9 + 0.1 * easeOut(seg(d, 0.1 * squeeze, 0.22 * squeeze));
+          }
+          function render(t) {
+            var targets = [
+              pointIn(win, 1.1, 1.12),
+              pointIn(digest, 0.34, 0.5),
+              pointIn(weekly, 0.5, 0.55),
+              pointIn(save, 0.84, 0.62)
+            ];
+            var tip = targets[0];
+            var scale = 1;
+            var ringK = 0;
+            var ringAt = tip;
+            STEPS.forEach(function(s, k) {
+              var L = leg(targets[k], targets[k + 1]);
+              var e = easeOut(seg(t, s.go, s.go + MOVE));
+              var fadeFrom = k < 2 ? STEPS[k + 1].go : LAST_FADE;
+              var alpha = 1 - fadeEase(seg(t, fadeFrom, fadeFrom + fade * squeeze));
+              var shown = t > s.go && alpha > 0;
+              lines[k].setAttribute("points", shown ? trailPoints(L, 22 * u, e * L.total) : "");
+              lines[k].style.opacity = shown ? alpha.toFixed(4) : "0";
+              if (t >= s.go) tip = at(L, e * L.total);
+              scale *= press(t, s.click);
+              var r = seg(t, s.click, s.click + 0.3 * squeeze);
+              if (r > 0 && r < 1) {
+                ringK = r;
+                ringAt = targets[k + 1];
+              }
+              var b = easeOut(seg(t, s.click, s.click + 0.2 * squeeze));
+              badges[k].style.opacity = b.toFixed(4);
+              badges[k].style.transform = "translate(" + (targets[k + 1].x + s.bx * u - BADGE / 2) + "px," + (targets[k + 1].y + s.by * u - BADGE / 2) + "px) scale(" + (0.9 + 0.1 * b) + ")";
+            });
+            var re = ringEase(ringK);
+            ring.setAttribute("cx", ringAt.x);
+            ring.setAttribute("cy", ringAt.y);
+            ring.setAttribute("r", (10 + 16 * re) * u);
+            ring.style.opacity = ringK > 0 ? (0.5 * (1 - re)).toFixed(4) : "0";
+            var on = easeOut(seg(t, STEPS[0].click, STEPS[0].click + 0.2 * squeeze));
+            digest.style.setProperty("--cgt-on", on.toFixed(4));
+            freq.style.opacity = (0.4 + 0.6 * on).toFixed(4);
+            var pick = easeInOut(seg(t, STEPS[1].click, STEPS[1].click + 0.24 * squeeze));
+            pill.style.width = daily.offsetWidth + (weekly.offsetWidth - daily.offsetWidth) * pick + "px";
+            pill.style.transform = "translateX(" + (daily.offsetLeft + (weekly.offsetLeft - daily.offsetLeft) * pick) + "px)";
+            var done = easeOut(
+              seg(t, STEPS[2].click + 0.06 * squeeze, STEPS[2].click + 0.24 * squeeze)
+            );
+            saveLabel.style.opacity = (1 - done).toFixed(4);
+            saved.style.opacity = done.toFixed(4);
+            var pressed = press(t, STEPS[2].click);
+            save.style.transform = "scale(" + (1 - (1 - pressed) * 0.3) + ")";
+            actor.style.transform = "translate(" + tip.x + "px," + tip.y + "px)";
+            cursor.style.transform = scale === 1 ? "" : "scale(" + scale + ")";
+            var x = exit === "none" ? 0 : exitEase(seg(t, OUT_START, OUT_START + OUT));
+            stage.style.opacity = (1 - x).toFixed(4);
+            stage.style.transform = exit === "up" ? "translateY(" + -4 * x + "cqh)" : "";
+          }
+          var clock = { t: 0 };
+          var tl = gsap2.timeline({ paused: true });
+          tl.to(
+            clock,
+            {
+              t: duration,
+              duration,
+              ease: "none",
+              onUpdate: function() {
+                render(clock.t);
+              }
+            },
+            0
+          );
+          render(0);
+          tl.seek(0);
+          window2.__timelines = window2.__timelines || {};
+          window2.__timelines[compositionId] = tl;
+        })();
+      }).call(window, __hfScopedDocument, __hfScopedGsap, __hfScopedWindow, __hfScopedHyperframes);
+    } catch (_err) {
+      console.error(__hfErrorLabel, __hfCompId, _err);
+    } finally {
+      if (typeof report === "function") report("finish", __hfCompositionSrc || "index.html");
+    }
+  };
+  var __hfRecordAnimations = function(run) {
+    if (window.__hfSceneAnimations === void 0) {
+      window.__hfSceneAnimations = window.document.querySelector('meta[name="hf-scene-parts"]') ? {} : null;
+    }
+    var byComp = window.__hfSceneAnimations;
+    var globalTimeline = __hfBaseGsap && __hfBaseGsap.globalTimeline;
+    if (!byComp || !globalTimeline || !__hfTimelineCompId) return run();
+    var before = globalTimeline.getChildren(false);
+    var autoRemove = globalTimeline.autoRemoveChildren;
+    globalTimeline.autoRemoveChildren = false;
+    run();
+    globalTimeline.autoRemoveChildren = autoRemove;
+    var recorded = byComp[__hfTimelineCompId] = byComp[__hfTimelineCompId] || [];
+    globalTimeline.getChildren(false).forEach(function(animation) {
+      if (before.indexOf(animation) >= 0) return;
+      recorded.push(animation);
+      if (autoRemove && !animation.getChildren && animation.totalProgress() === 1) globalTimeline.remove(animation);
+    });
+  };
+  __hfFindRoot();
+  __hfRecordAnimations(__hfRun);
+})();</script></body>
+</html>

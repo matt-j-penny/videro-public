@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<!--
+  line-swap demo. This standalone composition mounts the primitive through
+  data-composition-src. Non-default lines, swap beat, underline word, and
+  accent prove the variable path while the primitive stays elastic to its
+  host box.
+-->
+<html lang="en">
+  <head><style data-hyperframes-text-rendering="true">html,body,*{text-rendering:geometricPrecision}</style><script data-hf-after-fonts-fallback="">document.addEventListener("DOMContentLoaded", function () {
+  if (window.__hfAfterFontsClaimed) return;
+  var T = "text/hf-after-fonts";
+  var all = [].slice.call(document.querySelectorAll('script[type="text/hf-after-fonts"], script[type="text/hf-after-fonts+module"]'));
+  if (!all.length) return;
+  console.warn("[hyperframes] the runtime has no web-font gate; composition scripts run without waiting for fonts");
+  var late = function (el) { return el.type !== T || el.matches('[defer][src], [defer][data-hf-inlined-src]'); };
+  var queue = all.filter(function (el) { return !late(el); }).concat(all.filter(late));
+  (function next() {
+    var el = queue.shift();
+    if (!el) return;
+    var s = document.createElement("script");
+    for (var i = 0; i < el.attributes.length; i++) s.setAttribute(el.attributes[i].name, el.attributes[i].value);
+    if (el.type === T) s.removeAttribute("type"); else s.type = "module";
+    s.async = el.hasAttribute("async");
+    s.text = el.text;
+    var waits = s.type !== "module" && s.hasAttribute("src") && !s.async && !s.noModule;
+    if (waits) { s.addEventListener("load", next); s.addEventListener("error", next); }
+    el.replaceWith(s);
+    if (!waits) next();
+  })();
+});
+//# sourceURL=hyperframes://after-fonts-fallback</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <title>Line Swap Demo</title>
+    <style>* {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--bg, #0b0c0e);
+      }
+
+      #root {
+        --bg: #0b0c0e;
+        --fg: #f8fafc;
+        --brand: #71f5a7;
+        --accent: #61a8ff;
+        --accent-2: #c5a3ff;
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+      }
+
+      .mount-box {
+        position: absolute;
+        width: 80%;
+        height: 52%;
+        left: 10%;
+        top: 24%;
+        container-type: size;
+        overflow: hidden;
+      }
+
+*,
+          [data-composition-id="line-swap"] *::before,
+          [data-composition-id="line-swap"] *::after {
+            box-sizing: border-box;
+          }
+
+          [data-composition-id="line-swap"] [data-hf-authored-id="root"] {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            background: var(--bg, #0b0c0e);
+            color: var(--fg, #f8fafc);
+            font-family: var(--font-display, Inter, system-ui, sans-serif);
+            pointer-events: none;
+          }
+
+          [data-composition-id="line-swap"] .ls-clip {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+          }
+
+          [data-composition-id="line-swap"] .ls-stage {
+            width: 94cqw;
+            will-change: transform, opacity;
+          }
+
+          /* Beat mask: both lines live inside; the swap slides through it. */
+          [data-composition-id="line-swap"] .ls-mask {
+            position: relative;
+            width: 100%;
+            height: calc(var(--ls-font-size, min(7cqw, 16cqh)) * 1.42);
+            overflow: hidden;
+          }
+
+          [data-composition-id="line-swap"] .ls-line {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: var(--ls-font-size, min(7cqw, 16cqh));
+            font-weight: 600;
+            line-height: 1;
+            letter-spacing: -0.02em;
+            white-space: nowrap;
+            will-change: transform;
+          }
+
+          /* One inline wrapper per line: a bare text node next to the
+             underline span would become separate flex items and the boundary
+             space would collapse ("youcontrol."). */
+          [data-composition-id="line-swap"] .ls-line-inner {
+            display: inline;
+          }
+
+          [data-composition-id="line-swap"] .ls-ul-wrap {
+            position: relative;
+            display: inline-block;
+            white-space: nowrap;
+          }
+
+          [data-composition-id="line-swap"] .ls-underline {
+            position: absolute;
+            left: 0.02em;
+            right: 0.02em;
+            bottom: -0.14em;
+            height: 0.055em;
+            border-radius: 0.03em;
+            transform-origin: left center;
+          }
+
+[data-composition-id="line-swap"] {
+  --line-a: Everyone ships demos.;
+  --line-b: Almost nobody ships proof.;
+  --swap-at: 1.3;
+  --underline-word: proof;
+  --exit: none;
+}</style>
+  <script data-hyperframes-preview-runtime="1" src="../../vendor/hyperframe.runtime.iife.js"></script>
+<script>window.__hfVariablesByComp = Object.assign({}, window.__hfVariablesByComp || {}, {"line-swap":{"line_a":"Everyone ships demos.","line_b":"Almost nobody ships proof.","swap_at":1.3,"underline_word":"proof","accent":"blue","exit":"none"}});</script></head>
+  <body>
+    <div id="root" data-composition-id="line-swap-demo" data-start="0" data-width="1920" data-height="1080" data-duration="3.5" data-fps="30">
+      <div data-composition-file="./line-swap.html" id="line-swap-mount" class="mount-box clip" data-composition-id="line-swap" data-variable-values="{&quot;line_a&quot;:&quot;Everyone ships demos.&quot;,&quot;line_b&quot;:&quot;Almost nobody ships proof.&quot;,&quot;underline_word&quot;:&quot;proof&quot;,&quot;swap_at&quot;:1.3,&quot;accent&quot;:&quot;blue&quot;}" data-start="0" data-duration="3.5" data-track-index="0" data-width="1536" data-height="562"><div style="width:100%;height:100%" data-hf-inner-root="true" data-hf-authored-id="root" data-fps="30">
+        
+
+        <div id="line-swap-clip" class="ls-clip clip" data-start="0" data-duration="3.5" data-track-index="0">
+          <div class="ls-stage" role="img">
+            <div class="ls-mask">
+              <div class="ls-line ls-line-a"><span class="ls-line-inner"></span></div>
+              <div class="ls-line ls-line-b"><span class="ls-line-inner"></span></div>
+            </div>
+          </div>
+        </div>
+
+        
+        
+      </div></div>
+    </div>
+
+    <script type="text/hf-after-fonts" src="../../vendor/cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    
+  <script type="text/hf-after-fonts">window.__timelines = window.__timelines || {};
+window.__timelines["line-swap-demo"] = gsap.timeline({ paused: true });
+(function() {
+  (function() {
+    "use strict";
+    (() => {
+      function q(e) {
+        return e ? /[\w-]/.test(e) || e.charCodeAt(0) >= 128 : false;
+      }
+      function L(e) {
+        return e === " " || e === "	" || e === `
+` || e === "\r" || e === "\f";
+      }
+      var Y = /^[0-9a-fA-F]{1,6}/;
+      function Z(e) {
+        let n = e >= 55296 && e <= 57343;
+        return e === 0 || e > 1114111 || n ? 65533 : e;
+      }
+      function K(e, n) {
+        return e[n] === "\r" && e[n + 1] === `
+` ? n + 2 : L(e[n]) ? n + 1 : n;
+      }
+      function T(e, n) {
+        let t = e[n + 1];
+        if (t === void 0 || /[\n\r\f]/.test(t)) return null;
+        let s = Y.exec(e.slice(n + 1, n + 7));
+        if (!s) return { value: t, end: n + 2 };
+        let r = Z(Number.parseInt(s[0], 16));
+        return { value: String.fromCodePoint(r), end: K(e, n + 1 + s[0].length) };
+      }
+      function ee(e, n) {
+        let t = (r) => q(r) && !/[0-9-]/.test(r), s = (r) => e[r] === "\\" && T(e, r) !== null;
+        return e[n] === "-" ? e[n + 1] === "-" || t(e[n + 1]) || s(n + 1) : t(e[n]) || s(n);
+      }
+      function C(e, n) {
+        let t = n;
+        for (; e.startsWith("/*", t); ) {
+          let s = e.indexOf("*/", t + 2);
+          t = s < 0 ? e.length : s + 2;
+        }
+        return t;
+      }
+      function I(e, n) {
+        let t = C(e, n);
+        for (; L(e[t]); ) t = C(e, t + 1);
+        return t;
+      }
+      function y(e, n) {
+        if (!ee(e, n)) return null;
+        let t = n, s = "";
+        for (; t < e.length; ) {
+          let r = e[t];
+          if (r === "\\") {
+            let i = T(e, t);
+            if (!i) break;
+            s += i.value, t = i.end;
+            continue;
+          }
+          if (!q(r)) break;
+          s += r, t += 1;
+        }
+        return t === n ? null : { value: s, end: t };
+      }
+      var $ = 45;
+      function O(e) {
+        return e >= 48 && e <= 57;
+      }
+      function ne(e) {
+        return e >= 128 || e === $ || e === 95 || O(e) || e >= 65 && e <= 90 || e >= 97 && e <= 122;
+      }
+      function te(e, n) {
+        let t = e.charCodeAt(n);
+        return t >= 1 && t <= 31 || t === 127 ? true : O(t) ? n === 0 || n === 1 && e.charCodeAt(0) === $ : false;
+      }
+      function x(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          let s = e.charCodeAt(t), r = e[t];
+          s === 0 ? n += "\uFFFD" : te(e, t) ? n += `\\${s.toString(16)} ` : t === 0 && e.length === 1 && s === $ ? n += `\\${r}` : ne(s) ? n += r : n += `\\${r}`;
+        }
+        return n;
+      }
+      var A = -1, R = -2, M = /\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|[\s\S])/y;
+      function H(e) {
+        let n = e.length, t = new Int32Array(n + 2).fill(A);
+        for (let o = n - 2; o >= 0; o -= 1) t[o] = e[o] === "*" && e[o + 1] === "/" ? o : t[o + 1];
+        let s = (o) => {
+          let l = t[o + 2];
+          return l === A ? A : l + 2;
+        }, r = (o, l, S) => {
+          let W = [], h = l, k;
+          for (; ; ) {
+            if (h >= n) {
+              k = A;
+              break;
+            }
+            if (o[h] !== R) {
+              k = o[h];
+              break;
+            }
+            W.push(h);
+            let w = S(h);
+            if (typeof w != "number") {
+              k = w[0];
+              break;
+            }
+            h = w;
+          }
+          for (let w of W) o[w] = k;
+          return k;
+        }, i = { '"': new Int32Array(n).fill(R), "'": new Int32Array(n).fill(R) }, a = (o, l) => r(i[o], l, (S) => e[S] === o ? [S] : e[S] === "\\" ? S + 1 < n ? S + 2 : [A] : S + 1), f = (o) => {
+          let l = a(e[o], o + 1);
+          return l === A ? A : l + 1;
+        }, g = (o) => {
+          let l = e[o];
+          return l === "/" && e[o + 1] === "*" ? s(o) : l === '"' || l === "'" ? f(o) : l !== "\\" ? o + 1 : o + 1 < n ? o + 2 : A;
+        }, m = new Int32Array(n).fill(R), p = (o) => r(m, o, (l) => {
+          if (e[l] === "]") return [l];
+          let S = g(l);
+          return S === A ? [A] : S;
+        }), c = (o) => (M.lastIndex = o, M.test(e) ? M.lastIndex : A), u = (o) => {
+          let l = p(o + 1);
+          return l === A ? A : l + 1;
+        }, d = (o) => {
+          let l = e[o];
+          return l === "/" ? e[o + 1] === "*" ? s(o) : A : l === "\\" ? c(o) : l === '"' || l === "'" ? f(o) : l === "[" ? u(o) : A;
+        }, b = [];
+        for (let o = 0; o < n; ) {
+          let l = d(o);
+          l === A ? o += 1 : (b.push([o, l]), o = l);
+        }
+        return b;
+      }
+      function U(e) {
+        let n = new Array(e.length).fill(true);
+        for (let [t, s] of H(e)) n.fill(false, t, s);
+        return n;
+      }
+      function j(e) {
+        let n = [];
+        if (!e.includes("#")) return n;
+        let t = U(e);
+        for (let s = 0; s < e.length; s += 1) {
+          if (!t[s] || e[s] !== "#") continue;
+          let r = y(e, s + 1);
+          r && (n.push(r.value), s = r.end - 1);
+        }
+        return n;
+      }
+      function V(e, n, t) {
+        if (n.length === 0 || !e.includes("#")) return e;
+        let s = new Set(n), r = U(e), i = "", a = 0;
+        for (; a < e.length; ) {
+          let f = r[a] && e[a] === "#" ? y(e, a + 1) : null;
+          f && s.has(f.value) ? (i += t(f.value, e.slice(a, f.end)), a = f.end) : (i += e[a], a += 1);
+        }
+        return i;
+      }
+      function re(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          if (e[t] === "\\") {
+            let s = e[t + 1];
+            if (s !== void 0 && /[\n\r\f]/.test(s)) {
+              t = K(e, t + 1) - 1;
+              continue;
+            }
+            let r = T(e, t);
+            if (r) {
+              n += r.value, t = r.end - 1;
+              continue;
+            }
+          }
+          n += e[t];
+        }
+        return n;
+      }
+      function F(e) {
+        return Array.from(e, (n) => {
+          let t = n.charCodeAt(0);
+          return t === 0 ? "\uFFFD" : t < 32 || t === 127 || n === "<" ? `\\${t.toString(16)} ` : n === '"' || n === "\\" ? `\\${n}` : n;
+        }).join("");
+      }
+      function se(e, n) {
+        return e ? { kind: "any" } : n === void 0 ? { kind: "none" } : { kind: "named", prefix: n };
+      }
+      function ie(e, n) {
+        return e[n] === "|" && e[n + 1] !== "=";
+      }
+      function oe(e, n) {
+        let t = e[n] === "*", s = t ? { value: "*", end: n + 1 } : y(e, n), r = C(e, s?.end ?? n);
+        if (!ie(e, r)) return t ? null : s ? { token: s, namespace: { kind: "none" } } : null;
+        let i = y(e, C(e, r + 1));
+        return i ? { token: i, namespace: se(t, s?.value) } : null;
+      }
+      function ae(e) {
+        if (e[0] !== "[") return null;
+        let n = I(e, 1), t = oe(e, n);
+        if (!t) return null;
+        let { token: s, namespace: r } = t;
+        return { name: s.value, rawName: e.slice(n, s.end), namespace: r, end: s.end };
+      }
+      function ue(e, n) {
+        let t = /^(?:"((?:\\[\s\S]|[^"\\])*)"|'((?:\\[\s\S]|[^'\\])*)')/.exec(e.slice(n));
+        return t ? { value: re(t[1] ?? t[2]), end: n + t[0].length } : y(e, n);
+      }
+      function le(e, n) {
+        let t = I(e, n), s = y(e, t);
+        if (s) {
+          if (!/^[is]$/i.test(s.value)) return null;
+          t = I(e, s.end);
+        }
+        return e[t] !== "]" || t !== e.length - 1 ? null : { flag: s?.value };
+      }
+      function z(e) {
+        let n = ae(e);
+        if (!n) return null;
+        let t = I(e, n.end), r = ["=", "~=", "|=", "^=", "$=", "*="].find((f) => e.startsWith(f, t));
+        if (!r) return null;
+        let i = ue(e, I(e, t + r.length));
+        if (!i) return null;
+        let a = le(e, i.end);
+        return a ? { name: n.name, rawName: n.rawName, namespace: n.namespace, operator: r, value: i.value, flag: a.flag } : null;
+      }
+      function _(e, n) {
+        let t = "", s = 0;
+        for (let [r, i] of H(e)) e[r] === "[" && (t += e.slice(s, r) + n(e.slice(r, i)), s = i);
+        return t + e.slice(s);
+      }
+      var fe = "data-hf-svg-reference-aliases", v = (e) => e.replace(/[A-Z]/g, (n) => n.toLowerCase()), G = (e, n) => JSON.stringify([v(e), n]), D = /* @__PURE__ */ new WeakMap();
+      function P(e, n, t) {
+        let s = e.get(n);
+        s || e.set(n, s = { all: [], lookups: /* @__PURE__ */ new Map() }), s.all.push(t);
+      }
+      function de(e, n) {
+        let { namespaceURI: t } = n;
+        t === null && P(e.unprefixed, v(n.name), n), P(e.anyNamespace, v(n.localName), n), P(e.inNamespace, G(n.localName, t), n);
+      }
+      function ge(e) {
+        let n = D.get(e);
+        if (n) return n;
+        n = { everyRecordedId: /* @__PURE__ */ new Set(), renamedIdAlternatives: /* @__PURE__ */ new Map(), unprefixed: /* @__PURE__ */ new Map(), anyNamespace: /* @__PURE__ */ new Map(), inNamespace: /* @__PURE__ */ new Map() };
+        let t = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Set();
+        for (let r of e) {
+          if (r.name === "id" && n.everyRecordedId.add(r.before), r.before === r.after) continue;
+          let i = JSON.stringify([r.name, r.localName, r.namespaceURI, r.before, r.after]);
+          if (s.has(i) || (s.add(i), de(n, r), r.name !== "id")) continue;
+          let a = t.get(r.before);
+          a || t.set(r.before, a = /* @__PURE__ */ new Set([`#${x(r.before)}`])), a.add(`#${x(r.after)}`);
+        }
+        for (let [r, i] of t) n.renamedIdAlternatives.set(r, `:is(${[...i].join(", ")})`);
+        return D.set(e, n), n;
+      }
+      var me = (e) => e, J = (e) => e.split("").reverse().join(""), pe = /[ \t\r\n\f]+/;
+      function Q(e, n, t) {
+        let s = e.lookups.get(n);
+        if (s) return s;
+        let r = e.all.map((i, a) => [t(i.before), a]);
+        return r.sort(([i], [a]) => i < a ? -1 : i > a ? 1 : 0), s = { keys: r.map(([i]) => i), at: r.map(([, i]) => i) }, e.lookups.set(n, s), s;
+      }
+      function N({ keys: e, at: n }, t, s = false) {
+        let r = 0;
+        for (let a = e.length; r < a; ) {
+          let f = r + a >>> 1;
+          e[f] < t ? r = f + 1 : a = f;
+        }
+        let i = [];
+        for (let a = r; a < e.length && (s ? e[a] === t : e[a].startsWith(t)); a++) i.push(n[a]);
+        return i;
+      }
+      function be(e, n, t, s) {
+        let r = e.lookups.get(n);
+        if (!r) {
+          r = /* @__PURE__ */ new Map();
+          for (let [i, a] of e.all.entries()) for (let f of new Set(t(a.before).split(pe))) {
+            let g = r.get(f);
+            g ? g.push(i) : r.set(f, [i]);
+          }
+          e.lookups.set(n, r);
+        }
+        return r.get(s) ?? [];
+      }
+      var E = ({ entry: e, fold: n, id: t }) => Q(e, t("^="), n), Ae = { "=": (e) => N(E(e), e.value, true), "^=": (e) => N(E(e), e.value), "$=": ({ entry: e, value: n, fold: t, id: s }) => N(Q(e, s("$="), (r) => J(t(r))), J(n)), "|=": (e) => [...N(E(e), e.value, true), ...N(E(e), `${e.value}-`)], "~=": ({ entry: e, value: n, fold: t, id: s }) => be(e, s("~="), t, n), "*=": ({ entry: e, value: n, fold: t, chargeScan: s }) => e.all.flatMap((r, i) => (s?.(r.before.length), t(r.before).includes(n) ? [i] : [])) };
+      function Se(e, { operator: n, value: t, flag: s }, r) {
+        if (!t && n !== "=" && n !== "|=") return [];
+        let i = s?.toLowerCase() === "i", a = i ? v : me, f = (g) => i ? `${g} i` : g;
+        return Ae[n]({ entry: e, value: a(t), fold: a, id: f, chargeScan: r });
+      }
+      function he(e, { name: n, namespace: t }, s) {
+        if (t.kind === "none") return e.unprefixed.get(v(n));
+        if (t.kind === "any") return e.anyNamespace.get(v(n));
+        let r = s.get(t.prefix);
+        return r === void 0 ? void 0 : e.inNamespace.get(G(n, r));
+      }
+      function ye(e, n, t, s) {
+        let r = he(e, n, t);
+        return r ? Se(r, n, s).sort((i, a) => i - a).map((i) => r.all[i]) : [];
+      }
+      function B(e, n, t, s, r, i) {
+        let a = ge(t), f = (c) => {
+          let u = z(c);
+          if (!u || u.namespace.kind === "named" != (s !== void 0)) return c;
+          let { rawName: d, flag: b } = u, o = /* @__PURE__ */ new Set([c]);
+          for (let l of ye(a, u, s, i)) {
+            let S = `[${d}="${F(l.after)}"${b ? ` ${b}` : ""}]`;
+            o.has(S) || (r?.(S.length + (o.size === 1 ? 7 : 2)), o.add(S));
+          }
+          return o.size === 1 ? c : `:is(${[...o].join(", ")})`;
+        };
+        if (s) return _(e, f);
+        let g = new Map(n.map(({ id: c, replacement: u }) => [c, u])), m = j(e).filter((c) => g.has(c) || a.renamedIdAlternatives.has(c)), p = V(e, m, (c, u) => {
+          let d = g.get(c) ?? a.renamedIdAlternatives.get(c);
+          return r?.(d.length - u.length), d;
+        });
+        return _(p, f);
+      }
+      function ve(e, n, t = true) {
+        let s = [], i = (t ? [...e.querySelectorAll(`[${n}]`)] : []).map((f) => f.getAttribute(n)), a = e.getAttribute?.(n);
+        a && i.unshift(a);
+        for (let f of i) {
+          let g;
+          try {
+            g = JSON.parse(f);
+          } catch {
+            continue;
+          }
+          if (!Array.isArray(g)) continue;
+          let m = g;
+          for (let p of m) {
+            if (!ke(p)) continue;
+            let { name: c, localName: u, namespaceURI: d, before: b, after: o } = p;
+            s.push({ name: c, localName: u, namespaceURI: d, before: b, after: o });
+          }
+        }
+        return s;
+      }
+      function ke(e) {
+        if (!e || typeof e != "object") return false;
+        let { name: n, localName: t, namespaceURI: s, before: r, after: i } = e;
+        return typeof n == "string" && typeof t == "string" && (s === null || typeof s == "string") && typeof r == "string" && typeof i == "string";
+      }
+      function we(e) {
+        let n = [], t = [], s = false, r, i = /* @__PURE__ */ new WeakMap(), a = (m, p) => {
+          for (let c of m) {
+            if ("selectorText" in c) {
+              let u = c, d = i.get(u), b = u.selectorText, o = d?.applied === b ? d.authored : b, l = B(o, [], t, p);
+              l !== b && (u.selectorText = l), l === o ? i.delete(u) : i.set(u, { authored: o, applied: u.selectorText });
+            }
+            "cssRules" in c && a(c.cssRules, p);
+          }
+        }, f = () => {
+          if (t.length) for (let m of e.document.styleSheets) {
+            let p;
+            try {
+              p = m.cssRules;
+            } catch {
+              continue;
+            }
+            let c = /* @__PURE__ */ new Map();
+            for (let u of p) {
+              if (!("namespaceURI" in u)) continue;
+              let { prefix: d, namespaceURI: b } = u;
+              d && c.set(d, b || null);
+            }
+            c.size && a(p, c);
+          }
+        }, g = { rewrite: (m, p = []) => {
+          if (typeof m != "string" || !m.includes("#") && !m.includes("[")) return m;
+          let c = B(m, p.length ? [...p, ...n] : n, t);
+          if (c !== m) {
+            if (!r) {
+              let u = e.document.createElement("div");
+              r = u.matches.bind(u);
+            }
+            r(m);
+          }
+          return c;
+        }, refresh() {
+          t = ve(e.document, fe).filter((u) => u.before !== u.after);
+          let m = new Set(t.filter((u) => u.name === "id").map((u) => u.before)), p = /* @__PURE__ */ new Set();
+          n = [];
+          for (let u of e.document.querySelectorAll("[data-hf-authored-id][id]")) {
+            let d = u.getAttribute("data-hf-authored-id");
+            if (!d || d === u.id || p.has(d) || m.has(d)) continue;
+            p.add(d);
+            let b = F(d);
+            n.push({ id: d, replacement: `:is(#${x(d)}, [data-hf-authored-id="${b}"])` });
+          }
+          if (f(), s || !n.length && !t.length) return;
+          let c = e.Element.prototype;
+          c.querySelector = new Proxy(c.querySelector, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), c.querySelectorAll = new Proxy(c.querySelectorAll, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), s = true;
+        } };
+        e.__hfSvgSelectorAliases = g, g.refresh();
+      }
+      function X() {
+        let e = window;
+        e.__hfSvgSelectorAliases || we(e);
+      }
+      X();
+    })();
+  })();
+  var __hfCompId = "line-swap";
+  var __hfTimelineCompId = "line-swap";
+  var __hfErrorLabel = "[HyperFrames] composition script error:";
+  var __hfAuthoredRootId = "root";
+  var __hfCompositionSrc = "./line-swap.html";
+  var __hfAuthoredRootAttr = "data-hf-authored-id";
+  var __hfEscapeAttr = function(value) {
+    return (value + "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  };
+  var __hfRootSelector = '[data-composition-id="line-swap"]';
+  var __hfRoot = null;
+  var __hfRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"line-swap"|'line-swap')\\s*\\]`;
+  var __hfTimelineRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"line-swap"|'line-swap')\\s*\\]`;
+  var __hfTimingSelectorPattern = `\\s*\\[\\s*data-(?:start|duration)\\s*=\\s*(?:"[^"]*"|'[^']*')\\s*\\]`;
+  var __hfAuthoredRootSelector = __hfAuthoredRootId ? "[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(__hfAuthoredRootId) + '"]' : "";
+  var __hfAuthoredRootEntries = __hfAuthoredRootSelector ? [{ id: __hfAuthoredRootId, replacement: __hfAuthoredRootSelector }] : [];
+  var __hfRootSelectorText = function() {
+    return __hfRootSelector;
+  };
+  var __hfNormalizeSelector = function(selector) {
+    if (!__hfCompId || typeof selector !== "string") return selector;
+    var normalized = selector.replace(new RegExp(__hfRootSelectorPattern + "(?:" + __hfTimingSelectorPattern + ")+", "g"), __hfRootSelectorText).replace(new RegExp("(?:" + __hfTimingSelectorPattern + ")+" + __hfRootSelectorPattern, "g"), __hfRootSelectorText).replace(new RegExp(__hfRootSelectorPattern, "g"), __hfRootSelectorText);
+    if (__hfTimelineCompId !== __hfCompId) {
+      normalized = normalized.replace(new RegExp(__hfTimelineRootSelectorPattern, "g"), __hfRootSelectorText);
+    }
+    return window.__hfSvgSelectorAliases.rewrite(normalized, __hfAuthoredRootEntries);
+  };
+  var __hfFindRoot = function() {
+    if (!__hfRoot && __hfRootSelector) {
+      __hfRoot = window.document.querySelector(__hfRootSelector);
+    }
+    return __hfRoot;
+  };
+  var __hfContains = function(node) {
+    var root = __hfFindRoot();
+    return !root || node === root || root.contains(node);
+  };
+  var __hfQueryAll = function(selector) {
+    var root = __hfFindRoot();
+    if (!root || typeof selector !== "string") {
+      return window.document.querySelectorAll(selector);
+    }
+    return Array.prototype.filter.call(window.document.querySelectorAll(__hfNormalizeSelector(selector)), function(node) {
+      return __hfContains(node);
+    });
+  };
+  var __hfQueryOne = function(selector) {
+    var matches = __hfQueryAll(selector);
+    return matches[0] || null;
+  };
+  var __hfGetElementById = function(id) {
+    var found = window.document.getElementById(id);
+    if (found && __hfContains(found)) return found;
+    var root = __hfFindRoot();
+    if (!root) return found || null;
+    var idValue = id + "";
+    if (__hfAuthoredRootId && __hfAuthoredRootId === idValue && root.getAttribute && root.getAttribute(__hfAuthoredRootAttr) === idValue) {
+      return root;
+    }
+    if (root.id === idValue) return root;
+    if (typeof root.querySelector !== "function") return null;
+    try {
+      var authoredRootMatch = root.querySelector("[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(idValue) + '"]');
+      if (authoredRootMatch) return authoredRootMatch;
+    } catch {
+    }
+    if (typeof CSS !== "undefined" && CSS && typeof CSS.escape === "function") {
+      try {
+        return root.querySelector("#" + CSS.escape(idValue)) || null;
+      } catch {
+      }
+    }
+    try {
+      return root.querySelector('[id="' + __hfEscapeAttr(idValue) + '"]') || null;
+    } catch {
+    }
+    return null;
+  };
+  var __hfScopedDocument = typeof Proxy === "function" ? new Proxy(window.document, {
+    get: function(target, prop, receiver) {
+      if (prop === "querySelector") return __hfQueryOne;
+      if (prop === "querySelectorAll") return __hfQueryAll;
+      if (prop === "getElementById") return __hfGetElementById;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  }) : window.document;
+  var __hfTimelineRegistryProxy = null;
+  var __hfGetTimelineRegistry = function() {
+    window.__timelines = window.__timelines || {};
+    if (!__hfCompId || __hfCompId === __hfTimelineCompId || typeof Proxy !== "function") {
+      return window.__timelines;
+    }
+    if (!__hfTimelineRegistryProxy) {
+      __hfTimelineRegistryProxy = new Proxy(window.__timelines, {
+        get: function(target, prop, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.get(target, prop, target);
+          }
+          var runtimeValue = Reflect.get(target, __hfTimelineCompId, target);
+          return runtimeValue === void 0 ? Reflect.get(target, prop, target) : runtimeValue;
+        },
+        set: function(target, prop, value, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.set(target, prop, value, target);
+          }
+          var authoredValue = Reflect.get(target, __hfCompId, target);
+          var ownsAuthored = authoredValue === void 0 || authoredValue === Reflect.get(target, __hfTimelineCompId, target);
+          var runtimeSet = Reflect.set(target, __hfTimelineCompId, value, target);
+          if (!ownsAuthored) return runtimeSet;
+          return Reflect.set(target, __hfCompId, value, target) && runtimeSet;
+        }
+      });
+    }
+    return __hfTimelineRegistryProxy;
+  };
+  var __hfScopedWindow = typeof Proxy === "function" ? new Proxy(window, {
+    get: function(target, prop, receiver) {
+      if (prop === "__timelines") return __hfGetTimelineRegistry();
+      if (prop === "__hyperframes") return __hfScopedHyperframes;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" && value.prototype === void 0 ? value.bind(target) : value;
+    },
+    set: function(target, prop, value, receiver) {
+      if (prop === "__timelines") {
+        if (value === __hfTimelineRegistryProxy) return true;
+        target.__timelines = value || {};
+        __hfTimelineRegistryProxy = null;
+        return true;
+      }
+      return Reflect.set(target, prop, value, target);
+    }
+  }) : window;
+  var __hfResolveGsapTarget = function(target) {
+    if (typeof target !== "string" && !Array.isArray(target)) return target;
+    var resolved = typeof target === "string" ? __hfQueryAll(target) : target.reduce(function(resolved2, item) {
+      if (typeof item === "string") {
+        return resolved2.concat(Array.prototype.slice.call(__hfQueryAll(item)));
+      }
+      resolved2.push(item);
+      return resolved2;
+    }, []);
+    if (!resolved.length) {
+      var originalTarget = String(target);
+      resolved = [];
+      resolved.toString = function() {
+        return originalTarget;
+      };
+    }
+    return resolved;
+  };
+  var __hfScopeTimeline = function(timeline) {
+    if (!timeline || timeline.__hfScopedCompositionRoot === __hfFindRoot()) return timeline;
+    ["to", "from", "fromTo", "set"].forEach(function(method) {
+      var original = timeline[method];
+      if (typeof original !== "function") return;
+      timeline[method] = function(target) {
+        var args = Array.prototype.slice.call(arguments);
+        args[0] = __hfResolveGsapTarget(target);
+        return original.apply(timeline, args);
+      };
+    });
+    try {
+      Object.defineProperty(timeline, "__hfScopedCompositionRoot", {
+        value: __hfFindRoot(),
+        configurable: true
+      });
+    } catch {
+    }
+    return timeline;
+  };
+  var __hfBaseGsap = typeof gsap === "undefined" ? window.gsap : gsap;
+  var __hfScopedGsap = !__hfBaseGsap || typeof Proxy !== "function" ? __hfBaseGsap : new Proxy(__hfBaseGsap, {
+    get: function(target, prop, receiver) {
+      if (prop === "timeline") {
+        return function() {
+          return __hfScopeTimeline(target.timeline.apply(target, arguments));
+        };
+      }
+      if (prop === "to" || prop === "from" || prop === "fromTo" || prop === "set") {
+        return function(firstArg) {
+          var args = Array.prototype.slice.call(arguments);
+          args[0] = __hfResolveGsapTarget(firstArg);
+          return target[prop].apply(target, args);
+        };
+      }
+      if (prop === "utils" && target.utils && typeof Proxy === "function") {
+        return new Proxy(target.utils, {
+          get: function(utilsTarget, utilsProp, utilsReceiver) {
+            if (utilsProp === "toArray") {
+              return function(firstArg) {
+                var args = Array.prototype.slice.call(arguments);
+                args[0] = __hfResolveGsapTarget(firstArg);
+                return utilsTarget.toArray.apply(utilsTarget, args);
+              };
+            }
+            if (utilsProp === "selector") {
+              return function(base) {
+                var baseEl = typeof base === "string" ? __hfQueryOne(base) : base;
+                var root = baseEl || __hfFindRoot();
+                return function(selector) {
+                  if (!root || typeof selector !== "string") return [];
+                  return Array.prototype.filter.call(
+                    window.document.querySelectorAll(__hfNormalizeSelector(selector)),
+                    function(node) {
+                      return node === root || typeof root.contains === "function" && root.contains(node);
+                    }
+                  );
+                };
+              };
+            }
+            var value2 = Reflect.get(utilsTarget, utilsProp, utilsTarget);
+            return typeof value2 === "function" ? value2.bind(utilsTarget) : value2;
+          }
+        });
+      }
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+  var __hfBaseHyperframes = window.__hyperframes;
+  var __hfScopedHyperframes = !__hfBaseHyperframes ? __hfBaseHyperframes : Object.assign({}, __hfBaseHyperframes, {
+    assetUrl: function(path) {
+      var page = window.document.baseURI;
+      return new URL(path, __hfCompositionSrc ? new URL(__hfCompositionSrc, page) : page).href;
+    },
+    getVariables: function() {
+      var byComp = window.__hfVariablesByComp;
+      var scoped = byComp && __hfTimelineCompId ? byComp[__hfTimelineCompId] : null;
+      return scoped ? Object.assign({}, scoped) : {};
+    }
+  });
+  var __hfRun = function() {
+    var report = window.__hfScriptState;
+    if (typeof report === "function") report("start", __hfCompositionSrc || "index.html");
+    try {
+      (function(document, gsap2, window2, __hyperframes) {
+        (function() {
+          "use strict";
+          var root = document.getElementById("root");
+          var compositionId = "line-swap";
+          var stage = root.querySelector(".ls-stage");
+          var lineAEl = root.querySelector(".ls-line-a");
+          var lineBEl = root.querySelector(".ls-line-b");
+          var lineAInner = lineAEl.querySelector(".ls-line-inner");
+          var lineBInner = lineBEl.querySelector(".ls-line-inner");
+          var vars = window2.__hyperframes && window2.__hyperframes.getVariables ? window2.__hyperframes.getVariables() : {};
+          function asLine(value, fallback) {
+            return value == null ? fallback : String(value).trim().replace(/\s+/g, " ");
+          }
+          var lineA = asLine(vars.line_a, "Everyone promised you AI.");
+          var lineB = asLine(vars.line_b, "Almost nobody promised you control.");
+          var underlineWord = asLine(vars.underline_word, "control");
+          var accentColors = {
+            green: "var(--brand, #71f5a7)",
+            blue: "var(--accent, #61a8ff)",
+            violet: "var(--accent-2, #c5a3ff)"
+          };
+          var accent = Object.prototype.hasOwnProperty.call(accentColors, vars.accent) ? vars.accent : "green";
+          var exit = vars.exit === "fade" || vars.exit === "up" ? vars.exit : "none";
+          lineAInner.textContent = lineA;
+          var matchIndex = underlineWord.length > 0 ? lineB.toLowerCase().indexOf(underlineWord.toLowerCase()) : -1;
+          var underlineEl = null;
+          if (matchIndex >= 0) {
+            var before = lineB.slice(0, matchIndex);
+            var matched = lineB.slice(matchIndex, matchIndex + underlineWord.length);
+            var after = lineB.slice(matchIndex + underlineWord.length);
+            if (before) lineBInner.appendChild(document.createTextNode(before));
+            var wrap = document.createElement("span");
+            wrap.className = "ls-ul-wrap";
+            wrap.appendChild(document.createTextNode(matched));
+            underlineEl = document.createElement("span");
+            underlineEl.className = "ls-underline";
+            underlineEl.setAttribute("aria-hidden", "true");
+            underlineEl.style.background = accentColors[accent];
+            wrap.appendChild(underlineEl);
+            lineBInner.appendChild(wrap);
+            if (after) lineBInner.appendChild(document.createTextNode(after));
+          } else {
+            lineBInner.textContent = lineB;
+          }
+          stage.setAttribute("aria-label", lineA + " " + lineB);
+          var characters = Math.max(1, Array.from(lineA).length, Array.from(lineB).length);
+          var fitted = Math.max(3.4, Math.min(9, 168 / characters));
+          root.style.setProperty("--ls-font-size", "min(" + fitted.toFixed(3) + "cqw, 16cqh)");
+          var IN_A_BASE = 0.5;
+          var EXIT_A_BASE = 0.35;
+          var LAG_BASE = 0.22;
+          var IN_B_BASE = 0.5;
+          var UL_BEAT_BASE = 0.15;
+          var UL_BASE = underlineEl ? 0.45 : 0;
+          var OUT_BASE = exit === "none" ? 0 : 0.45;
+          var duration = Math.max(1e-3, parseFloat(root.dataset.duration || "3.5"));
+          var swapSpanBase = LAG_BASE + IN_B_BASE;
+          var ulSpanBase = underlineEl ? UL_BEAT_BASE + UL_BASE : 0;
+          var totalBase = IN_A_BASE + swapSpanBase + ulSpanBase + OUT_BASE;
+          var scale = duration < totalBase ? duration / totalBase : 1;
+          var IN_A = IN_A_BASE * scale;
+          var EXIT_A = EXIT_A_BASE * scale;
+          var LAG = LAG_BASE * scale;
+          var IN_B = IN_B_BASE * scale;
+          var UL_BEAT = UL_BEAT_BASE * scale;
+          var UL = UL_BASE * scale;
+          var OUT = OUT_BASE * scale;
+          var OUT_START = duration - OUT;
+          var swapAtRaw = Number(vars.swap_at);
+          var swapAt = Number.isFinite(swapAtRaw) ? Math.max(0, swapAtRaw) : 1.5;
+          swapAt = Math.min(swapAt, Math.max(IN_A, OUT_START - (LAG + IN_B + UL_BEAT + UL)));
+          swapAt = Math.max(swapAt, IN_A);
+          var landB = swapAt + LAG + IN_B;
+          gsap2.set(lineBEl, { yPercent: 115 });
+          if (underlineEl) gsap2.set(underlineEl, { scaleX: 0 });
+          var tl = gsap2.timeline({ paused: true });
+          tl.fromTo(
+            lineAEl,
+            { yPercent: 115 },
+            { yPercent: 0, duration: IN_A, ease: "power4.out" },
+            0
+          );
+          tl.fromTo(
+            lineAEl,
+            { yPercent: 0 },
+            { yPercent: -115, duration: EXIT_A, ease: "power2.in", immediateRender: false },
+            swapAt
+          );
+          tl.fromTo(
+            lineBEl,
+            { yPercent: 115 },
+            { yPercent: 0, duration: IN_B, ease: "power4.out" },
+            swapAt + LAG
+          );
+          if (underlineEl) {
+            tl.fromTo(
+              underlineEl,
+              { scaleX: 0 },
+              { scaleX: 1, duration: UL, ease: "power2.out" },
+              landB + UL_BEAT
+            );
+          }
+          if (exit === "fade") {
+            tl.to(stage, { opacity: 0, duration: OUT, ease: "power2.in" }, OUT_START);
+          } else if (exit === "up") {
+            tl.to(stage, { opacity: 0, y: "-7cqh", duration: OUT, ease: "power2.in" }, OUT_START);
+          }
+          tl.seek(0);
+          window2.__timelines = window2.__timelines || {};
+          window2.__timelines[compositionId] = tl;
+        })();
+      }).call(window, __hfScopedDocument, __hfScopedGsap, __hfScopedWindow, __hfScopedHyperframes);
+    } catch (_err) {
+      console.error(__hfErrorLabel, __hfCompId, _err);
+    } finally {
+      if (typeof report === "function") report("finish", __hfCompositionSrc || "index.html");
+    }
+  };
+  var __hfRecordAnimations = function(run) {
+    if (window.__hfSceneAnimations === void 0) {
+      window.__hfSceneAnimations = window.document.querySelector('meta[name="hf-scene-parts"]') ? {} : null;
+    }
+    var byComp = window.__hfSceneAnimations;
+    var globalTimeline = __hfBaseGsap && __hfBaseGsap.globalTimeline;
+    if (!byComp || !globalTimeline || !__hfTimelineCompId) return run();
+    var before = globalTimeline.getChildren(false);
+    var autoRemove = globalTimeline.autoRemoveChildren;
+    globalTimeline.autoRemoveChildren = false;
+    run();
+    globalTimeline.autoRemoveChildren = autoRemove;
+    var recorded = byComp[__hfTimelineCompId] = byComp[__hfTimelineCompId] || [];
+    globalTimeline.getChildren(false).forEach(function(animation) {
+      if (before.indexOf(animation) >= 0) return;
+      recorded.push(animation);
+      if (autoRemove && !animation.getChildren && animation.totalProgress() === 1) globalTimeline.remove(animation);
+    });
+  };
+  __hfFindRoot();
+  __hfRecordAnimations(__hfRun);
+})();</script></body>
+</html>

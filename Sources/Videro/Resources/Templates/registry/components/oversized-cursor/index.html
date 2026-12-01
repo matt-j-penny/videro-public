@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<!--
+  Oversized Cursor, standalone demo.
+
+  A blog editor window on a dark ground. oversized-cursor.html is mounted full frame
+  (data-composition-src) and draws the Comments toggle in the toolbar slot; the big
+  cursor switches it on and the host timeline shows the highlighted comment.
+-->
+<html lang="en">
+  <head><style data-hyperframes-text-rendering="true">html,body,*{text-rendering:geometricPrecision}</style><script data-hf-after-fonts-fallback="">document.addEventListener("DOMContentLoaded", function () {
+  if (window.__hfAfterFontsClaimed) return;
+  var T = "text/hf-after-fonts";
+  var all = [].slice.call(document.querySelectorAll('script[type="text/hf-after-fonts"], script[type="text/hf-after-fonts+module"]'));
+  if (!all.length) return;
+  console.warn("[hyperframes] the runtime has no web-font gate; composition scripts run without waiting for fonts");
+  var late = function (el) { return el.type !== T || el.matches('[defer][src], [defer][data-hf-inlined-src]'); };
+  var queue = all.filter(function (el) { return !late(el); }).concat(all.filter(late));
+  (function next() {
+    var el = queue.shift();
+    if (!el) return;
+    var s = document.createElement("script");
+    for (var i = 0; i < el.attributes.length; i++) s.setAttribute(el.attributes[i].name, el.attributes[i].value);
+    if (el.type === T) s.removeAttribute("type"); else s.type = "module";
+    s.async = el.hasAttribute("async");
+    s.text = el.text;
+    var waits = s.type !== "module" && s.hasAttribute("src") && !s.async && !s.noModule;
+    if (waits) { s.addEventListener("load", next); s.addEventListener("error", next); }
+    el.replaceWith(s);
+    if (!waits) next();
+  })();
+});
+//# sourceURL=hyperframes://after-fonts-fallback</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <title>Oversized Cursor, Demo</title>
+    <script src="../../vendor/cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>*,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #111318;
+        font-family: Inter, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .demo-frame {
+        position: absolute;
+        left: 280px;
+        top: 150px;
+        width: 1360px;
+        height: 780px;
+        border-radius: 14px;
+        background: #ffffff;
+        box-shadow:
+          0 0 0 1px rgba(255, 255, 255, 0.06),
+          0 2px 6px rgba(0, 0, 0, 0.3),
+          0 30px 80px rgba(0, 0, 0, 0.45);
+        overflow: hidden;
+        color: #1c1c1e;
+      }
+      .app-titlebar {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        height: 52px;
+        padding: 0 20px;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+        background: #f6f6f7;
+      }
+      .app-titlebar i {
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        background: #ff5f57;
+      }
+      .app-titlebar i:nth-child(2) {
+        background: #febc2e;
+      }
+      .app-titlebar i:nth-child(3) {
+        background: #28c840;
+      }
+      .app-titlebar span {
+        flex: 1;
+        margin-right: 57px;
+        text-align: center;
+        font-size: 15px;
+        font-weight: 600;
+        color: #6e6e73;
+      }
+      .app-body {
+        display: flex;
+        height: 728px;
+      }
+      .app-side {
+        width: 300px;
+        padding: 22px 14px;
+        border-right: 1px solid rgba(0, 0, 0, 0.08);
+        background: #fafafa;
+      }
+      .app-side h4 {
+        margin: 0 10px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #8e8e93;
+      }
+      .app-post {
+        padding: 12px 12px;
+        border-radius: 9px;
+        font-size: 17px;
+        font-weight: 500;
+        line-height: 1.3;
+      }
+      .app-post small {
+        display: block;
+        margin-top: 3px;
+        font-size: 14px;
+        font-weight: 400;
+        color: #8e8e93;
+      }
+      .app-post.is-open {
+        background: rgba(10, 132, 255, 0.1);
+      }
+      .app-main {
+        position: relative;
+        flex: 1;
+      }
+      .app-toolbar {
+        position: relative;
+        display: flex;
+        align-items: center;
+        height: 72px;
+        padding: 0 36px;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+        font-size: 16px;
+        color: #8e8e93;
+      }
+      .app-toolbar b {
+        margin-left: 8px;
+        font-weight: 500;
+        color: #1c1c1e;
+      }
+      /* Ends left of the Comments toggle, which the cursor mount draws. */
+      .app-actions {
+        position: absolute;
+        right: 220px;
+        top: 50%;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        transform: translateY(-50%);
+      }
+      .app-chip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 17px;
+        font-size: 15px;
+        font-weight: 500;
+        white-space: nowrap;
+        background: #f2f2f3;
+        color: #6e6e73;
+      }
+      .app-chip::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #aeaeb2;
+      }
+      .app-ghost {
+        height: 42px;
+        padding: 0 18px;
+        border: 1px solid rgba(0, 0, 0, 0.1);
+        border-radius: 10px;
+        font-size: 19px;
+        font-weight: 600;
+        line-height: 40px;
+        color: #1c1c1e;
+      }
+      .app-doc {
+        max-width: 680px;
+        margin: 52px 0 0 84px;
+      }
+      .app-doc h1 {
+        margin: 0;
+        font-size: 44px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+      }
+      .app-meta {
+        margin: 14px 0 30px;
+        font-size: 16px;
+        color: #8e8e93;
+      }
+      .app-doc p {
+        margin: 0 0 20px;
+        font-size: 20px;
+        line-height: 1.6;
+        color: #3a3a3c;
+      }
+      .app-doc mark {
+        border-radius: 3px;
+        background: rgba(255, 204, 0, 0);
+        color: inherit;
+      }
+      .app-comment {
+        position: absolute;
+        left: 785px;
+        top: 372px;
+        width: 236px;
+        padding: 14px 16px;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 12px;
+        background: #ffffff;
+        box-shadow:
+          0 1px 2px rgba(0, 0, 0, 0.06),
+          0 8px 24px rgba(0, 0, 0, 0.08);
+        font-size: 16px;
+        line-height: 1.45;
+        color: #3a3a3c;
+        opacity: 0;
+      }
+      .app-comment b {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+        font-size: 15px;
+        font-weight: 600;
+        color: #1c1c1e;
+      }
+      .app-comment b i {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #ff9f0a;
+        font-size: 11px;
+        font-style: normal;
+        line-height: 24px;
+        text-align: center;
+        color: #ffffff;
+      }
+      .app-comment small {
+        font-size: 14px;
+        font-weight: 400;
+        color: #8e8e93;
+      }
+
+*,
+        [data-composition-id="oversized-cursor"] *::before,
+        [data-composition-id="oversized-cursor"] *::after {
+          box-sizing: border-box;
+        }
+
+        /* Root is styled by #root, never a class: the compositor scopes CSS to
+           [data-composition-id="oversized-cursor"] as a descendant selector, so a
+           rule keyed on the root's own class would never match the root itself.
+
+           Elastic and position-blind: fills whatever box the host slot gives it
+           (inset:0), owns its own stacking + container-query context, no
+           position:fixed anywhere in this file. */
+        [data-composition-id="oversized-cursor"] [data-hf-authored-id="root"] {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          isolation: isolate;
+          container-type: size;
+          container-name: oc-stage;
+          font-family: var(--font-body, Inter, system-ui, sans-serif);
+        }
+
+        [data-composition-id="oversized-cursor"] .oc-stage {
+          position: absolute;
+          inset: 0;
+          /* Transparent by design: this actor overlays whatever scene it is
+             dropped into. demo.html supplies its own backdrop around it. */
+        }
+
+        /* EDIT ZONE: target look. Safe to retheme via tokens; keep it a simple,
+           legible UI surface so the click reaction reads clearly. */
+        [data-composition-id="oversized-cursor"] .oc-target {
+          position: absolute;
+          left: 50%;
+          top: 50%;
+          padding: var(--space-2, 0.6cqw) var(--space-3, 1cqw);
+          border-radius: var(--radius, 0.55cqw);
+          border: 1px solid var(--border, rgba(0, 0, 0, 0.1));
+          background: color-mix(
+            in srgb,
+            var(--surface, #f8fafc) calc((1 - var(--oc-ignite, 0)) * 100%),
+            var(--brand, #0a84ff) calc(var(--oc-ignite, 0) * 100%)
+          );
+          box-shadow:
+            0 1px 2px rgba(0, 0, 0, 0.08),
+            0 0.3cqw 0.8cqw rgba(0, 0, 0, 0.08);
+          --oc-ignite: 0;
+          z-index: 10;
+        }
+
+        /* The check's slot is always laid out; idle, the row shifts left by half of it
+           so the label sits centred, and the check slides in without a layout change. */
+        [data-composition-id="oversized-cursor"] .oc-target-row {
+          display: flex;
+          align-items: center;
+          gap: 0.45cqw;
+          transform: translateX(calc((var(--oc-ignite, 0) - 1) * 0.725cqw));
+        }
+
+        [data-composition-id="oversized-cursor"] .oc-target-check {
+          width: 1cqw;
+          height: 1cqw;
+          min-width: 14px;
+          min-height: 14px;
+          flex: none;
+          fill: none;
+          stroke: var(--fg, #ffffff);
+          stroke-width: 2.4;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+          opacity: clamp(0, var(--oc-ignite, 0), 1);
+          transform: scale(calc(0.5 + var(--oc-ignite, 0) * 0.5));
+        }
+
+        [data-composition-id="oversized-cursor"] .oc-target-label {
+          font-size: clamp(12px, 1cqw, 20px);
+          font-weight: 600;
+          line-height: 1;
+          white-space: nowrap;
+          color: color-mix(
+            in srgb,
+            var(--fg, #0f172a) calc((1 - var(--oc-ignite, 0)) * 100%),
+            var(--fg, #ffffff) calc(var(--oc-ignite, 0) * 100%)
+          );
+        }
+
+        /* 224px at 1920 wide: the family's 64u arrow at 3.5x, shadow scaled with it. */
+        [data-composition-id="oversized-cursor"] .oc-cursor {
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 11.67cqw;
+          height: 11.67cqw;
+          pointer-events: none;
+          will-change: transform;
+          filter: drop-shadow(0 0.52cqw 0.73cqw rgba(0, 0, 0, 0.3));
+          z-index: 20;
+        }
+
+        [data-composition-id="oversized-cursor"] .oc-cursor-svg {
+          display: block;
+          width: 100%;
+          height: 100%;
+          stroke-linejoin: round;
+          stroke-linecap: round;
+        }
+
+        /* EDIT ZONE: the two house-convention fill pairings. Pick per scene
+           contrast, keep it constant per film. */
+        [data-composition-id="oversized-cursor"] .oc-cursor[data-variant="light"] .oc-cursor-svg {
+          fill: #ffffff;
+          stroke: #141414;
+          stroke-width: 1.4;
+        }
+        [data-composition-id="oversized-cursor"] .oc-cursor[data-variant="dark"] .oc-cursor-svg {
+          fill: #1c1c1c;
+          stroke: #ffffff;
+          stroke-width: 1.4;
+        }
+
+[data-composition-id="oversized-cursor"] {
+  --cursor-variant: light;
+  --target-x: 79;
+  --target-y: 22;
+  --click-label: Comments;
+  --exit: none;
+}</style>
+  <script data-hyperframes-preview-runtime="1" src="../../vendor/hyperframe.runtime.iife.js"></script>
+<script>window.__hfVariablesByComp = Object.assign({}, window.__hfVariablesByComp || {}, {"oversized-cursor":{"cursor_variant":"light","target_x":79,"target_y":22,"click_label":"Comments","exit":"none"}});</script></head>
+  <body>
+    <div id="root" data-composition-id="oversized-cursor-demo" data-start="0" data-width="1920" data-height="1080" data-duration="2.6">
+      <div id="demo-frame" class="demo-frame clip" data-start="0" data-duration="2.6" data-track-index="0">
+        <div class="app-titlebar"><i></i><i></i><i></i><span>Field Notes</span></div>
+        <div class="app-body">
+          <aside class="app-side">
+            <h4>Posts</h4>
+            <div class="app-post is-open">
+              Offline mode, one year in<small>Draft · edited 2 min ago</small>
+            </div>
+            <div class="app-post">Why we rewrote sync<small>Published Aug 14</small></div>
+            <div class="app-post">Designing the new inbox<small>Published Jul 30</small></div>
+            <div class="app-post">What broke in the 4.2 release<small>Published Jul 2</small></div>
+            <div class="app-post">
+              Hiring our first support engineer<small>Published Jun 11</small>
+            </div>
+          </aside>
+          <main class="app-main">
+            <div class="app-toolbar">
+              Posts /<b>Offline mode, one year in</b>
+              <div class="app-actions">
+                <span class="app-chip">Draft</span>
+                <span class="app-ghost">Preview</span>
+              </div>
+            </div>
+            <article class="app-doc">
+              <h1>Offline mode, one year in</h1>
+              <div class="app-meta">Priya Raman · 6 min read</div>
+              <p>
+                A year ago we shipped offline mode to every workspace. Since then, 38% of edits have
+                happened on a plane, a train, or a flaky café connection.
+              </p>
+              <p>
+                Most of that traffic lands in the first ten minutes after a device reconnects, so
+                this post walks through how
+                <mark id="comment-mark">the sync queue drains</mark> without locking the editor.
+              </p>
+            </article>
+            <div class="app-comment" id="comment">
+              <b><i>SK</i>Sam Kim <small>2h</small></b>
+              Could this be a diagram? The drain order is the whole point.
+            </div>
+          </main>
+        </div>
+      </div>
+
+      <div data-composition-file="./oversized-cursor.html" class="clip" id="oversized-cursor" data-composition-id="oversized-cursor" data-variable-values="{&quot;cursor_variant&quot;:&quot;light&quot;,&quot;target_x&quot;:79,&quot;target_y&quot;:22,&quot;click_label&quot;:&quot;Comments&quot;}" data-start="0" data-duration="2.6" data-track-index="1" data-width="1920" data-height="1080" style="position: absolute; inset: 0; width: 1920px; height: 1080px"><div style="width:100%;height:100%" data-hf-inner-root="true" data-hf-authored-id="root">
+        <div class="oc-stage">
+          <div class="oc-target" id="oc-target">
+            <div class="oc-target-row">
+              <svg class="oc-target-check" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 13l4 4L19 7" />
+              </svg>
+              <span class="oc-target-label" id="oc-target-label"></span>
+            </div>
+          </div>
+          <div class="oc-cursor" id="oc-cursor" data-variant="light" aria-hidden="true">
+            <svg class="oc-cursor-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 3 L5 19 L9 15 L12 22 L15 20.5 L11.5 14 L18 14 Z" />
+            </svg>
+          </div>
+        </div>
+      </div></div>
+    </div>
+
+    
+  <script type="text/hf-after-fonts">window.__timelines = window.__timelines || {};
+var tl = gsap.timeline({ paused: true });
+tl.to("#comment-mark", { backgroundColor: "rgba(255, 204, 0, 0.35)", duration: 0.2 }, 0.8);
+tl.fromTo(
+  "#comment",
+  { opacity: 0, y: 6 },
+  { opacity: 1, y: 0, duration: 0.25, ease: "power2.out" },
+  0.8
+);
+window.__timelines["oversized-cursor-demo"] = tl;
+(function() {
+  (function() {
+    "use strict";
+    (() => {
+      function q(e) {
+        return e ? /[\w-]/.test(e) || e.charCodeAt(0) >= 128 : false;
+      }
+      function L(e) {
+        return e === " " || e === "	" || e === `
+` || e === "\r" || e === "\f";
+      }
+      var Y = /^[0-9a-fA-F]{1,6}/;
+      function Z(e) {
+        let n = e >= 55296 && e <= 57343;
+        return e === 0 || e > 1114111 || n ? 65533 : e;
+      }
+      function K(e, n) {
+        return e[n] === "\r" && e[n + 1] === `
+` ? n + 2 : L(e[n]) ? n + 1 : n;
+      }
+      function T(e, n) {
+        let t = e[n + 1];
+        if (t === void 0 || /[\n\r\f]/.test(t)) return null;
+        let s = Y.exec(e.slice(n + 1, n + 7));
+        if (!s) return { value: t, end: n + 2 };
+        let r = Z(Number.parseInt(s[0], 16));
+        return { value: String.fromCodePoint(r), end: K(e, n + 1 + s[0].length) };
+      }
+      function ee(e, n) {
+        let t = (r) => q(r) && !/[0-9-]/.test(r), s = (r) => e[r] === "\\" && T(e, r) !== null;
+        return e[n] === "-" ? e[n + 1] === "-" || t(e[n + 1]) || s(n + 1) : t(e[n]) || s(n);
+      }
+      function C(e, n) {
+        let t = n;
+        for (; e.startsWith("/*", t); ) {
+          let s = e.indexOf("*/", t + 2);
+          t = s < 0 ? e.length : s + 2;
+        }
+        return t;
+      }
+      function I(e, n) {
+        let t = C(e, n);
+        for (; L(e[t]); ) t = C(e, t + 1);
+        return t;
+      }
+      function y(e, n) {
+        if (!ee(e, n)) return null;
+        let t = n, s = "";
+        for (; t < e.length; ) {
+          let r = e[t];
+          if (r === "\\") {
+            let i = T(e, t);
+            if (!i) break;
+            s += i.value, t = i.end;
+            continue;
+          }
+          if (!q(r)) break;
+          s += r, t += 1;
+        }
+        return t === n ? null : { value: s, end: t };
+      }
+      var $ = 45;
+      function O(e) {
+        return e >= 48 && e <= 57;
+      }
+      function ne(e) {
+        return e >= 128 || e === $ || e === 95 || O(e) || e >= 65 && e <= 90 || e >= 97 && e <= 122;
+      }
+      function te(e, n) {
+        let t = e.charCodeAt(n);
+        return t >= 1 && t <= 31 || t === 127 ? true : O(t) ? n === 0 || n === 1 && e.charCodeAt(0) === $ : false;
+      }
+      function x(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          let s = e.charCodeAt(t), r = e[t];
+          s === 0 ? n += "\uFFFD" : te(e, t) ? n += `\\${s.toString(16)} ` : t === 0 && e.length === 1 && s === $ ? n += `\\${r}` : ne(s) ? n += r : n += `\\${r}`;
+        }
+        return n;
+      }
+      var A = -1, R = -2, M = /\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|[\s\S])/y;
+      function H(e) {
+        let n = e.length, t = new Int32Array(n + 2).fill(A);
+        for (let o = n - 2; o >= 0; o -= 1) t[o] = e[o] === "*" && e[o + 1] === "/" ? o : t[o + 1];
+        let s = (o) => {
+          let l = t[o + 2];
+          return l === A ? A : l + 2;
+        }, r = (o, l, S) => {
+          let W = [], h = l, k;
+          for (; ; ) {
+            if (h >= n) {
+              k = A;
+              break;
+            }
+            if (o[h] !== R) {
+              k = o[h];
+              break;
+            }
+            W.push(h);
+            let w = S(h);
+            if (typeof w != "number") {
+              k = w[0];
+              break;
+            }
+            h = w;
+          }
+          for (let w of W) o[w] = k;
+          return k;
+        }, i = { '"': new Int32Array(n).fill(R), "'": new Int32Array(n).fill(R) }, a = (o, l) => r(i[o], l, (S) => e[S] === o ? [S] : e[S] === "\\" ? S + 1 < n ? S + 2 : [A] : S + 1), f = (o) => {
+          let l = a(e[o], o + 1);
+          return l === A ? A : l + 1;
+        }, g = (o) => {
+          let l = e[o];
+          return l === "/" && e[o + 1] === "*" ? s(o) : l === '"' || l === "'" ? f(o) : l !== "\\" ? o + 1 : o + 1 < n ? o + 2 : A;
+        }, m = new Int32Array(n).fill(R), p = (o) => r(m, o, (l) => {
+          if (e[l] === "]") return [l];
+          let S = g(l);
+          return S === A ? [A] : S;
+        }), c = (o) => (M.lastIndex = o, M.test(e) ? M.lastIndex : A), u = (o) => {
+          let l = p(o + 1);
+          return l === A ? A : l + 1;
+        }, d = (o) => {
+          let l = e[o];
+          return l === "/" ? e[o + 1] === "*" ? s(o) : A : l === "\\" ? c(o) : l === '"' || l === "'" ? f(o) : l === "[" ? u(o) : A;
+        }, b = [];
+        for (let o = 0; o < n; ) {
+          let l = d(o);
+          l === A ? o += 1 : (b.push([o, l]), o = l);
+        }
+        return b;
+      }
+      function U(e) {
+        let n = new Array(e.length).fill(true);
+        for (let [t, s] of H(e)) n.fill(false, t, s);
+        return n;
+      }
+      function j(e) {
+        let n = [];
+        if (!e.includes("#")) return n;
+        let t = U(e);
+        for (let s = 0; s < e.length; s += 1) {
+          if (!t[s] || e[s] !== "#") continue;
+          let r = y(e, s + 1);
+          r && (n.push(r.value), s = r.end - 1);
+        }
+        return n;
+      }
+      function V(e, n, t) {
+        if (n.length === 0 || !e.includes("#")) return e;
+        let s = new Set(n), r = U(e), i = "", a = 0;
+        for (; a < e.length; ) {
+          let f = r[a] && e[a] === "#" ? y(e, a + 1) : null;
+          f && s.has(f.value) ? (i += t(f.value, e.slice(a, f.end)), a = f.end) : (i += e[a], a += 1);
+        }
+        return i;
+      }
+      function re(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          if (e[t] === "\\") {
+            let s = e[t + 1];
+            if (s !== void 0 && /[\n\r\f]/.test(s)) {
+              t = K(e, t + 1) - 1;
+              continue;
+            }
+            let r = T(e, t);
+            if (r) {
+              n += r.value, t = r.end - 1;
+              continue;
+            }
+          }
+          n += e[t];
+        }
+        return n;
+      }
+      function F(e) {
+        return Array.from(e, (n) => {
+          let t = n.charCodeAt(0);
+          return t === 0 ? "\uFFFD" : t < 32 || t === 127 || n === "<" ? `\\${t.toString(16)} ` : n === '"' || n === "\\" ? `\\${n}` : n;
+        }).join("");
+      }
+      function se(e, n) {
+        return e ? { kind: "any" } : n === void 0 ? { kind: "none" } : { kind: "named", prefix: n };
+      }
+      function ie(e, n) {
+        return e[n] === "|" && e[n + 1] !== "=";
+      }
+      function oe(e, n) {
+        let t = e[n] === "*", s = t ? { value: "*", end: n + 1 } : y(e, n), r = C(e, s?.end ?? n);
+        if (!ie(e, r)) return t ? null : s ? { token: s, namespace: { kind: "none" } } : null;
+        let i = y(e, C(e, r + 1));
+        return i ? { token: i, namespace: se(t, s?.value) } : null;
+      }
+      function ae(e) {
+        if (e[0] !== "[") return null;
+        let n = I(e, 1), t = oe(e, n);
+        if (!t) return null;
+        let { token: s, namespace: r } = t;
+        return { name: s.value, rawName: e.slice(n, s.end), namespace: r, end: s.end };
+      }
+      function ue(e, n) {
+        let t = /^(?:"((?:\\[\s\S]|[^"\\])*)"|'((?:\\[\s\S]|[^'\\])*)')/.exec(e.slice(n));
+        return t ? { value: re(t[1] ?? t[2]), end: n + t[0].length } : y(e, n);
+      }
+      function le(e, n) {
+        let t = I(e, n), s = y(e, t);
+        if (s) {
+          if (!/^[is]$/i.test(s.value)) return null;
+          t = I(e, s.end);
+        }
+        return e[t] !== "]" || t !== e.length - 1 ? null : { flag: s?.value };
+      }
+      function z(e) {
+        let n = ae(e);
+        if (!n) return null;
+        let t = I(e, n.end), r = ["=", "~=", "|=", "^=", "$=", "*="].find((f) => e.startsWith(f, t));
+        if (!r) return null;
+        let i = ue(e, I(e, t + r.length));
+        if (!i) return null;
+        let a = le(e, i.end);
+        return a ? { name: n.name, rawName: n.rawName, namespace: n.namespace, operator: r, value: i.value, flag: a.flag } : null;
+      }
+      function _(e, n) {
+        let t = "", s = 0;
+        for (let [r, i] of H(e)) e[r] === "[" && (t += e.slice(s, r) + n(e.slice(r, i)), s = i);
+        return t + e.slice(s);
+      }
+      var fe = "data-hf-svg-reference-aliases", v = (e) => e.replace(/[A-Z]/g, (n) => n.toLowerCase()), G = (e, n) => JSON.stringify([v(e), n]), D = /* @__PURE__ */ new WeakMap();
+      function P(e, n, t) {
+        let s = e.get(n);
+        s || e.set(n, s = { all: [], lookups: /* @__PURE__ */ new Map() }), s.all.push(t);
+      }
+      function de(e, n) {
+        let { namespaceURI: t } = n;
+        t === null && P(e.unprefixed, v(n.name), n), P(e.anyNamespace, v(n.localName), n), P(e.inNamespace, G(n.localName, t), n);
+      }
+      function ge(e) {
+        let n = D.get(e);
+        if (n) return n;
+        n = { everyRecordedId: /* @__PURE__ */ new Set(), renamedIdAlternatives: /* @__PURE__ */ new Map(), unprefixed: /* @__PURE__ */ new Map(), anyNamespace: /* @__PURE__ */ new Map(), inNamespace: /* @__PURE__ */ new Map() };
+        let t = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Set();
+        for (let r of e) {
+          if (r.name === "id" && n.everyRecordedId.add(r.before), r.before === r.after) continue;
+          let i = JSON.stringify([r.name, r.localName, r.namespaceURI, r.before, r.after]);
+          if (s.has(i) || (s.add(i), de(n, r), r.name !== "id")) continue;
+          let a = t.get(r.before);
+          a || t.set(r.before, a = /* @__PURE__ */ new Set([`#${x(r.before)}`])), a.add(`#${x(r.after)}`);
+        }
+        for (let [r, i] of t) n.renamedIdAlternatives.set(r, `:is(${[...i].join(", ")})`);
+        return D.set(e, n), n;
+      }
+      var me = (e) => e, J = (e) => e.split("").reverse().join(""), pe = /[ \t\r\n\f]+/;
+      function Q(e, n, t) {
+        let s = e.lookups.get(n);
+        if (s) return s;
+        let r = e.all.map((i, a) => [t(i.before), a]);
+        return r.sort(([i], [a]) => i < a ? -1 : i > a ? 1 : 0), s = { keys: r.map(([i]) => i), at: r.map(([, i]) => i) }, e.lookups.set(n, s), s;
+      }
+      function N({ keys: e, at: n }, t, s = false) {
+        let r = 0;
+        for (let a = e.length; r < a; ) {
+          let f = r + a >>> 1;
+          e[f] < t ? r = f + 1 : a = f;
+        }
+        let i = [];
+        for (let a = r; a < e.length && (s ? e[a] === t : e[a].startsWith(t)); a++) i.push(n[a]);
+        return i;
+      }
+      function be(e, n, t, s) {
+        let r = e.lookups.get(n);
+        if (!r) {
+          r = /* @__PURE__ */ new Map();
+          for (let [i, a] of e.all.entries()) for (let f of new Set(t(a.before).split(pe))) {
+            let g = r.get(f);
+            g ? g.push(i) : r.set(f, [i]);
+          }
+          e.lookups.set(n, r);
+        }
+        return r.get(s) ?? [];
+      }
+      var E = ({ entry: e, fold: n, id: t }) => Q(e, t("^="), n), Ae = { "=": (e) => N(E(e), e.value, true), "^=": (e) => N(E(e), e.value), "$=": ({ entry: e, value: n, fold: t, id: s }) => N(Q(e, s("$="), (r) => J(t(r))), J(n)), "|=": (e) => [...N(E(e), e.value, true), ...N(E(e), `${e.value}-`)], "~=": ({ entry: e, value: n, fold: t, id: s }) => be(e, s("~="), t, n), "*=": ({ entry: e, value: n, fold: t, chargeScan: s }) => e.all.flatMap((r, i) => (s?.(r.before.length), t(r.before).includes(n) ? [i] : [])) };
+      function Se(e, { operator: n, value: t, flag: s }, r) {
+        if (!t && n !== "=" && n !== "|=") return [];
+        let i = s?.toLowerCase() === "i", a = i ? v : me, f = (g) => i ? `${g} i` : g;
+        return Ae[n]({ entry: e, value: a(t), fold: a, id: f, chargeScan: r });
+      }
+      function he(e, { name: n, namespace: t }, s) {
+        if (t.kind === "none") return e.unprefixed.get(v(n));
+        if (t.kind === "any") return e.anyNamespace.get(v(n));
+        let r = s.get(t.prefix);
+        return r === void 0 ? void 0 : e.inNamespace.get(G(n, r));
+      }
+      function ye(e, n, t, s) {
+        let r = he(e, n, t);
+        return r ? Se(r, n, s).sort((i, a) => i - a).map((i) => r.all[i]) : [];
+      }
+      function B(e, n, t, s, r, i) {
+        let a = ge(t), f = (c) => {
+          let u = z(c);
+          if (!u || u.namespace.kind === "named" != (s !== void 0)) return c;
+          let { rawName: d, flag: b } = u, o = /* @__PURE__ */ new Set([c]);
+          for (let l of ye(a, u, s, i)) {
+            let S = `[${d}="${F(l.after)}"${b ? ` ${b}` : ""}]`;
+            o.has(S) || (r?.(S.length + (o.size === 1 ? 7 : 2)), o.add(S));
+          }
+          return o.size === 1 ? c : `:is(${[...o].join(", ")})`;
+        };
+        if (s) return _(e, f);
+        let g = new Map(n.map(({ id: c, replacement: u }) => [c, u])), m = j(e).filter((c) => g.has(c) || a.renamedIdAlternatives.has(c)), p = V(e, m, (c, u) => {
+          let d = g.get(c) ?? a.renamedIdAlternatives.get(c);
+          return r?.(d.length - u.length), d;
+        });
+        return _(p, f);
+      }
+      function ve(e, n, t = true) {
+        let s = [], i = (t ? [...e.querySelectorAll(`[${n}]`)] : []).map((f) => f.getAttribute(n)), a = e.getAttribute?.(n);
+        a && i.unshift(a);
+        for (let f of i) {
+          let g;
+          try {
+            g = JSON.parse(f);
+          } catch {
+            continue;
+          }
+          if (!Array.isArray(g)) continue;
+          let m = g;
+          for (let p of m) {
+            if (!ke(p)) continue;
+            let { name: c, localName: u, namespaceURI: d, before: b, after: o } = p;
+            s.push({ name: c, localName: u, namespaceURI: d, before: b, after: o });
+          }
+        }
+        return s;
+      }
+      function ke(e) {
+        if (!e || typeof e != "object") return false;
+        let { name: n, localName: t, namespaceURI: s, before: r, after: i } = e;
+        return typeof n == "string" && typeof t == "string" && (s === null || typeof s == "string") && typeof r == "string" && typeof i == "string";
+      }
+      function we(e) {
+        let n = [], t = [], s = false, r, i = /* @__PURE__ */ new WeakMap(), a = (m, p) => {
+          for (let c of m) {
+            if ("selectorText" in c) {
+              let u = c, d = i.get(u), b = u.selectorText, o = d?.applied === b ? d.authored : b, l = B(o, [], t, p);
+              l !== b && (u.selectorText = l), l === o ? i.delete(u) : i.set(u, { authored: o, applied: u.selectorText });
+            }
+            "cssRules" in c && a(c.cssRules, p);
+          }
+        }, f = () => {
+          if (t.length) for (let m of e.document.styleSheets) {
+            let p;
+            try {
+              p = m.cssRules;
+            } catch {
+              continue;
+            }
+            let c = /* @__PURE__ */ new Map();
+            for (let u of p) {
+              if (!("namespaceURI" in u)) continue;
+              let { prefix: d, namespaceURI: b } = u;
+              d && c.set(d, b || null);
+            }
+            c.size && a(p, c);
+          }
+        }, g = { rewrite: (m, p = []) => {
+          if (typeof m != "string" || !m.includes("#") && !m.includes("[")) return m;
+          let c = B(m, p.length ? [...p, ...n] : n, t);
+          if (c !== m) {
+            if (!r) {
+              let u = e.document.createElement("div");
+              r = u.matches.bind(u);
+            }
+            r(m);
+          }
+          return c;
+        }, refresh() {
+          t = ve(e.document, fe).filter((u) => u.before !== u.after);
+          let m = new Set(t.filter((u) => u.name === "id").map((u) => u.before)), p = /* @__PURE__ */ new Set();
+          n = [];
+          for (let u of e.document.querySelectorAll("[data-hf-authored-id][id]")) {
+            let d = u.getAttribute("data-hf-authored-id");
+            if (!d || d === u.id || p.has(d) || m.has(d)) continue;
+            p.add(d);
+            let b = F(d);
+            n.push({ id: d, replacement: `:is(#${x(d)}, [data-hf-authored-id="${b}"])` });
+          }
+          if (f(), s || !n.length && !t.length) return;
+          let c = e.Element.prototype;
+          c.querySelector = new Proxy(c.querySelector, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), c.querySelectorAll = new Proxy(c.querySelectorAll, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), s = true;
+        } };
+        e.__hfSvgSelectorAliases = g, g.refresh();
+      }
+      function X() {
+        let e = window;
+        e.__hfSvgSelectorAliases || we(e);
+      }
+      X();
+    })();
+  })();
+  var __hfCompId = "oversized-cursor";
+  var __hfTimelineCompId = "oversized-cursor";
+  var __hfErrorLabel = "[HyperFrames] composition script error:";
+  var __hfAuthoredRootId = "root";
+  var __hfCompositionSrc = "./oversized-cursor.html";
+  var __hfAuthoredRootAttr = "data-hf-authored-id";
+  var __hfEscapeAttr = function(value) {
+    return (value + "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  };
+  var __hfRootSelector = '[data-composition-id="oversized-cursor"]';
+  var __hfRoot = null;
+  var __hfRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"oversized-cursor"|'oversized-cursor')\\s*\\]`;
+  var __hfTimelineRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"oversized-cursor"|'oversized-cursor')\\s*\\]`;
+  var __hfTimingSelectorPattern = `\\s*\\[\\s*data-(?:start|duration)\\s*=\\s*(?:"[^"]*"|'[^']*')\\s*\\]`;
+  var __hfAuthoredRootSelector = __hfAuthoredRootId ? "[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(__hfAuthoredRootId) + '"]' : "";
+  var __hfAuthoredRootEntries = __hfAuthoredRootSelector ? [{ id: __hfAuthoredRootId, replacement: __hfAuthoredRootSelector }] : [];
+  var __hfRootSelectorText = function() {
+    return __hfRootSelector;
+  };
+  var __hfNormalizeSelector = function(selector) {
+    if (!__hfCompId || typeof selector !== "string") return selector;
+    var normalized = selector.replace(new RegExp(__hfRootSelectorPattern + "(?:" + __hfTimingSelectorPattern + ")+", "g"), __hfRootSelectorText).replace(new RegExp("(?:" + __hfTimingSelectorPattern + ")+" + __hfRootSelectorPattern, "g"), __hfRootSelectorText).replace(new RegExp(__hfRootSelectorPattern, "g"), __hfRootSelectorText);
+    if (__hfTimelineCompId !== __hfCompId) {
+      normalized = normalized.replace(new RegExp(__hfTimelineRootSelectorPattern, "g"), __hfRootSelectorText);
+    }
+    return window.__hfSvgSelectorAliases.rewrite(normalized, __hfAuthoredRootEntries);
+  };
+  var __hfFindRoot = function() {
+    if (!__hfRoot && __hfRootSelector) {
+      __hfRoot = window.document.querySelector(__hfRootSelector);
+    }
+    return __hfRoot;
+  };
+  var __hfContains = function(node) {
+    var root = __hfFindRoot();
+    return !root || node === root || root.contains(node);
+  };
+  var __hfQueryAll = function(selector) {
+    var root = __hfFindRoot();
+    if (!root || typeof selector !== "string") {
+      return window.document.querySelectorAll(selector);
+    }
+    return Array.prototype.filter.call(window.document.querySelectorAll(__hfNormalizeSelector(selector)), function(node) {
+      return __hfContains(node);
+    });
+  };
+  var __hfQueryOne = function(selector) {
+    var matches = __hfQueryAll(selector);
+    return matches[0] || null;
+  };
+  var __hfGetElementById = function(id) {
+    var found = window.document.getElementById(id);
+    if (found && __hfContains(found)) return found;
+    var root = __hfFindRoot();
+    if (!root) return found || null;
+    var idValue = id + "";
+    if (__hfAuthoredRootId && __hfAuthoredRootId === idValue && root.getAttribute && root.getAttribute(__hfAuthoredRootAttr) === idValue) {
+      return root;
+    }
+    if (root.id === idValue) return root;
+    if (typeof root.querySelector !== "function") return null;
+    try {
+      var authoredRootMatch = root.querySelector("[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(idValue) + '"]');
+      if (authoredRootMatch) return authoredRootMatch;
+    } catch {
+    }
+    if (typeof CSS !== "undefined" && CSS && typeof CSS.escape === "function") {
+      try {
+        return root.querySelector("#" + CSS.escape(idValue)) || null;
+      } catch {
+      }
+    }
+    try {
+      return root.querySelector('[id="' + __hfEscapeAttr(idValue) + '"]') || null;
+    } catch {
+    }
+    return null;
+  };
+  var __hfScopedDocument = typeof Proxy === "function" ? new Proxy(window.document, {
+    get: function(target, prop, receiver) {
+      if (prop === "querySelector") return __hfQueryOne;
+      if (prop === "querySelectorAll") return __hfQueryAll;
+      if (prop === "getElementById") return __hfGetElementById;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  }) : window.document;
+  var __hfTimelineRegistryProxy = null;
+  var __hfGetTimelineRegistry = function() {
+    window.__timelines = window.__timelines || {};
+    if (!__hfCompId || __hfCompId === __hfTimelineCompId || typeof Proxy !== "function") {
+      return window.__timelines;
+    }
+    if (!__hfTimelineRegistryProxy) {
+      __hfTimelineRegistryProxy = new Proxy(window.__timelines, {
+        get: function(target, prop, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.get(target, prop, target);
+          }
+          var runtimeValue = Reflect.get(target, __hfTimelineCompId, target);
+          return runtimeValue === void 0 ? Reflect.get(target, prop, target) : runtimeValue;
+        },
+        set: function(target, prop, value, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.set(target, prop, value, target);
+          }
+          var authoredValue = Reflect.get(target, __hfCompId, target);
+          var ownsAuthored = authoredValue === void 0 || authoredValue === Reflect.get(target, __hfTimelineCompId, target);
+          var runtimeSet = Reflect.set(target, __hfTimelineCompId, value, target);
+          if (!ownsAuthored) return runtimeSet;
+          return Reflect.set(target, __hfCompId, value, target) && runtimeSet;
+        }
+      });
+    }
+    return __hfTimelineRegistryProxy;
+  };
+  var __hfScopedWindow = typeof Proxy === "function" ? new Proxy(window, {
+    get: function(target, prop, receiver) {
+      if (prop === "__timelines") return __hfGetTimelineRegistry();
+      if (prop === "__hyperframes") return __hfScopedHyperframes;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" && value.prototype === void 0 ? value.bind(target) : value;
+    },
+    set: function(target, prop, value, receiver) {
+      if (prop === "__timelines") {
+        if (value === __hfTimelineRegistryProxy) return true;
+        target.__timelines = value || {};
+        __hfTimelineRegistryProxy = null;
+        return true;
+      }
+      return Reflect.set(target, prop, value, target);
+    }
+  }) : window;
+  var __hfResolveGsapTarget = function(target) {
+    if (typeof target !== "string" && !Array.isArray(target)) return target;
+    var resolved = typeof target === "string" ? __hfQueryAll(target) : target.reduce(function(resolved2, item) {
+      if (typeof item === "string") {
+        return resolved2.concat(Array.prototype.slice.call(__hfQueryAll(item)));
+      }
+      resolved2.push(item);
+      return resolved2;
+    }, []);
+    if (!resolved.length) {
+      var originalTarget = String(target);
+      resolved = [];
+      resolved.toString = function() {
+        return originalTarget;
+      };
+    }
+    return resolved;
+  };
+  var __hfScopeTimeline = function(timeline) {
+    if (!timeline || timeline.__hfScopedCompositionRoot === __hfFindRoot()) return timeline;
+    ["to", "from", "fromTo", "set"].forEach(function(method) {
+      var original = timeline[method];
+      if (typeof original !== "function") return;
+      timeline[method] = function(target) {
+        var args = Array.prototype.slice.call(arguments);
+        args[0] = __hfResolveGsapTarget(target);
+        return original.apply(timeline, args);
+      };
+    });
+    try {
+      Object.defineProperty(timeline, "__hfScopedCompositionRoot", {
+        value: __hfFindRoot(),
+        configurable: true
+      });
+    } catch {
+    }
+    return timeline;
+  };
+  var __hfBaseGsap = typeof gsap === "undefined" ? window.gsap : gsap;
+  var __hfScopedGsap = !__hfBaseGsap || typeof Proxy !== "function" ? __hfBaseGsap : new Proxy(__hfBaseGsap, {
+    get: function(target, prop, receiver) {
+      if (prop === "timeline") {
+        return function() {
+          return __hfScopeTimeline(target.timeline.apply(target, arguments));
+        };
+      }
+      if (prop === "to" || prop === "from" || prop === "fromTo" || prop === "set") {
+        return function(firstArg) {
+          var args = Array.prototype.slice.call(arguments);
+          args[0] = __hfResolveGsapTarget(firstArg);
+          return target[prop].apply(target, args);
+        };
+      }
+      if (prop === "utils" && target.utils && typeof Proxy === "function") {
+        return new Proxy(target.utils, {
+          get: function(utilsTarget, utilsProp, utilsReceiver) {
+            if (utilsProp === "toArray") {
+              return function(firstArg) {
+                var args = Array.prototype.slice.call(arguments);
+                args[0] = __hfResolveGsapTarget(firstArg);
+                return utilsTarget.toArray.apply(utilsTarget, args);
+              };
+            }
+            if (utilsProp === "selector") {
+              return function(base) {
+                var baseEl = typeof base === "string" ? __hfQueryOne(base) : base;
+                var root = baseEl || __hfFindRoot();
+                return function(selector) {
+                  if (!root || typeof selector !== "string") return [];
+                  return Array.prototype.filter.call(
+                    window.document.querySelectorAll(__hfNormalizeSelector(selector)),
+                    function(node) {
+                      return node === root || typeof root.contains === "function" && root.contains(node);
+                    }
+                  );
+                };
+              };
+            }
+            var value2 = Reflect.get(utilsTarget, utilsProp, utilsTarget);
+            return typeof value2 === "function" ? value2.bind(utilsTarget) : value2;
+          }
+        });
+      }
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+  var __hfBaseHyperframes = window.__hyperframes;
+  var __hfScopedHyperframes = !__hfBaseHyperframes ? __hfBaseHyperframes : Object.assign({}, __hfBaseHyperframes, {
+    assetUrl: function(path) {
+      var page = window.document.baseURI;
+      return new URL(path, __hfCompositionSrc ? new URL(__hfCompositionSrc, page) : page).href;
+    },
+    getVariables: function() {
+      var byComp = window.__hfVariablesByComp;
+      var scoped = byComp && __hfTimelineCompId ? byComp[__hfTimelineCompId] : null;
+      return scoped ? Object.assign({}, scoped) : {};
+    }
+  });
+  var __hfRun = function() {
+    var report = window.__hfScriptState;
+    if (typeof report === "function") report("start", __hfCompositionSrc || "index.html");
+    try {
+      (function(document, gsap2, window2, __hyperframes) {
+        (function() {
+          "use strict";
+          var html = document.documentElement;
+          var root = document.getElementById("root");
+          var cursor = document.getElementById("oc-cursor");
+          var target = document.getElementById("oc-target");
+          var targetLabel = document.getElementById("oc-target-label");
+          var DEFAULTS = {};
+          try {
+            JSON.parse(html.getAttribute("data-composition-variables") || "[]").forEach(
+              function(variable) {
+                DEFAULTS[variable.id] = variable.default;
+              }
+            );
+          } catch (error) {
+          }
+          var scopedVariables = {};
+          try {
+            if (window2.__hyperframes && typeof window2.__hyperframes.getVariables === "function") {
+              scopedVariables = window2.__hyperframes.getVariables() || {};
+            }
+          } catch (error) {
+          }
+          var vars = Object.assign({}, DEFAULTS, window2.__hfVariables || {}, scopedVariables);
+          function clampPercent(value, fallback) {
+            var n = Number(value);
+            if (!isFinite(n)) n = fallback;
+            return Math.max(0, Math.min(100, n));
+          }
+          var compositionId = "oversized-cursor";
+          var duration = Math.max(
+            1e-3,
+            parseFloat(
+              root.dataset.duration || html.getAttribute("data-composition-duration") || "2.6"
+            )
+          );
+          var variant = vars.cursor_variant === "dark" ? "dark" : "light";
+          var targetX = clampPercent(vars.target_x, 55);
+          var targetY = clampPercent(vars.target_y, 55);
+          var clickLabel = String(vars.click_label || "Generate");
+          var exit = vars.exit === "fade" || vars.exit === "up" ? vars.exit : "none";
+          var stage = root.querySelector(".oc-stage");
+          cursor.setAttribute("data-variant", variant);
+          targetLabel.textContent = clickLabel;
+          target.style.left = targetX + "%";
+          target.style.top = targetY + "%";
+          var stageW = root.clientWidth || 1920;
+          var stageH = root.clientHeight || 1080;
+          function xAt(percent) {
+            return percent / 100 * stageW;
+          }
+          function yAt(percent) {
+            return percent / 100 * stageH;
+          }
+          gsap2.set(cursor, { xPercent: -20.83, yPercent: -12.5 });
+          gsap2.set(target, { xPercent: -50, yPercent: -50, scale: 1 });
+          var IN_BASE = 1.02;
+          var OUT_BASE = 0.4;
+          var totalBase = IN_BASE + OUT_BASE;
+          var IN = IN_BASE;
+          var OUT = OUT_BASE;
+          if (duration < totalBase) {
+            var shrink = duration / totalBase;
+            IN = IN_BASE * shrink;
+            OUT = OUT_BASE * shrink;
+          }
+          var HOLD = Math.max(0, duration - (IN + OUT));
+          var OUT_AT = IN + HOLD;
+          var shrinkFactor = IN / IN_BASE;
+          var glideDur = 0.5 * shrinkFactor;
+          var clickInDur = 0.1 * shrinkFactor;
+          var clickOutDur = 0.22 * shrinkFactor;
+          var CLICK_AT = (0.5 + 0.2) * shrinkFactor;
+          var TIP_ORIGIN = "20.83% 12.5%";
+          var offX = xAt(48);
+          var offY = yAt(116);
+          var tl2 = gsap2.timeline({ paused: true });
+          tl2.set(cursor, { scale: 1 });
+          tl2.set(target, { "--oc-ignite": 0 });
+          tl2.fromTo(
+            cursor,
+            { x: offX, y: offY },
+            { x: xAt(targetX), y: yAt(targetY), duration: glideDur, ease: "power3.out" },
+            0
+          );
+          tl2.to(
+            cursor,
+            { scale: 0.9, duration: clickInDur, ease: "power2.in", transformOrigin: TIP_ORIGIN },
+            CLICK_AT
+          );
+          tl2.to(
+            cursor,
+            { scale: 1, duration: clickOutDur, ease: "power2.out", transformOrigin: TIP_ORIGIN },
+            CLICK_AT + clickInDur
+          );
+          tl2.to(target, { scale: 0.96, duration: clickInDur, ease: "power2.in" }, CLICK_AT);
+          tl2.to(
+            target,
+            { scale: 1, duration: clickOutDur, ease: "power2.out" },
+            CLICK_AT + clickInDur
+          );
+          tl2.to(
+            target,
+            { "--oc-ignite": 1, duration: 0.3, ease: "power2.out" },
+            CLICK_AT + clickInDur
+          );
+          var driftDur = Math.min(0.4, HOLD);
+          if (driftDur > 0.05) {
+            var cq = stageW / 100;
+            tl2.to(
+              cursor,
+              {
+                x: xAt(targetX) + 2.5 * cq,
+                y: yAt(targetY) + 2.1 * cq,
+                duration: driftDur,
+                ease: "power2.inOut"
+              },
+              IN
+            );
+          }
+          tl2.to(cursor, { y: yAt(120), duration: OUT, ease: "power2.in" }, OUT_AT);
+          if (exit === "fade") {
+            tl2.to(stage, { opacity: 0, duration: OUT, ease: "power2.in" }, OUT_AT);
+          } else if (exit === "up") {
+            tl2.to(stage, { opacity: 0, y: "-4cqh", duration: OUT, ease: "power2.in" }, OUT_AT);
+          }
+          tl2.seek(0);
+          window2.__timelines = window2.__timelines || {};
+          window2.__timelines[compositionId] = tl2;
+        })();
+      }).call(window, __hfScopedDocument, __hfScopedGsap, __hfScopedWindow, __hfScopedHyperframes);
+    } catch (_err) {
+      console.error(__hfErrorLabel, __hfCompId, _err);
+    } finally {
+      if (typeof report === "function") report("finish", __hfCompositionSrc || "index.html");
+    }
+  };
+  var __hfRecordAnimations = function(run) {
+    if (window.__hfSceneAnimations === void 0) {
+      window.__hfSceneAnimations = window.document.querySelector('meta[name="hf-scene-parts"]') ? {} : null;
+    }
+    var byComp = window.__hfSceneAnimations;
+    var globalTimeline = __hfBaseGsap && __hfBaseGsap.globalTimeline;
+    if (!byComp || !globalTimeline || !__hfTimelineCompId) return run();
+    var before = globalTimeline.getChildren(false);
+    var autoRemove = globalTimeline.autoRemoveChildren;
+    globalTimeline.autoRemoveChildren = false;
+    run();
+    globalTimeline.autoRemoveChildren = autoRemove;
+    var recorded = byComp[__hfTimelineCompId] = byComp[__hfTimelineCompId] || [];
+    globalTimeline.getChildren(false).forEach(function(animation) {
+      if (before.indexOf(animation) >= 0) return;
+      recorded.push(animation);
+      if (autoRemove && !animation.getChildren && animation.totalProgress() === 1) globalTimeline.remove(animation);
+    });
+  };
+  __hfFindRoot();
+  __hfRecordAnimations(__hfRun);
+})();</script></body>
+</html>

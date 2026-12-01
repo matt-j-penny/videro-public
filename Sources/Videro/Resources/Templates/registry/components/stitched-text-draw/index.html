@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<!--
+  stitched-text-draw demo. FULL-BLEED light mount: the primitive fills the
+  whole 1920x1080 frame on a light token block. Non-default text, stitch,
+  and accent values prove the variable path.
+-->
+<html lang="en">
+  <head><style data-hyperframes-text-rendering="true">html,body,*{text-rendering:geometricPrecision}</style><script data-hf-after-fonts-fallback="">document.addEventListener("DOMContentLoaded", function () {
+  if (window.__hfAfterFontsClaimed) return;
+  var T = "text/hf-after-fonts";
+  var all = [].slice.call(document.querySelectorAll('script[type="text/hf-after-fonts"], script[type="text/hf-after-fonts+module"]'));
+  if (!all.length) return;
+  console.warn("[hyperframes] the runtime has no web-font gate; composition scripts run without waiting for fonts");
+  var late = function (el) { return el.type !== T || el.matches('[defer][src], [defer][data-hf-inlined-src]'); };
+  var queue = all.filter(function (el) { return !late(el); }).concat(all.filter(late));
+  (function next() {
+    var el = queue.shift();
+    if (!el) return;
+    var s = document.createElement("script");
+    for (var i = 0; i < el.attributes.length; i++) s.setAttribute(el.attributes[i].name, el.attributes[i].value);
+    if (el.type === T) s.removeAttribute("type"); else s.type = "module";
+    s.async = el.hasAttribute("async");
+    s.text = el.text;
+    var waits = s.type !== "module" && s.hasAttribute("src") && !s.async && !s.noModule;
+    if (waits) { s.addEventListener("load", next); s.addEventListener("error", next); }
+    el.replaceWith(s);
+    if (!waits) next();
+  })();
+});
+//# sourceURL=hyperframes://after-fonts-fallback</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <title>Stitched Text Draw Demo</title>
+    <style>* {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--bg, #eef0f3);
+      }
+
+      #root {
+        --bg: #eef0f3;
+        --fg: #14161b;
+        --muted: #5b6472;
+        --surface: #ffffff;
+        --border: #d3d8e0;
+        --brand: #3f3f46;
+        --accent: #3f3f46;
+        --accent-2: #3f3f46;
+        --font-display: "Inter", system-ui, sans-serif;
+        --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: radial-gradient(ellipse at 50% 42%, #f7f8fa 0%, var(--bg, #eef0f3) 72%);
+      }
+
+      .mount-bleed {
+        width: 100%;
+        height: 100%;
+        left: 0;
+        top: 0;
+        container-type: size;
+        overflow: hidden;
+      }
+
+*,
+          [data-composition-id="stitched-text-draw"] *::before,
+          [data-composition-id="stitched-text-draw"] *::after {
+            box-sizing: border-box;
+          }
+
+          [data-composition-id="stitched-text-draw"] [data-hf-authored-id="root"] {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--fg, #f8fafc);
+            font-family: var(--font-display, system-ui, sans-serif);
+            pointer-events: none;
+          }
+
+          [data-composition-id="stitched-text-draw"] .std-clip {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            background: var(--bg, transparent);
+          }
+
+          [data-composition-id="stitched-text-draw"] .std-stage {
+            display: grid;
+            place-items: center;
+            will-change: transform, opacity;
+          }
+
+          [data-composition-id="stitched-text-draw"] .std-svg {
+            display: block;
+            width: 92cqw;
+            height: 56cqh;
+          }
+
+[data-composition-id="stitched-text-draw"] {
+  --text: SEWN 24;
+  --stitch: coarse;
+  --exit: none;
+}</style>
+  <script data-hyperframes-preview-runtime="1" src="../../vendor/hyperframe.runtime.iife.js"></script>
+<script>window.__hfVariablesByComp = Object.assign({}, window.__hfVariablesByComp || {}, {"stitched-text-draw":{"text":"SEWN 24","stitch":"coarse","accent":"violet","exit":"none"}});</script></head>
+  <body>
+    <div id="root" data-composition-id="stitched-text-draw-demo" data-start="0" data-width="1920" data-height="1080" data-duration="4" data-fps="30">
+      <div data-composition-file="./stitched-text-draw.html" id="stitched-text-draw-mount" class="mount-bleed clip" data-composition-id="stitched-text-draw" data-variable-values="{&quot;text&quot;:&quot;SEWN 24&quot;,&quot;stitch&quot;:&quot;coarse&quot;,&quot;accent&quot;:&quot;violet&quot;}" data-start="0" data-duration="4" data-track-index="0" data-width="1920" data-height="1080"><div style="width:100%;height:100%" data-hf-inner-root="true" data-hf-authored-id="root" data-fps="30">
+        
+
+        <div id="stitched-text-draw-clip" class="std-clip clip" data-start="0" data-duration="4" data-track-index="0">
+          <div class="std-stage" role="img">
+            <svg class="std-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />
+          </div>
+        </div>
+
+        
+        
+      </div></div>
+    </div>
+
+    <script type="text/hf-after-fonts" src="../../vendor/cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    
+  <script type="text/hf-after-fonts">window.__timelines = window.__timelines || {};
+window.__timelines["stitched-text-draw-demo"] = gsap.timeline({ paused: true });
+(function() {
+  (function() {
+    "use strict";
+    (() => {
+      function q(e) {
+        return e ? /[\w-]/.test(e) || e.charCodeAt(0) >= 128 : false;
+      }
+      function L(e) {
+        return e === " " || e === "	" || e === `
+` || e === "\r" || e === "\f";
+      }
+      var Y = /^[0-9a-fA-F]{1,6}/;
+      function Z(e) {
+        let n = e >= 55296 && e <= 57343;
+        return e === 0 || e > 1114111 || n ? 65533 : e;
+      }
+      function K(e, n) {
+        return e[n] === "\r" && e[n + 1] === `
+` ? n + 2 : L(e[n]) ? n + 1 : n;
+      }
+      function T(e, n) {
+        let t = e[n + 1];
+        if (t === void 0 || /[\n\r\f]/.test(t)) return null;
+        let s = Y.exec(e.slice(n + 1, n + 7));
+        if (!s) return { value: t, end: n + 2 };
+        let r = Z(Number.parseInt(s[0], 16));
+        return { value: String.fromCodePoint(r), end: K(e, n + 1 + s[0].length) };
+      }
+      function ee(e, n) {
+        let t = (r) => q(r) && !/[0-9-]/.test(r), s = (r) => e[r] === "\\" && T(e, r) !== null;
+        return e[n] === "-" ? e[n + 1] === "-" || t(e[n + 1]) || s(n + 1) : t(e[n]) || s(n);
+      }
+      function C(e, n) {
+        let t = n;
+        for (; e.startsWith("/*", t); ) {
+          let s = e.indexOf("*/", t + 2);
+          t = s < 0 ? e.length : s + 2;
+        }
+        return t;
+      }
+      function I(e, n) {
+        let t = C(e, n);
+        for (; L(e[t]); ) t = C(e, t + 1);
+        return t;
+      }
+      function y(e, n) {
+        if (!ee(e, n)) return null;
+        let t = n, s = "";
+        for (; t < e.length; ) {
+          let r = e[t];
+          if (r === "\\") {
+            let i = T(e, t);
+            if (!i) break;
+            s += i.value, t = i.end;
+            continue;
+          }
+          if (!q(r)) break;
+          s += r, t += 1;
+        }
+        return t === n ? null : { value: s, end: t };
+      }
+      var $ = 45;
+      function O(e) {
+        return e >= 48 && e <= 57;
+      }
+      function ne(e) {
+        return e >= 128 || e === $ || e === 95 || O(e) || e >= 65 && e <= 90 || e >= 97 && e <= 122;
+      }
+      function te(e, n) {
+        let t = e.charCodeAt(n);
+        return t >= 1 && t <= 31 || t === 127 ? true : O(t) ? n === 0 || n === 1 && e.charCodeAt(0) === $ : false;
+      }
+      function x(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          let s = e.charCodeAt(t), r = e[t];
+          s === 0 ? n += "\uFFFD" : te(e, t) ? n += `\\${s.toString(16)} ` : t === 0 && e.length === 1 && s === $ ? n += `\\${r}` : ne(s) ? n += r : n += `\\${r}`;
+        }
+        return n;
+      }
+      var A = -1, R = -2, M = /\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|[\s\S])/y;
+      function H(e) {
+        let n = e.length, t = new Int32Array(n + 2).fill(A);
+        for (let o = n - 2; o >= 0; o -= 1) t[o] = e[o] === "*" && e[o + 1] === "/" ? o : t[o + 1];
+        let s = (o) => {
+          let l = t[o + 2];
+          return l === A ? A : l + 2;
+        }, r = (o, l, S) => {
+          let W = [], h = l, k;
+          for (; ; ) {
+            if (h >= n) {
+              k = A;
+              break;
+            }
+            if (o[h] !== R) {
+              k = o[h];
+              break;
+            }
+            W.push(h);
+            let w = S(h);
+            if (typeof w != "number") {
+              k = w[0];
+              break;
+            }
+            h = w;
+          }
+          for (let w of W) o[w] = k;
+          return k;
+        }, i = { '"': new Int32Array(n).fill(R), "'": new Int32Array(n).fill(R) }, a = (o, l) => r(i[o], l, (S) => e[S] === o ? [S] : e[S] === "\\" ? S + 1 < n ? S + 2 : [A] : S + 1), f = (o) => {
+          let l = a(e[o], o + 1);
+          return l === A ? A : l + 1;
+        }, g = (o) => {
+          let l = e[o];
+          return l === "/" && e[o + 1] === "*" ? s(o) : l === '"' || l === "'" ? f(o) : l !== "\\" ? o + 1 : o + 1 < n ? o + 2 : A;
+        }, m = new Int32Array(n).fill(R), p = (o) => r(m, o, (l) => {
+          if (e[l] === "]") return [l];
+          let S = g(l);
+          return S === A ? [A] : S;
+        }), c = (o) => (M.lastIndex = o, M.test(e) ? M.lastIndex : A), u = (o) => {
+          let l = p(o + 1);
+          return l === A ? A : l + 1;
+        }, d = (o) => {
+          let l = e[o];
+          return l === "/" ? e[o + 1] === "*" ? s(o) : A : l === "\\" ? c(o) : l === '"' || l === "'" ? f(o) : l === "[" ? u(o) : A;
+        }, b = [];
+        for (let o = 0; o < n; ) {
+          let l = d(o);
+          l === A ? o += 1 : (b.push([o, l]), o = l);
+        }
+        return b;
+      }
+      function U(e) {
+        let n = new Array(e.length).fill(true);
+        for (let [t, s] of H(e)) n.fill(false, t, s);
+        return n;
+      }
+      function j(e) {
+        let n = [];
+        if (!e.includes("#")) return n;
+        let t = U(e);
+        for (let s = 0; s < e.length; s += 1) {
+          if (!t[s] || e[s] !== "#") continue;
+          let r = y(e, s + 1);
+          r && (n.push(r.value), s = r.end - 1);
+        }
+        return n;
+      }
+      function V(e, n, t) {
+        if (n.length === 0 || !e.includes("#")) return e;
+        let s = new Set(n), r = U(e), i = "", a = 0;
+        for (; a < e.length; ) {
+          let f = r[a] && e[a] === "#" ? y(e, a + 1) : null;
+          f && s.has(f.value) ? (i += t(f.value, e.slice(a, f.end)), a = f.end) : (i += e[a], a += 1);
+        }
+        return i;
+      }
+      function re(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          if (e[t] === "\\") {
+            let s = e[t + 1];
+            if (s !== void 0 && /[\n\r\f]/.test(s)) {
+              t = K(e, t + 1) - 1;
+              continue;
+            }
+            let r = T(e, t);
+            if (r) {
+              n += r.value, t = r.end - 1;
+              continue;
+            }
+          }
+          n += e[t];
+        }
+        return n;
+      }
+      function F(e) {
+        return Array.from(e, (n) => {
+          let t = n.charCodeAt(0);
+          return t === 0 ? "\uFFFD" : t < 32 || t === 127 || n === "<" ? `\\${t.toString(16)} ` : n === '"' || n === "\\" ? `\\${n}` : n;
+        }).join("");
+      }
+      function se(e, n) {
+        return e ? { kind: "any" } : n === void 0 ? { kind: "none" } : { kind: "named", prefix: n };
+      }
+      function ie(e, n) {
+        return e[n] === "|" && e[n + 1] !== "=";
+      }
+      function oe(e, n) {
+        let t = e[n] === "*", s = t ? { value: "*", end: n + 1 } : y(e, n), r = C(e, s?.end ?? n);
+        if (!ie(e, r)) return t ? null : s ? { token: s, namespace: { kind: "none" } } : null;
+        let i = y(e, C(e, r + 1));
+        return i ? { token: i, namespace: se(t, s?.value) } : null;
+      }
+      function ae(e) {
+        if (e[0] !== "[") return null;
+        let n = I(e, 1), t = oe(e, n);
+        if (!t) return null;
+        let { token: s, namespace: r } = t;
+        return { name: s.value, rawName: e.slice(n, s.end), namespace: r, end: s.end };
+      }
+      function ue(e, n) {
+        let t = /^(?:"((?:\\[\s\S]|[^"\\])*)"|'((?:\\[\s\S]|[^'\\])*)')/.exec(e.slice(n));
+        return t ? { value: re(t[1] ?? t[2]), end: n + t[0].length } : y(e, n);
+      }
+      function le(e, n) {
+        let t = I(e, n), s = y(e, t);
+        if (s) {
+          if (!/^[is]$/i.test(s.value)) return null;
+          t = I(e, s.end);
+        }
+        return e[t] !== "]" || t !== e.length - 1 ? null : { flag: s?.value };
+      }
+      function z(e) {
+        let n = ae(e);
+        if (!n) return null;
+        let t = I(e, n.end), r = ["=", "~=", "|=", "^=", "$=", "*="].find((f) => e.startsWith(f, t));
+        if (!r) return null;
+        let i = ue(e, I(e, t + r.length));
+        if (!i) return null;
+        let a = le(e, i.end);
+        return a ? { name: n.name, rawName: n.rawName, namespace: n.namespace, operator: r, value: i.value, flag: a.flag } : null;
+      }
+      function _(e, n) {
+        let t = "", s = 0;
+        for (let [r, i] of H(e)) e[r] === "[" && (t += e.slice(s, r) + n(e.slice(r, i)), s = i);
+        return t + e.slice(s);
+      }
+      var fe = "data-hf-svg-reference-aliases", v = (e) => e.replace(/[A-Z]/g, (n) => n.toLowerCase()), G = (e, n) => JSON.stringify([v(e), n]), D = /* @__PURE__ */ new WeakMap();
+      function P(e, n, t) {
+        let s = e.get(n);
+        s || e.set(n, s = { all: [], lookups: /* @__PURE__ */ new Map() }), s.all.push(t);
+      }
+      function de(e, n) {
+        let { namespaceURI: t } = n;
+        t === null && P(e.unprefixed, v(n.name), n), P(e.anyNamespace, v(n.localName), n), P(e.inNamespace, G(n.localName, t), n);
+      }
+      function ge(e) {
+        let n = D.get(e);
+        if (n) return n;
+        n = { everyRecordedId: /* @__PURE__ */ new Set(), renamedIdAlternatives: /* @__PURE__ */ new Map(), unprefixed: /* @__PURE__ */ new Map(), anyNamespace: /* @__PURE__ */ new Map(), inNamespace: /* @__PURE__ */ new Map() };
+        let t = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Set();
+        for (let r of e) {
+          if (r.name === "id" && n.everyRecordedId.add(r.before), r.before === r.after) continue;
+          let i = JSON.stringify([r.name, r.localName, r.namespaceURI, r.before, r.after]);
+          if (s.has(i) || (s.add(i), de(n, r), r.name !== "id")) continue;
+          let a = t.get(r.before);
+          a || t.set(r.before, a = /* @__PURE__ */ new Set([`#${x(r.before)}`])), a.add(`#${x(r.after)}`);
+        }
+        for (let [r, i] of t) n.renamedIdAlternatives.set(r, `:is(${[...i].join(", ")})`);
+        return D.set(e, n), n;
+      }
+      var me = (e) => e, J = (e) => e.split("").reverse().join(""), pe = /[ \t\r\n\f]+/;
+      function Q(e, n, t) {
+        let s = e.lookups.get(n);
+        if (s) return s;
+        let r = e.all.map((i, a) => [t(i.before), a]);
+        return r.sort(([i], [a]) => i < a ? -1 : i > a ? 1 : 0), s = { keys: r.map(([i]) => i), at: r.map(([, i]) => i) }, e.lookups.set(n, s), s;
+      }
+      function N({ keys: e, at: n }, t, s = false) {
+        let r = 0;
+        for (let a = e.length; r < a; ) {
+          let f = r + a >>> 1;
+          e[f] < t ? r = f + 1 : a = f;
+        }
+        let i = [];
+        for (let a = r; a < e.length && (s ? e[a] === t : e[a].startsWith(t)); a++) i.push(n[a]);
+        return i;
+      }
+      function be(e, n, t, s) {
+        let r = e.lookups.get(n);
+        if (!r) {
+          r = /* @__PURE__ */ new Map();
+          for (let [i, a] of e.all.entries()) for (let f of new Set(t(a.before).split(pe))) {
+            let g = r.get(f);
+            g ? g.push(i) : r.set(f, [i]);
+          }
+          e.lookups.set(n, r);
+        }
+        return r.get(s) ?? [];
+      }
+      var E = ({ entry: e, fold: n, id: t }) => Q(e, t("^="), n), Ae = { "=": (e) => N(E(e), e.value, true), "^=": (e) => N(E(e), e.value), "$=": ({ entry: e, value: n, fold: t, id: s }) => N(Q(e, s("$="), (r) => J(t(r))), J(n)), "|=": (e) => [...N(E(e), e.value, true), ...N(E(e), `${e.value}-`)], "~=": ({ entry: e, value: n, fold: t, id: s }) => be(e, s("~="), t, n), "*=": ({ entry: e, value: n, fold: t, chargeScan: s }) => e.all.flatMap((r, i) => (s?.(r.before.length), t(r.before).includes(n) ? [i] : [])) };
+      function Se(e, { operator: n, value: t, flag: s }, r) {
+        if (!t && n !== "=" && n !== "|=") return [];
+        let i = s?.toLowerCase() === "i", a = i ? v : me, f = (g) => i ? `${g} i` : g;
+        return Ae[n]({ entry: e, value: a(t), fold: a, id: f, chargeScan: r });
+      }
+      function he(e, { name: n, namespace: t }, s) {
+        if (t.kind === "none") return e.unprefixed.get(v(n));
+        if (t.kind === "any") return e.anyNamespace.get(v(n));
+        let r = s.get(t.prefix);
+        return r === void 0 ? void 0 : e.inNamespace.get(G(n, r));
+      }
+      function ye(e, n, t, s) {
+        let r = he(e, n, t);
+        return r ? Se(r, n, s).sort((i, a) => i - a).map((i) => r.all[i]) : [];
+      }
+      function B(e, n, t, s, r, i) {
+        let a = ge(t), f = (c) => {
+          let u = z(c);
+          if (!u || u.namespace.kind === "named" != (s !== void 0)) return c;
+          let { rawName: d, flag: b } = u, o = /* @__PURE__ */ new Set([c]);
+          for (let l of ye(a, u, s, i)) {
+            let S = `[${d}="${F(l.after)}"${b ? ` ${b}` : ""}]`;
+            o.has(S) || (r?.(S.length + (o.size === 1 ? 7 : 2)), o.add(S));
+          }
+          return o.size === 1 ? c : `:is(${[...o].join(", ")})`;
+        };
+        if (s) return _(e, f);
+        let g = new Map(n.map(({ id: c, replacement: u }) => [c, u])), m = j(e).filter((c) => g.has(c) || a.renamedIdAlternatives.has(c)), p = V(e, m, (c, u) => {
+          let d = g.get(c) ?? a.renamedIdAlternatives.get(c);
+          return r?.(d.length - u.length), d;
+        });
+        return _(p, f);
+      }
+      function ve(e, n, t = true) {
+        let s = [], i = (t ? [...e.querySelectorAll(`[${n}]`)] : []).map((f) => f.getAttribute(n)), a = e.getAttribute?.(n);
+        a && i.unshift(a);
+        for (let f of i) {
+          let g;
+          try {
+            g = JSON.parse(f);
+          } catch {
+            continue;
+          }
+          if (!Array.isArray(g)) continue;
+          let m = g;
+          for (let p of m) {
+            if (!ke(p)) continue;
+            let { name: c, localName: u, namespaceURI: d, before: b, after: o } = p;
+            s.push({ name: c, localName: u, namespaceURI: d, before: b, after: o });
+          }
+        }
+        return s;
+      }
+      function ke(e) {
+        if (!e || typeof e != "object") return false;
+        let { name: n, localName: t, namespaceURI: s, before: r, after: i } = e;
+        return typeof n == "string" && typeof t == "string" && (s === null || typeof s == "string") && typeof r == "string" && typeof i == "string";
+      }
+      function we(e) {
+        let n = [], t = [], s = false, r, i = /* @__PURE__ */ new WeakMap(), a = (m, p) => {
+          for (let c of m) {
+            if ("selectorText" in c) {
+              let u = c, d = i.get(u), b = u.selectorText, o = d?.applied === b ? d.authored : b, l = B(o, [], t, p);
+              l !== b && (u.selectorText = l), l === o ? i.delete(u) : i.set(u, { authored: o, applied: u.selectorText });
+            }
+            "cssRules" in c && a(c.cssRules, p);
+          }
+        }, f = () => {
+          if (t.length) for (let m of e.document.styleSheets) {
+            let p;
+            try {
+              p = m.cssRules;
+            } catch {
+              continue;
+            }
+            let c = /* @__PURE__ */ new Map();
+            for (let u of p) {
+              if (!("namespaceURI" in u)) continue;
+              let { prefix: d, namespaceURI: b } = u;
+              d && c.set(d, b || null);
+            }
+            c.size && a(p, c);
+          }
+        }, g = { rewrite: (m, p = []) => {
+          if (typeof m != "string" || !m.includes("#") && !m.includes("[")) return m;
+          let c = B(m, p.length ? [...p, ...n] : n, t);
+          if (c !== m) {
+            if (!r) {
+              let u = e.document.createElement("div");
+              r = u.matches.bind(u);
+            }
+            r(m);
+          }
+          return c;
+        }, refresh() {
+          t = ve(e.document, fe).filter((u) => u.before !== u.after);
+          let m = new Set(t.filter((u) => u.name === "id").map((u) => u.before)), p = /* @__PURE__ */ new Set();
+          n = [];
+          for (let u of e.document.querySelectorAll("[data-hf-authored-id][id]")) {
+            let d = u.getAttribute("data-hf-authored-id");
+            if (!d || d === u.id || p.has(d) || m.has(d)) continue;
+            p.add(d);
+            let b = F(d);
+            n.push({ id: d, replacement: `:is(#${x(d)}, [data-hf-authored-id="${b}"])` });
+          }
+          if (f(), s || !n.length && !t.length) return;
+          let c = e.Element.prototype;
+          c.querySelector = new Proxy(c.querySelector, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), c.querySelectorAll = new Proxy(c.querySelectorAll, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), s = true;
+        } };
+        e.__hfSvgSelectorAliases = g, g.refresh();
+      }
+      function X() {
+        let e = window;
+        e.__hfSvgSelectorAliases || we(e);
+      }
+      X();
+    })();
+  })();
+  var __hfCompId = "stitched-text-draw";
+  var __hfTimelineCompId = "stitched-text-draw";
+  var __hfErrorLabel = "[HyperFrames] composition script error:";
+  var __hfAuthoredRootId = "root";
+  var __hfCompositionSrc = "./stitched-text-draw.html";
+  var __hfAuthoredRootAttr = "data-hf-authored-id";
+  var __hfEscapeAttr = function(value) {
+    return (value + "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  };
+  var __hfRootSelector = '[data-composition-id="stitched-text-draw"]';
+  var __hfRoot = null;
+  var __hfRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"stitched-text-draw"|'stitched-text-draw')\\s*\\]`;
+  var __hfTimelineRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"stitched-text-draw"|'stitched-text-draw')\\s*\\]`;
+  var __hfTimingSelectorPattern = `\\s*\\[\\s*data-(?:start|duration)\\s*=\\s*(?:"[^"]*"|'[^']*')\\s*\\]`;
+  var __hfAuthoredRootSelector = __hfAuthoredRootId ? "[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(__hfAuthoredRootId) + '"]' : "";
+  var __hfAuthoredRootEntries = __hfAuthoredRootSelector ? [{ id: __hfAuthoredRootId, replacement: __hfAuthoredRootSelector }] : [];
+  var __hfRootSelectorText = function() {
+    return __hfRootSelector;
+  };
+  var __hfNormalizeSelector = function(selector) {
+    if (!__hfCompId || typeof selector !== "string") return selector;
+    var normalized = selector.replace(new RegExp(__hfRootSelectorPattern + "(?:" + __hfTimingSelectorPattern + ")+", "g"), __hfRootSelectorText).replace(new RegExp("(?:" + __hfTimingSelectorPattern + ")+" + __hfRootSelectorPattern, "g"), __hfRootSelectorText).replace(new RegExp(__hfRootSelectorPattern, "g"), __hfRootSelectorText);
+    if (__hfTimelineCompId !== __hfCompId) {
+      normalized = normalized.replace(new RegExp(__hfTimelineRootSelectorPattern, "g"), __hfRootSelectorText);
+    }
+    return window.__hfSvgSelectorAliases.rewrite(normalized, __hfAuthoredRootEntries);
+  };
+  var __hfFindRoot = function() {
+    if (!__hfRoot && __hfRootSelector) {
+      __hfRoot = window.document.querySelector(__hfRootSelector);
+    }
+    return __hfRoot;
+  };
+  var __hfContains = function(node) {
+    var root = __hfFindRoot();
+    return !root || node === root || root.contains(node);
+  };
+  var __hfQueryAll = function(selector) {
+    var root = __hfFindRoot();
+    if (!root || typeof selector !== "string") {
+      return window.document.querySelectorAll(selector);
+    }
+    return Array.prototype.filter.call(window.document.querySelectorAll(__hfNormalizeSelector(selector)), function(node) {
+      return __hfContains(node);
+    });
+  };
+  var __hfQueryOne = function(selector) {
+    var matches = __hfQueryAll(selector);
+    return matches[0] || null;
+  };
+  var __hfGetElementById = function(id) {
+    var found = window.document.getElementById(id);
+    if (found && __hfContains(found)) return found;
+    var root = __hfFindRoot();
+    if (!root) return found || null;
+    var idValue = id + "";
+    if (__hfAuthoredRootId && __hfAuthoredRootId === idValue && root.getAttribute && root.getAttribute(__hfAuthoredRootAttr) === idValue) {
+      return root;
+    }
+    if (root.id === idValue) return root;
+    if (typeof root.querySelector !== "function") return null;
+    try {
+      var authoredRootMatch = root.querySelector("[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(idValue) + '"]');
+      if (authoredRootMatch) return authoredRootMatch;
+    } catch {
+    }
+    if (typeof CSS !== "undefined" && CSS && typeof CSS.escape === "function") {
+      try {
+        return root.querySelector("#" + CSS.escape(idValue)) || null;
+      } catch {
+      }
+    }
+    try {
+      return root.querySelector('[id="' + __hfEscapeAttr(idValue) + '"]') || null;
+    } catch {
+    }
+    return null;
+  };
+  var __hfScopedDocument = typeof Proxy === "function" ? new Proxy(window.document, {
+    get: function(target, prop, receiver) {
+      if (prop === "querySelector") return __hfQueryOne;
+      if (prop === "querySelectorAll") return __hfQueryAll;
+      if (prop === "getElementById") return __hfGetElementById;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  }) : window.document;
+  var __hfTimelineRegistryProxy = null;
+  var __hfGetTimelineRegistry = function() {
+    window.__timelines = window.__timelines || {};
+    if (!__hfCompId || __hfCompId === __hfTimelineCompId || typeof Proxy !== "function") {
+      return window.__timelines;
+    }
+    if (!__hfTimelineRegistryProxy) {
+      __hfTimelineRegistryProxy = new Proxy(window.__timelines, {
+        get: function(target, prop, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.get(target, prop, target);
+          }
+          var runtimeValue = Reflect.get(target, __hfTimelineCompId, target);
+          return runtimeValue === void 0 ? Reflect.get(target, prop, target) : runtimeValue;
+        },
+        set: function(target, prop, value, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.set(target, prop, value, target);
+          }
+          var authoredValue = Reflect.get(target, __hfCompId, target);
+          var ownsAuthored = authoredValue === void 0 || authoredValue === Reflect.get(target, __hfTimelineCompId, target);
+          var runtimeSet = Reflect.set(target, __hfTimelineCompId, value, target);
+          if (!ownsAuthored) return runtimeSet;
+          return Reflect.set(target, __hfCompId, value, target) && runtimeSet;
+        }
+      });
+    }
+    return __hfTimelineRegistryProxy;
+  };
+  var __hfScopedWindow = typeof Proxy === "function" ? new Proxy(window, {
+    get: function(target, prop, receiver) {
+      if (prop === "__timelines") return __hfGetTimelineRegistry();
+      if (prop === "__hyperframes") return __hfScopedHyperframes;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" && value.prototype === void 0 ? value.bind(target) : value;
+    },
+    set: function(target, prop, value, receiver) {
+      if (prop === "__timelines") {
+        if (value === __hfTimelineRegistryProxy) return true;
+        target.__timelines = value || {};
+        __hfTimelineRegistryProxy = null;
+        return true;
+      }
+      return Reflect.set(target, prop, value, target);
+    }
+  }) : window;
+  var __hfResolveGsapTarget = function(target) {
+    if (typeof target !== "string" && !Array.isArray(target)) return target;
+    var resolved = typeof target === "string" ? __hfQueryAll(target) : target.reduce(function(resolved2, item) {
+      if (typeof item === "string") {
+        return resolved2.concat(Array.prototype.slice.call(__hfQueryAll(item)));
+      }
+      resolved2.push(item);
+      return resolved2;
+    }, []);
+    if (!resolved.length) {
+      var originalTarget = String(target);
+      resolved = [];
+      resolved.toString = function() {
+        return originalTarget;
+      };
+    }
+    return resolved;
+  };
+  var __hfScopeTimeline = function(timeline) {
+    if (!timeline || timeline.__hfScopedCompositionRoot === __hfFindRoot()) return timeline;
+    ["to", "from", "fromTo", "set"].forEach(function(method) {
+      var original = timeline[method];
+      if (typeof original !== "function") return;
+      timeline[method] = function(target) {
+        var args = Array.prototype.slice.call(arguments);
+        args[0] = __hfResolveGsapTarget(target);
+        return original.apply(timeline, args);
+      };
+    });
+    try {
+      Object.defineProperty(timeline, "__hfScopedCompositionRoot", {
+        value: __hfFindRoot(),
+        configurable: true
+      });
+    } catch {
+    }
+    return timeline;
+  };
+  var __hfBaseGsap = typeof gsap === "undefined" ? window.gsap : gsap;
+  var __hfScopedGsap = !__hfBaseGsap || typeof Proxy !== "function" ? __hfBaseGsap : new Proxy(__hfBaseGsap, {
+    get: function(target, prop, receiver) {
+      if (prop === "timeline") {
+        return function() {
+          return __hfScopeTimeline(target.timeline.apply(target, arguments));
+        };
+      }
+      if (prop === "to" || prop === "from" || prop === "fromTo" || prop === "set") {
+        return function(firstArg) {
+          var args = Array.prototype.slice.call(arguments);
+          args[0] = __hfResolveGsapTarget(firstArg);
+          return target[prop].apply(target, args);
+        };
+      }
+      if (prop === "utils" && target.utils && typeof Proxy === "function") {
+        return new Proxy(target.utils, {
+          get: function(utilsTarget, utilsProp, utilsReceiver) {
+            if (utilsProp === "toArray") {
+              return function(firstArg) {
+                var args = Array.prototype.slice.call(arguments);
+                args[0] = __hfResolveGsapTarget(firstArg);
+                return utilsTarget.toArray.apply(utilsTarget, args);
+              };
+            }
+            if (utilsProp === "selector") {
+              return function(base) {
+                var baseEl = typeof base === "string" ? __hfQueryOne(base) : base;
+                var root = baseEl || __hfFindRoot();
+                return function(selector) {
+                  if (!root || typeof selector !== "string") return [];
+                  return Array.prototype.filter.call(
+                    window.document.querySelectorAll(__hfNormalizeSelector(selector)),
+                    function(node) {
+                      return node === root || typeof root.contains === "function" && root.contains(node);
+                    }
+                  );
+                };
+              };
+            }
+            var value2 = Reflect.get(utilsTarget, utilsProp, utilsTarget);
+            return typeof value2 === "function" ? value2.bind(utilsTarget) : value2;
+          }
+        });
+      }
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+  var __hfBaseHyperframes = window.__hyperframes;
+  var __hfScopedHyperframes = !__hfBaseHyperframes ? __hfBaseHyperframes : Object.assign({}, __hfBaseHyperframes, {
+    assetUrl: function(path) {
+      var page = window.document.baseURI;
+      return new URL(path, __hfCompositionSrc ? new URL(__hfCompositionSrc, page) : page).href;
+    },
+    getVariables: function() {
+      var byComp = window.__hfVariablesByComp;
+      var scoped = byComp && __hfTimelineCompId ? byComp[__hfTimelineCompId] : null;
+      return scoped ? Object.assign({}, scoped) : {};
+    }
+  });
+  var __hfRun = function() {
+    var report = window.__hfScriptState;
+    if (typeof report === "function") report("start", __hfCompositionSrc || "index.html");
+    try {
+      (function(document, gsap2, window2, __hyperframes) {
+        (function() {
+          "use strict";
+          var SVG_NS = "http://www.w3.org/2000/svg";
+          var root = document.getElementById("root");
+          var stage = root.querySelector(".std-stage");
+          var svg = root.querySelector(".std-svg");
+          var vars = window2.__hyperframes && window2.__hyperframes.getVariables ? window2.__hyperframes.getVariables() : {};
+          var text = (vars.text == null || vars.text === "" ? "STITCH" : String(vars.text)).toUpperCase().slice(0, 12);
+          var stitch = vars.stitch === "coarse" ? "coarse" : "fine";
+          var accentColors = {
+            green: "var(--brand, #52525b)",
+            blue: "var(--accent, #52525b)",
+            violet: "var(--accent-2, #52525b)"
+          };
+          var accent = Object.prototype.hasOwnProperty.call(accentColors, vars.accent) ? vars.accent : "green";
+          var exit = vars.exit === "fade" || vars.exit === "up" ? vars.exit : "none";
+          root.style.setProperty("--std-accent", accentColors[accent]);
+          stage.setAttribute("aria-label", text);
+          var registers = {
+            fine: { dash: 6.5, gap: 4.5, width: 2.6, jitter: 1.5 },
+            coarse: { dash: 10, gap: 7, width: 4.2, jitter: 2.3 }
+          };
+          var reg = registers[stitch];
+          function arcPts(cx, cy, rx, ry, a0, a1) {
+            var steps = Math.max(6, Math.ceil(Math.abs(a1 - a0) / 18));
+            var pts = [];
+            for (var i = 0; i <= steps; i += 1) {
+              var a = (a0 + (a1 - a0) * i / steps) * Math.PI / 180;
+              pts.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]);
+            }
+            return pts;
+          }
+          function join() {
+            var out = [];
+            for (var i = 0; i < arguments.length; i += 1) {
+              out = out.concat(arguments[i]);
+            }
+            return out;
+          }
+          var GLYPHS = {
+            A: [
+              [
+                [4, 100],
+                [35, 2],
+                [66, 100]
+              ],
+              [
+                [15, 64],
+                [55, 64]
+              ]
+            ],
+            B: [
+              [
+                [6, 2],
+                [6, 98]
+              ],
+              join([[6, 2]], arcPts(36, 26, 24, 24, -90, 90), [[6, 50]]),
+              join([[6, 50]], arcPts(38, 74, 26, 24, -90, 90), [[6, 98]])
+            ],
+            C: [arcPts(38, 50, 30, 46, -60, -300)],
+            D: [
+              join(
+                [
+                  [6, 2],
+                  [24, 2]
+                ],
+                arcPts(24, 50, 40, 48, -90, 90),
+                [
+                  [24, 98],
+                  [6, 98],
+                  [6, 4]
+                ]
+              )
+            ],
+            E: [
+              [
+                [60, 2],
+                [8, 2],
+                [8, 98],
+                [60, 98]
+              ],
+              [
+                [8, 50],
+                [48, 50]
+              ]
+            ],
+            F: [
+              [
+                [60, 2],
+                [8, 2],
+                [8, 98]
+              ],
+              [
+                [8, 50],
+                [46, 50]
+              ]
+            ],
+            G: [
+              join(arcPts(38, 50, 30, 46, -60, -305), [
+                [56, 62],
+                [38, 62]
+              ])
+            ],
+            H: [
+              [
+                [8, 2],
+                [8, 98]
+              ],
+              [
+                [62, 2],
+                [62, 98]
+              ],
+              [
+                [8, 50],
+                [62, 50]
+              ]
+            ],
+            I: [
+              [
+                [35, 2],
+                [35, 98]
+              ],
+              [
+                [20, 2],
+                [50, 2]
+              ],
+              [
+                [20, 98],
+                [50, 98]
+              ]
+            ],
+            J: [
+              join(
+                [
+                  [58, 2],
+                  [58, 72]
+                ],
+                arcPts(33, 72, 25, 26, 0, 180)
+              )
+            ],
+            K: [
+              [
+                [8, 2],
+                [8, 98]
+              ],
+              [
+                [60, 2],
+                [8, 56]
+              ],
+              [
+                [24, 42],
+                [62, 98]
+              ]
+            ],
+            L: [
+              [
+                [8, 2],
+                [8, 98],
+                [60, 98]
+              ]
+            ],
+            M: [
+              [
+                [6, 98],
+                [6, 2],
+                [35, 58],
+                [64, 2],
+                [64, 98]
+              ]
+            ],
+            N: [
+              [
+                [8, 98],
+                [8, 2],
+                [62, 98],
+                [62, 2]
+              ]
+            ],
+            O: [arcPts(35, 50, 30, 47, -90, 270)],
+            P: [
+              [
+                [8, 98],
+                [8, 2]
+              ],
+              join(
+                [
+                  [8, 2],
+                  [36, 2]
+                ],
+                arcPts(36, 27, 26, 25, -90, 90),
+                [
+                  [36, 52],
+                  [8, 52]
+                ]
+              )
+            ],
+            Q: [
+              arcPts(35, 50, 30, 47, -90, 270),
+              [
+                [46, 70],
+                [66, 96]
+              ]
+            ],
+            R: [
+              [
+                [8, 98],
+                [8, 2]
+              ],
+              join(
+                [
+                  [8, 2],
+                  [36, 2]
+                ],
+                arcPts(36, 27, 26, 25, -90, 90),
+                [
+                  [36, 52],
+                  [8, 52]
+                ]
+              ),
+              [
+                [30, 52],
+                [64, 98]
+              ]
+            ],
+            S: [
+              [
+                [58, 14],
+                [44, 3],
+                [24, 3],
+                [10, 14],
+                [10, 30],
+                [24, 42],
+                [46, 56],
+                [58, 68],
+                [58, 86],
+                [44, 97],
+                [22, 97],
+                [8, 86]
+              ]
+            ],
+            T: [
+              [
+                [6, 2],
+                [64, 2]
+              ],
+              [
+                [35, 2],
+                [35, 98]
+              ]
+            ],
+            U: [
+              join(
+                [
+                  [8, 2],
+                  [8, 68]
+                ],
+                arcPts(35, 68, 27, 29, 180, 360),
+                [
+                  [62, 68],
+                  [62, 2]
+                ]
+              )
+            ],
+            V: [
+              [
+                [6, 2],
+                [35, 98],
+                [64, 2]
+              ]
+            ],
+            W: [
+              [
+                [4, 2],
+                [19, 98],
+                [35, 34],
+                [51, 98],
+                [66, 2]
+              ]
+            ],
+            X: [
+              [
+                [8, 2],
+                [62, 98]
+              ],
+              [
+                [62, 2],
+                [8, 98]
+              ]
+            ],
+            Y: [
+              [
+                [6, 2],
+                [35, 50]
+              ],
+              [
+                [64, 2],
+                [35, 50],
+                [35, 98]
+              ]
+            ],
+            Z: [
+              [
+                [8, 2],
+                [62, 2],
+                [8, 98],
+                [62, 98]
+              ]
+            ],
+            0: [arcPts(35, 50, 27, 47, -90, 270)],
+            1: [
+              [
+                [20, 20],
+                [38, 4],
+                [38, 98]
+              ]
+            ],
+            2: [
+              join(arcPts(35, 26, 26, 24, -160, 10), [
+                [8, 98],
+                [62, 98]
+              ])
+            ],
+            3: [join(arcPts(34, 26, 24, 24, -150, 80), arcPts(36, 73, 26, 25, -100, 150))],
+            4: [
+              [
+                [50, 2],
+                [6, 66],
+                [66, 66]
+              ],
+              [
+                [50, 44],
+                [50, 98]
+              ]
+            ],
+            5: [
+              [
+                [58, 3],
+                [14, 3],
+                [11, 44],
+                [34, 38],
+                [55, 48],
+                [59, 72],
+                [46, 94],
+                [20, 96],
+                [8, 84]
+              ]
+            ],
+            6: [
+              join(
+                [
+                  [52, 4],
+                  [28, 26],
+                  [13, 56]
+                ],
+                arcPts(35, 72, 24, 26, -180, 180)
+              )
+            ],
+            7: [
+              [
+                [8, 3],
+                [62, 3],
+                [30, 98]
+              ]
+            ],
+            8: [join(arcPts(35, 27, 21, 24, 90, 450), arcPts(35, 74, 26, 25, -90, 270))],
+            9: [
+              join(arcPts(37, 28, 25, 25, 0, 360), [
+                [62, 28],
+                [56, 64],
+                [34, 98]
+              ])
+            ]
+          };
+          var GLYPH_W = 70;
+          var SPACE_W = 40;
+          var GAP = 24;
+          var lcgState = 1461144637;
+          function next() {
+            lcgState = Math.imul(1664525, lcgState) + 1013904223 >>> 0;
+            return lcgState / 4294967296;
+          }
+          function resampleJitter(points) {
+            var STEP = 5;
+            var flat = [points[0]];
+            for (var i = 1; i < points.length; i += 1) {
+              var ax = flat[flat.length - 1][0];
+              var ay = flat[flat.length - 1][1];
+              var bx = points[i][0];
+              var by = points[i][1];
+              var seg = Math.hypot(bx - ax, by - ay);
+              var n = Math.max(1, Math.round(seg / STEP));
+              for (var k = 1; k <= n; k += 1) {
+                flat.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]);
+              }
+            }
+            var out = [];
+            for (var p = 0; p < flat.length; p += 1) {
+              var prev = flat[Math.max(0, p - 1)];
+              var after = flat[Math.min(flat.length - 1, p + 1)];
+              var dx = after[0] - prev[0];
+              var dy = after[1] - prev[1];
+              var len = Math.hypot(dx, dy) || 1;
+              var edge = p === 0 || p === flat.length - 1 ? 0.5 : 1;
+              var off = (next() - 0.5) * 2 * reg.jitter * edge;
+              out.push([flat[p][0] + -dy / len * off, flat[p][1] + dx / len * off]);
+            }
+            return out;
+          }
+          var characters = Array.from(text);
+          var letters = [];
+          var cursor = 0;
+          for (var ci = 0; ci < characters.length; ci += 1) {
+            var ch = characters[ci];
+            var glyph = GLYPHS[ch];
+            if (!glyph) {
+              cursor += SPACE_W + GAP;
+              continue;
+            }
+            var strokes = [];
+            for (var si = 0; si < glyph.length; si += 1) {
+              var jittered = resampleJitter(glyph[si]);
+              var shifted = [];
+              for (var pi = 0; pi < jittered.length; pi += 1) {
+                shifted.push([jittered[pi][0] + cursor, jittered[pi][1]]);
+              }
+              strokes.push({ points: shifted });
+            }
+            letters.push({ strokes });
+            cursor += GLYPH_W + GAP;
+          }
+          var totalWidth = Math.max(GLYPH_W, cursor - GAP);
+          var PAD = 14;
+          svg.setAttribute(
+            "viewBox",
+            -PAD + " " + -PAD + " " + (totalWidth + 2 * PAD) + " " + (100 + 2 * PAD)
+          );
+          function el(name) {
+            return document.createElementNS(SVG_NS, name);
+          }
+          var holeFill = "color-mix(in srgb, var(--fg, #f8fafc) 34%, transparent)";
+          var totalLength = 0;
+          for (var li = 0; li < letters.length; li += 1) {
+            var letter = letters[li];
+            for (var sj = 0; sj < letter.strokes.length; sj += 1) {
+              var stroke = letter.strokes[sj];
+              var d = "M " + stroke.points.map(function(pt2) {
+                return pt2[0].toFixed(2) + " " + pt2[1].toFixed(2);
+              }).join(" L ");
+              var path = el("path");
+              path.setAttribute("d", d);
+              path.setAttribute("fill", "none");
+              path.setAttribute("stroke", "var(--std-accent)");
+              path.setAttribute("stroke-width", String(reg.width));
+              path.setAttribute("stroke-linecap", "round");
+              svg.appendChild(path);
+              var L = path.getTotalLength();
+              stroke.el = path;
+              stroke.length = L;
+              totalLength += L;
+              var pattern = [];
+              var sum = 0;
+              while (sum + reg.dash + reg.gap < L) {
+                pattern.push(reg.dash, reg.gap);
+                sum += reg.dash + reg.gap;
+              }
+              pattern.push(Math.max(0.5, L - sum));
+              pattern.push(L);
+              stroke.dasharray = pattern.map(function(v) {
+                return v.toFixed(3);
+              }).join(" ");
+              path.setAttribute("stroke-dasharray", stroke.dasharray);
+              path.setAttribute("stroke-dashoffset", L.toFixed(3));
+              stroke.holes = [];
+              var period = reg.dash + reg.gap;
+              for (var s = 0; s <= L; s += period) {
+                var boundaries = [s, Math.min(L, s + reg.dash)];
+                for (var b = 0; b < boundaries.length; b += 1) {
+                  var pt = path.getPointAtLength(boundaries[b]);
+                  var hole = el("circle");
+                  hole.setAttribute("cx", pt.x.toFixed(2));
+                  hole.setAttribute("cy", pt.y.toFixed(2));
+                  hole.setAttribute("r", (reg.width * 0.42).toFixed(2));
+                  hole.setAttribute("fill", holeFill);
+                  hole.setAttribute("opacity", "0");
+                  svg.appendChild(hole);
+                  stroke.holes.push({ el: hole, at: boundaries[b] });
+                }
+              }
+              var endPt = path.getPointAtLength(L);
+              var backPt = path.getPointAtLength(Math.max(0, L - 2));
+              var tx = endPt.x - backPt.x;
+              var ty = endPt.y - backPt.y;
+              var tLen = Math.hypot(tx, ty) || 1;
+              stroke.end = [endPt.x, endPt.y];
+              stroke.tangent = [tx / tLen, ty / tLen];
+            }
+          }
+          var tail = el("line");
+          tail.setAttribute("stroke", "var(--std-accent)");
+          tail.setAttribute("stroke-width", (reg.width * 0.8).toFixed(2));
+          tail.setAttribute("stroke-linecap", "round");
+          tail.setAttribute("opacity", "0");
+          svg.appendChild(tail);
+          var needle = el("circle");
+          needle.setAttribute("r", (reg.width * 1.15).toFixed(2));
+          needle.setAttribute("fill", "var(--fg, #f8fafc)");
+          needle.setAttribute("stroke", "color-mix(in srgb, var(--std-accent) 60%, transparent)");
+          needle.setAttribute("stroke-width", (reg.width * 0.45).toFixed(2));
+          needle.setAttribute("opacity", "0");
+          svg.appendChild(needle);
+          var LEAD = 0.15;
+          var DRAW_BASE = 2.9;
+          var MARGIN = 0.15;
+          var PAUSE_BASE = 0.05;
+          var IN_BASE = LEAD + DRAW_BASE + MARGIN;
+          var OUT_BASE = exit === "none" ? 0 : 0.45;
+          var duration = Math.max(1e-3, parseFloat(root.dataset.duration || "4"));
+          var totalBase = Math.max(1e-3, IN_BASE + OUT_BASE);
+          var scale = duration < totalBase ? duration / totalBase : 1;
+          var lead = LEAD * scale;
+          var DRAW = DRAW_BASE * scale;
+          var pause = PAUSE_BASE * scale;
+          var IN = IN_BASE * scale;
+          var OUT = OUT_BASE * scale;
+          var HOLD = Math.max(0, duration - (IN + OUT));
+          var OUT_START = IN + HOLD;
+          var pauses = Math.max(0, letters.length - 1) * pause;
+          var drawable = Math.max(0.05, DRAW - pauses);
+          var clock = lead;
+          for (var lj = 0; lj < letters.length; lj += 1) {
+            var lt = letters[lj];
+            var letterLen = 0;
+            for (var sk = 0; sk < lt.strokes.length; sk += 1) {
+              letterLen += lt.strokes[sk].length;
+            }
+            var letterTime = totalLength > 0 ? drawable * letterLen / totalLength : 0;
+            for (var sm = 0; sm < lt.strokes.length; sm += 1) {
+              var st = lt.strokes[sm];
+              var strokeTime = letterLen > 0 ? letterTime * st.length / letterLen : 0;
+              st.t0 = clock;
+              st.t1 = clock + Math.max(0.01, strokeTime);
+              clock = st.t1;
+            }
+            lt.t0 = lt.strokes[0].t0;
+            lt.t1 = clock;
+            clock += pause;
+          }
+          function clamp01(v) {
+            return v < 0 ? 0 : v > 1 ? 1 : v;
+          }
+          function backOut(u) {
+            var c1 = 1.70158;
+            var c3 = c1 + 1;
+            var x = u - 1;
+            return 1 + c3 * x * x * x + c1 * x * x;
+          }
+          var TAIL_MAX = 16;
+          function applyTime(timeSeconds) {
+            var needleOn = false;
+            var needleX = 0;
+            var needleY = 0;
+            var tailFrom = null;
+            var tailTo = null;
+            for (var i = 0; i < letters.length; i += 1) {
+              var letter2 = letters[i];
+              for (var j = 0; j < letter2.strokes.length; j += 1) {
+                var stroke2 = letter2.strokes[j];
+                var span = stroke2.t1 - stroke2.t0;
+                var u = clamp01(span > 0 ? (timeSeconds - stroke2.t0) / span : 1);
+                var L2 = stroke2.length;
+                var visible;
+                stroke2.el.setAttribute("opacity", u <= 0 ? "0" : "1");
+                if (u <= 0) {
+                  stroke2.el.setAttribute("stroke-dashoffset", L2.toFixed(3));
+                  visible = 0;
+                } else if (u >= 1) {
+                  stroke2.el.setAttribute("stroke-dashoffset", "0");
+                  visible = L2;
+                } else {
+                  var p = backOut(u);
+                  var front = clamp01(p) * L2;
+                  stroke2.el.setAttribute("stroke-dashoffset", (L2 - front).toFixed(3));
+                  visible = front;
+                  needleOn = true;
+                  if (p <= 1) {
+                    var pt2 = stroke2.el.getPointAtLength(front);
+                    needleX = pt2.x;
+                    needleY = pt2.y;
+                  } else {
+                    var over = Math.min((p - 1) * L2, TAIL_MAX);
+                    needleX = stroke2.end[0] + stroke2.tangent[0] * over;
+                    needleY = stroke2.end[1] + stroke2.tangent[1] * over;
+                    tailFrom = stroke2.end;
+                    tailTo = [needleX, needleY];
+                  }
+                }
+                for (var h = 0; h < stroke2.holes.length; h += 1) {
+                  stroke2.holes[h].el.setAttribute(
+                    "opacity",
+                    stroke2.holes[h].at <= visible && u > 0 ? "1" : "0"
+                  );
+                }
+              }
+            }
+            if (needleOn) {
+              needle.setAttribute("opacity", "1");
+              needle.setAttribute("cx", needleX.toFixed(2));
+              needle.setAttribute("cy", needleY.toFixed(2));
+            } else {
+              needle.setAttribute("opacity", "0");
+            }
+            if (tailFrom) {
+              tail.setAttribute("opacity", "0.9");
+              tail.setAttribute("x1", tailFrom[0].toFixed(2));
+              tail.setAttribute("y1", tailFrom[1].toFixed(2));
+              tail.setAttribute("x2", tailTo[0].toFixed(2));
+              tail.setAttribute("y2", tailTo[1].toFixed(2));
+            } else {
+              tail.setAttribute("opacity", "0");
+            }
+          }
+          gsap2.set(stage, { opacity: 1, y: "0cqh" });
+          var tl = gsap2.timeline({
+            paused: true,
+            onUpdate: function() {
+              applyTime(tl.time());
+            }
+          });
+          tl.to({ p: 0 }, { p: 1, duration, ease: "none" }, 0);
+          if (exit === "up") {
+            tl.to(stage, { y: "-4cqh", duration: OUT, ease: "power2.in" }, OUT_START);
+            tl.to(stage, { opacity: 0, duration: OUT, ease: "power2.in" }, OUT_START);
+          } else if (exit === "fade") {
+            tl.to(stage, { opacity: 0, duration: OUT, ease: "power2.in" }, OUT_START);
+          }
+          tl.seek(0);
+          applyTime(0);
+          window2.__timelines = window2.__timelines || {};
+          window2.__timelines["stitched-text-draw"] = tl;
+        })();
+      }).call(window, __hfScopedDocument, __hfScopedGsap, __hfScopedWindow, __hfScopedHyperframes);
+    } catch (_err) {
+      console.error(__hfErrorLabel, __hfCompId, _err);
+    } finally {
+      if (typeof report === "function") report("finish", __hfCompositionSrc || "index.html");
+    }
+  };
+  var __hfRecordAnimations = function(run) {
+    if (window.__hfSceneAnimations === void 0) {
+      window.__hfSceneAnimations = window.document.querySelector('meta[name="hf-scene-parts"]') ? {} : null;
+    }
+    var byComp = window.__hfSceneAnimations;
+    var globalTimeline = __hfBaseGsap && __hfBaseGsap.globalTimeline;
+    if (!byComp || !globalTimeline || !__hfTimelineCompId) return run();
+    var before = globalTimeline.getChildren(false);
+    var autoRemove = globalTimeline.autoRemoveChildren;
+    globalTimeline.autoRemoveChildren = false;
+    run();
+    globalTimeline.autoRemoveChildren = autoRemove;
+    var recorded = byComp[__hfTimelineCompId] = byComp[__hfTimelineCompId] || [];
+    globalTimeline.getChildren(false).forEach(function(animation) {
+      if (before.indexOf(animation) >= 0) return;
+      recorded.push(animation);
+      if (autoRemove && !animation.getChildren && animation.totalProgress() === 1) globalTimeline.remove(animation);
+    });
+  };
+  __hfFindRoot();
+  __hfRecordAnimations(__hfRun);
+})();</script></body>
+</html>

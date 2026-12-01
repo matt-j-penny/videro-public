@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<!--
+  velocity-throw-snap demo. This standalone 1920x1080 composition mounts the
+  primitive through data-composition-src. Non-default values select the last
+  card, violet styling, and a custom label prefix to prove variable flow.
+-->
+<html lang="en">
+  <head><style data-hyperframes-text-rendering="true">html,body,*{text-rendering:geometricPrecision}</style><script data-hf-after-fonts-fallback="">document.addEventListener("DOMContentLoaded", function () {
+  if (window.__hfAfterFontsClaimed) return;
+  var T = "text/hf-after-fonts";
+  var all = [].slice.call(document.querySelectorAll('script[type="text/hf-after-fonts"], script[type="text/hf-after-fonts+module"]'));
+  if (!all.length) return;
+  console.warn("[hyperframes] the runtime has no web-font gate; composition scripts run without waiting for fonts");
+  var late = function (el) { return el.type !== T || el.matches('[defer][src], [defer][data-hf-inlined-src]'); };
+  var queue = all.filter(function (el) { return !late(el); }).concat(all.filter(late));
+  (function next() {
+    var el = queue.shift();
+    if (!el) return;
+    var s = document.createElement("script");
+    for (var i = 0; i < el.attributes.length; i++) s.setAttribute(el.attributes[i].name, el.attributes[i].value);
+    if (el.type === T) s.removeAttribute("type"); else s.type = "module";
+    s.async = el.hasAttribute("async");
+    s.text = el.text;
+    var waits = s.type !== "module" && s.hasAttribute("src") && !s.async && !s.noModule;
+    if (waits) { s.addEventListener("load", next); s.addEventListener("error", next); }
+    el.replaceWith(s);
+    if (!waits) next();
+  })();
+});
+//# sourceURL=hyperframes://after-fonts-fallback</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <title>Velocity Throw Snap Demo</title>
+    <style>* {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--bg, #0b0c0e);
+      }
+
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: radial-gradient(
+          ellipse at 50% 44%,
+          var(--bg, #1d2130) 0%,
+          var(--bg, #0b0c0e) 72%
+        );
+      }
+
+      .velocity-throw-snap-mount {
+        --bg: #0b0c0e;
+        --fg: #f8fafc;
+        --muted: #a7b0c0;
+        --surface: #182033;
+        --border: #475569;
+        width: 88%;
+        height: 74%;
+        left: 6%;
+        top: 13%;
+        overflow: hidden;
+        border: 1px solid var(--border, #343c4d);
+        border-radius: 34px;
+        background: var(--bg, #0b0c0e);
+        box-shadow: 0 52px 120px color-mix(in srgb, var(--bg, #000000) 50%, transparent);
+      }
+
+*,
+          [data-composition-id="velocity-throw-snap"] *::before,
+          [data-composition-id="velocity-throw-snap"] *::after {
+            box-sizing: border-box;
+          }
+
+          [data-composition-id="velocity-throw-snap"] [data-hf-authored-id="root"] {
+            --vts-card-width: 48;
+            --vts-card-gap: 4.5;
+            --vts-hero-index: 0;
+            --vts-throw-x: 0;
+            --vts-throw-y: 0;
+            --vts-tilt: 0;
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            container-type: size;
+            isolation: isolate;
+            color: var(--fg, #f8fafc);
+            font-family: var(--font-body, Inter, system-ui, sans-serif);
+            pointer-events: none;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-clip {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            background:
+              radial-gradient(
+                circle at 50% 46%,
+                color-mix(in srgb, var(--vts-accent) 13%, var(--bg, #172033)) 0%,
+                var(--bg, #0b0c0e) 72%
+              ),
+              var(--bg, #0b0c0e);
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-rail {
+            position: absolute;
+            left: 0;
+            top: 18cqh;
+            display: flex;
+            align-items: center;
+            gap: calc(var(--vts-card-gap) * 1cqw);
+            width: max-content;
+            transform: translateX(
+                calc(
+                  (
+                      50 - var(--vts-card-width) / 2 - var(--vts-hero-index) *
+                        (var(--vts-card-width) + var(--vts-card-gap)) + var(--vts-throw-x)
+                    ) *
+                    1cqw
+                )
+              )
+              translateY(calc(var(--vts-throw-y) * 1cqh)) rotate(calc(var(--vts-tilt) * 1deg));
+            transform-origin: 50% 50%;
+            will-change: transform;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-card {
+            position: relative;
+            flex: 0 0 calc(var(--vts-card-width) * 1cqw);
+            height: 62cqh;
+            overflow: hidden;
+            border: 0.16cqmin solid color-mix(in srgb, var(--border, #475569) 76%, transparent);
+            border-radius: var(--radius, 3.2cqmin);
+            background: linear-gradient(
+              150deg,
+              var(--surface, #f8fafc) 0%,
+              var(--surface, #dbe5f1) 100%
+            );
+            color: var(--fg, #101827);
+            box-shadow: 0 3.6cqh 8cqh color-mix(in srgb, var(--bg, #000000) 46%, transparent);
+            transform-origin: 50% 50%;
+            will-change: transform, opacity, border-color, box-shadow;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-aura {
+            position: absolute;
+            inset: -0.2cqmin;
+            z-index: 2;
+            border: 0.28cqmin solid var(--vts-accent);
+            border-radius: inherit;
+            box-shadow:
+              inset 0 0 3cqmin color-mix(in srgb, var(--vts-accent) 16%, transparent),
+              0 0 4cqmin color-mix(in srgb, var(--vts-accent) 36%, transparent);
+            opacity: 0;
+            pointer-events: none;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-card-top {
+            height: 8cqh;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 2.6cqw;
+            border-bottom: 0.1cqmin solid var(--border, #c4ceda);
+            background: color-mix(in srgb, var(--surface, #ffffff) 58%, transparent);
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-dots {
+            display: flex;
+            gap: 0.45cqw;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-dots i {
+            width: 0.58cqw;
+            aspect-ratio: 1;
+            border-radius: 50%;
+            background: var(--muted, #91a0b3);
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-index {
+            color: var(--vts-accent-dark);
+            font-family: var(--font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+            font-size: 1.45cqw;
+            font-weight: 760;
+            letter-spacing: 0.12em;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-preview {
+            height: 38cqh;
+            display: grid;
+            grid-template-columns: 1.05fr 0.95fr;
+            gap: 1.8cqw;
+            padding: 3cqh 2.6cqw;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-panel,
+          [data-composition-id="velocity-throw-snap"] .vts-stack {
+            border: 0.1cqmin solid var(--border, #c4ceda);
+            border-radius: 1.5cqmin;
+            background: var(--surface, #edf2f7);
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-panel {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(
+              145deg,
+              color-mix(in srgb, var(--vts-accent) 30%, var(--surface, #eaf0f6)),
+              var(--surface, #d7e0ea)
+            );
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-panel::before,
+          [data-composition-id="velocity-throw-snap"] .vts-panel::after {
+            content: "";
+            position: absolute;
+            border-radius: 1cqmin;
+            background: color-mix(in srgb, var(--vts-accent) 72%, var(--surface, #ffffff));
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-panel::before {
+            width: 11cqw;
+            height: 11cqw;
+            left: 3cqw;
+            top: 5cqh;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-panel::after {
+            left: 3cqw;
+            right: 3cqw;
+            bottom: 4cqh;
+            height: 1.2cqh;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-stack {
+            display: grid;
+            align-content: center;
+            gap: 2.2cqh;
+            padding: 2cqw;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-stack i {
+            display: block;
+            height: 1.2cqh;
+            border-radius: 1cqh;
+            background: var(--muted, #bcc8d6);
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-stack i:first-child {
+            width: 72%;
+            background: var(--vts-accent);
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-stack i:last-child {
+            width: 56%;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-label {
+            display: block;
+            max-width: 100%;
+            padding: 0 2.6cqw;
+            overflow: hidden;
+            color: var(--fg, #101827);
+            font-family: var(--font-display, Inter, system-ui, sans-serif);
+            font-size: 3.4cqw;
+            font-weight: 780;
+            line-height: 1;
+            letter-spacing: -0.04em;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-card:nth-child(2) .vts-preview,
+          [data-composition-id="velocity-throw-snap"] .vts-card:nth-child(5) .vts-preview {
+            grid-template-columns: 0.78fr 1.22fr;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-card:nth-child(3) .vts-panel::before {
+            width: 14cqw;
+            border-radius: 50%;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-card:nth-child(4) .vts-preview {
+            grid-template-columns: 1fr;
+          }
+
+          [data-composition-id="velocity-throw-snap"] .vts-card:nth-child(4) .vts-stack {
+            display: none;
+          }
+
+[data-composition-id="velocity-throw-snap"] {
+  --hero-index: 4;
+  --accent: violet;
+  --card-label-prefix: Frame;
+}</style>
+  <script data-hyperframes-preview-runtime="1" src="../../vendor/hyperframe.runtime.iife.js"></script>
+<script>window.__hfVariablesByComp = Object.assign({}, window.__hfVariablesByComp || {}, {"velocity-throw-snap":{"hero_index":4,"accent":"violet","card_label_prefix":"Frame"}});</script></head>
+  <body>
+    <div id="root" data-composition-id="velocity-throw-snap-demo" data-start="0" data-width="1920" data-height="1080" data-duration="4" data-fps="30">
+      <div data-composition-file="./velocity-throw-snap.html" id="velocity-throw-snap-mount" class="velocity-throw-snap-mount clip" data-composition-id="velocity-throw-snap" data-variable-values="{&quot;hero_index&quot;:4,&quot;accent&quot;:&quot;violet&quot;,&quot;card_label_prefix&quot;:&quot;Frame&quot;}" data-start="0" data-duration="4" data-track-index="0" data-width="1690" data-height="799"><div style="width:100%;height:100%" data-hf-inner-root="true" data-hf-authored-id="root" data-fps="30">
+        
+
+        <div id="velocity-throw-snap-clip" class="vts-clip clip" data-start="0" data-duration="4" data-track-index="0">
+          <div class="vts-rail" role="list" aria-label="Feature shots">
+            <article class="vts-card" role="listitem">
+              <span class="vts-aura" aria-hidden="true"></span>
+              <div class="vts-card-top">
+                <span class="vts-dots"><i></i><i></i><i></i></span><span class="vts-index">01</span>
+              </div>
+              <div class="vts-preview">
+                <span class="vts-panel"></span><span class="vts-stack"><i></i><i></i><i></i></span>
+              </div>
+              <span class="vts-label"></span>
+            </article>
+            <article class="vts-card" role="listitem">
+              <span class="vts-aura" aria-hidden="true"></span>
+              <div class="vts-card-top">
+                <span class="vts-dots"><i></i><i></i><i></i></span><span class="vts-index">02</span>
+              </div>
+              <div class="vts-preview">
+                <span class="vts-panel"></span><span class="vts-stack"><i></i><i></i><i></i></span>
+              </div>
+              <span class="vts-label"></span>
+            </article>
+            <article class="vts-card" role="listitem">
+              <span class="vts-aura" aria-hidden="true"></span>
+              <div class="vts-card-top">
+                <span class="vts-dots"><i></i><i></i><i></i></span><span class="vts-index">03</span>
+              </div>
+              <div class="vts-preview">
+                <span class="vts-panel"></span><span class="vts-stack"><i></i><i></i><i></i></span>
+              </div>
+              <span class="vts-label"></span>
+            </article>
+            <article class="vts-card" role="listitem">
+              <span class="vts-aura" aria-hidden="true"></span>
+              <div class="vts-card-top">
+                <span class="vts-dots"><i></i><i></i><i></i></span><span class="vts-index">04</span>
+              </div>
+              <div class="vts-preview">
+                <span class="vts-panel"></span><span class="vts-stack"><i></i><i></i><i></i></span>
+              </div>
+              <span class="vts-label"></span>
+            </article>
+            <article class="vts-card" role="listitem">
+              <span class="vts-aura" aria-hidden="true"></span>
+              <div class="vts-card-top">
+                <span class="vts-dots"><i></i><i></i><i></i></span><span class="vts-index">05</span>
+              </div>
+              <div class="vts-preview">
+                <span class="vts-panel"></span><span class="vts-stack"><i></i><i></i><i></i></span>
+              </div>
+              <span class="vts-label"></span>
+            </article>
+          </div>
+        </div>
+
+        
+        
+      </div></div>
+    </div>
+
+    <script type="text/hf-after-fonts" src="../../vendor/cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    
+  <script type="text/hf-after-fonts">window.__timelines = window.__timelines || {};
+window.__timelines["velocity-throw-snap-demo"] = gsap.timeline({ paused: true });
+(function() {
+  (function() {
+    "use strict";
+    (() => {
+      function q(e) {
+        return e ? /[\w-]/.test(e) || e.charCodeAt(0) >= 128 : false;
+      }
+      function L(e) {
+        return e === " " || e === "	" || e === `
+` || e === "\r" || e === "\f";
+      }
+      var Y = /^[0-9a-fA-F]{1,6}/;
+      function Z(e) {
+        let n = e >= 55296 && e <= 57343;
+        return e === 0 || e > 1114111 || n ? 65533 : e;
+      }
+      function K(e, n) {
+        return e[n] === "\r" && e[n + 1] === `
+` ? n + 2 : L(e[n]) ? n + 1 : n;
+      }
+      function T(e, n) {
+        let t = e[n + 1];
+        if (t === void 0 || /[\n\r\f]/.test(t)) return null;
+        let s = Y.exec(e.slice(n + 1, n + 7));
+        if (!s) return { value: t, end: n + 2 };
+        let r = Z(Number.parseInt(s[0], 16));
+        return { value: String.fromCodePoint(r), end: K(e, n + 1 + s[0].length) };
+      }
+      function ee(e, n) {
+        let t = (r) => q(r) && !/[0-9-]/.test(r), s = (r) => e[r] === "\\" && T(e, r) !== null;
+        return e[n] === "-" ? e[n + 1] === "-" || t(e[n + 1]) || s(n + 1) : t(e[n]) || s(n);
+      }
+      function C(e, n) {
+        let t = n;
+        for (; e.startsWith("/*", t); ) {
+          let s = e.indexOf("*/", t + 2);
+          t = s < 0 ? e.length : s + 2;
+        }
+        return t;
+      }
+      function I(e, n) {
+        let t = C(e, n);
+        for (; L(e[t]); ) t = C(e, t + 1);
+        return t;
+      }
+      function y(e, n) {
+        if (!ee(e, n)) return null;
+        let t = n, s = "";
+        for (; t < e.length; ) {
+          let r = e[t];
+          if (r === "\\") {
+            let i = T(e, t);
+            if (!i) break;
+            s += i.value, t = i.end;
+            continue;
+          }
+          if (!q(r)) break;
+          s += r, t += 1;
+        }
+        return t === n ? null : { value: s, end: t };
+      }
+      var $ = 45;
+      function O(e) {
+        return e >= 48 && e <= 57;
+      }
+      function ne(e) {
+        return e >= 128 || e === $ || e === 95 || O(e) || e >= 65 && e <= 90 || e >= 97 && e <= 122;
+      }
+      function te(e, n) {
+        let t = e.charCodeAt(n);
+        return t >= 1 && t <= 31 || t === 127 ? true : O(t) ? n === 0 || n === 1 && e.charCodeAt(0) === $ : false;
+      }
+      function x(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          let s = e.charCodeAt(t), r = e[t];
+          s === 0 ? n += "\uFFFD" : te(e, t) ? n += `\\${s.toString(16)} ` : t === 0 && e.length === 1 && s === $ ? n += `\\${r}` : ne(s) ? n += r : n += `\\${r}`;
+        }
+        return n;
+      }
+      var A = -1, R = -2, M = /\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|[\s\S])/y;
+      function H(e) {
+        let n = e.length, t = new Int32Array(n + 2).fill(A);
+        for (let o = n - 2; o >= 0; o -= 1) t[o] = e[o] === "*" && e[o + 1] === "/" ? o : t[o + 1];
+        let s = (o) => {
+          let l = t[o + 2];
+          return l === A ? A : l + 2;
+        }, r = (o, l, S) => {
+          let W = [], h = l, k;
+          for (; ; ) {
+            if (h >= n) {
+              k = A;
+              break;
+            }
+            if (o[h] !== R) {
+              k = o[h];
+              break;
+            }
+            W.push(h);
+            let w = S(h);
+            if (typeof w != "number") {
+              k = w[0];
+              break;
+            }
+            h = w;
+          }
+          for (let w of W) o[w] = k;
+          return k;
+        }, i = { '"': new Int32Array(n).fill(R), "'": new Int32Array(n).fill(R) }, a = (o, l) => r(i[o], l, (S) => e[S] === o ? [S] : e[S] === "\\" ? S + 1 < n ? S + 2 : [A] : S + 1), f = (o) => {
+          let l = a(e[o], o + 1);
+          return l === A ? A : l + 1;
+        }, g = (o) => {
+          let l = e[o];
+          return l === "/" && e[o + 1] === "*" ? s(o) : l === '"' || l === "'" ? f(o) : l !== "\\" ? o + 1 : o + 1 < n ? o + 2 : A;
+        }, m = new Int32Array(n).fill(R), p = (o) => r(m, o, (l) => {
+          if (e[l] === "]") return [l];
+          let S = g(l);
+          return S === A ? [A] : S;
+        }), c = (o) => (M.lastIndex = o, M.test(e) ? M.lastIndex : A), u = (o) => {
+          let l = p(o + 1);
+          return l === A ? A : l + 1;
+        }, d = (o) => {
+          let l = e[o];
+          return l === "/" ? e[o + 1] === "*" ? s(o) : A : l === "\\" ? c(o) : l === '"' || l === "'" ? f(o) : l === "[" ? u(o) : A;
+        }, b = [];
+        for (let o = 0; o < n; ) {
+          let l = d(o);
+          l === A ? o += 1 : (b.push([o, l]), o = l);
+        }
+        return b;
+      }
+      function U(e) {
+        let n = new Array(e.length).fill(true);
+        for (let [t, s] of H(e)) n.fill(false, t, s);
+        return n;
+      }
+      function j(e) {
+        let n = [];
+        if (!e.includes("#")) return n;
+        let t = U(e);
+        for (let s = 0; s < e.length; s += 1) {
+          if (!t[s] || e[s] !== "#") continue;
+          let r = y(e, s + 1);
+          r && (n.push(r.value), s = r.end - 1);
+        }
+        return n;
+      }
+      function V(e, n, t) {
+        if (n.length === 0 || !e.includes("#")) return e;
+        let s = new Set(n), r = U(e), i = "", a = 0;
+        for (; a < e.length; ) {
+          let f = r[a] && e[a] === "#" ? y(e, a + 1) : null;
+          f && s.has(f.value) ? (i += t(f.value, e.slice(a, f.end)), a = f.end) : (i += e[a], a += 1);
+        }
+        return i;
+      }
+      function re(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          if (e[t] === "\\") {
+            let s = e[t + 1];
+            if (s !== void 0 && /[\n\r\f]/.test(s)) {
+              t = K(e, t + 1) - 1;
+              continue;
+            }
+            let r = T(e, t);
+            if (r) {
+              n += r.value, t = r.end - 1;
+              continue;
+            }
+          }
+          n += e[t];
+        }
+        return n;
+      }
+      function F(e) {
+        return Array.from(e, (n) => {
+          let t = n.charCodeAt(0);
+          return t === 0 ? "\uFFFD" : t < 32 || t === 127 || n === "<" ? `\\${t.toString(16)} ` : n === '"' || n === "\\" ? `\\${n}` : n;
+        }).join("");
+      }
+      function se(e, n) {
+        return e ? { kind: "any" } : n === void 0 ? { kind: "none" } : { kind: "named", prefix: n };
+      }
+      function ie(e, n) {
+        return e[n] === "|" && e[n + 1] !== "=";
+      }
+      function oe(e, n) {
+        let t = e[n] === "*", s = t ? { value: "*", end: n + 1 } : y(e, n), r = C(e, s?.end ?? n);
+        if (!ie(e, r)) return t ? null : s ? { token: s, namespace: { kind: "none" } } : null;
+        let i = y(e, C(e, r + 1));
+        return i ? { token: i, namespace: se(t, s?.value) } : null;
+      }
+      function ae(e) {
+        if (e[0] !== "[") return null;
+        let n = I(e, 1), t = oe(e, n);
+        if (!t) return null;
+        let { token: s, namespace: r } = t;
+        return { name: s.value, rawName: e.slice(n, s.end), namespace: r, end: s.end };
+      }
+      function ue(e, n) {
+        let t = /^(?:"((?:\\[\s\S]|[^"\\])*)"|'((?:\\[\s\S]|[^'\\])*)')/.exec(e.slice(n));
+        return t ? { value: re(t[1] ?? t[2]), end: n + t[0].length } : y(e, n);
+      }
+      function le(e, n) {
+        let t = I(e, n), s = y(e, t);
+        if (s) {
+          if (!/^[is]$/i.test(s.value)) return null;
+          t = I(e, s.end);
+        }
+        return e[t] !== "]" || t !== e.length - 1 ? null : { flag: s?.value };
+      }
+      function z(e) {
+        let n = ae(e);
+        if (!n) return null;
+        let t = I(e, n.end), r = ["=", "~=", "|=", "^=", "$=", "*="].find((f) => e.startsWith(f, t));
+        if (!r) return null;
+        let i = ue(e, I(e, t + r.length));
+        if (!i) return null;
+        let a = le(e, i.end);
+        return a ? { name: n.name, rawName: n.rawName, namespace: n.namespace, operator: r, value: i.value, flag: a.flag } : null;
+      }
+      function _(e, n) {
+        let t = "", s = 0;
+        for (let [r, i] of H(e)) e[r] === "[" && (t += e.slice(s, r) + n(e.slice(r, i)), s = i);
+        return t + e.slice(s);
+      }
+      var fe = "data-hf-svg-reference-aliases", v = (e) => e.replace(/[A-Z]/g, (n) => n.toLowerCase()), G = (e, n) => JSON.stringify([v(e), n]), D = /* @__PURE__ */ new WeakMap();
+      function P(e, n, t) {
+        let s = e.get(n);
+        s || e.set(n, s = { all: [], lookups: /* @__PURE__ */ new Map() }), s.all.push(t);
+      }
+      function de(e, n) {
+        let { namespaceURI: t } = n;
+        t === null && P(e.unprefixed, v(n.name), n), P(e.anyNamespace, v(n.localName), n), P(e.inNamespace, G(n.localName, t), n);
+      }
+      function ge(e) {
+        let n = D.get(e);
+        if (n) return n;
+        n = { everyRecordedId: /* @__PURE__ */ new Set(), renamedIdAlternatives: /* @__PURE__ */ new Map(), unprefixed: /* @__PURE__ */ new Map(), anyNamespace: /* @__PURE__ */ new Map(), inNamespace: /* @__PURE__ */ new Map() };
+        let t = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Set();
+        for (let r of e) {
+          if (r.name === "id" && n.everyRecordedId.add(r.before), r.before === r.after) continue;
+          let i = JSON.stringify([r.name, r.localName, r.namespaceURI, r.before, r.after]);
+          if (s.has(i) || (s.add(i), de(n, r), r.name !== "id")) continue;
+          let a = t.get(r.before);
+          a || t.set(r.before, a = /* @__PURE__ */ new Set([`#${x(r.before)}`])), a.add(`#${x(r.after)}`);
+        }
+        for (let [r, i] of t) n.renamedIdAlternatives.set(r, `:is(${[...i].join(", ")})`);
+        return D.set(e, n), n;
+      }
+      var me = (e) => e, J = (e) => e.split("").reverse().join(""), pe = /[ \t\r\n\f]+/;
+      function Q(e, n, t) {
+        let s = e.lookups.get(n);
+        if (s) return s;
+        let r = e.all.map((i, a) => [t(i.before), a]);
+        return r.sort(([i], [a]) => i < a ? -1 : i > a ? 1 : 0), s = { keys: r.map(([i]) => i), at: r.map(([, i]) => i) }, e.lookups.set(n, s), s;
+      }
+      function N({ keys: e, at: n }, t, s = false) {
+        let r = 0;
+        for (let a = e.length; r < a; ) {
+          let f = r + a >>> 1;
+          e[f] < t ? r = f + 1 : a = f;
+        }
+        let i = [];
+        for (let a = r; a < e.length && (s ? e[a] === t : e[a].startsWith(t)); a++) i.push(n[a]);
+        return i;
+      }
+      function be(e, n, t, s) {
+        let r = e.lookups.get(n);
+        if (!r) {
+          r = /* @__PURE__ */ new Map();
+          for (let [i, a] of e.all.entries()) for (let f of new Set(t(a.before).split(pe))) {
+            let g = r.get(f);
+            g ? g.push(i) : r.set(f, [i]);
+          }
+          e.lookups.set(n, r);
+        }
+        return r.get(s) ?? [];
+      }
+      var E = ({ entry: e, fold: n, id: t }) => Q(e, t("^="), n), Ae = { "=": (e) => N(E(e), e.value, true), "^=": (e) => N(E(e), e.value), "$=": ({ entry: e, value: n, fold: t, id: s }) => N(Q(e, s("$="), (r) => J(t(r))), J(n)), "|=": (e) => [...N(E(e), e.value, true), ...N(E(e), `${e.value}-`)], "~=": ({ entry: e, value: n, fold: t, id: s }) => be(e, s("~="), t, n), "*=": ({ entry: e, value: n, fold: t, chargeScan: s }) => e.all.flatMap((r, i) => (s?.(r.before.length), t(r.before).includes(n) ? [i] : [])) };
+      function Se(e, { operator: n, value: t, flag: s }, r) {
+        if (!t && n !== "=" && n !== "|=") return [];
+        let i = s?.toLowerCase() === "i", a = i ? v : me, f = (g) => i ? `${g} i` : g;
+        return Ae[n]({ entry: e, value: a(t), fold: a, id: f, chargeScan: r });
+      }
+      function he(e, { name: n, namespace: t }, s) {
+        if (t.kind === "none") return e.unprefixed.get(v(n));
+        if (t.kind === "any") return e.anyNamespace.get(v(n));
+        let r = s.get(t.prefix);
+        return r === void 0 ? void 0 : e.inNamespace.get(G(n, r));
+      }
+      function ye(e, n, t, s) {
+        let r = he(e, n, t);
+        return r ? Se(r, n, s).sort((i, a) => i - a).map((i) => r.all[i]) : [];
+      }
+      function B(e, n, t, s, r, i) {
+        let a = ge(t), f = (c) => {
+          let u = z(c);
+          if (!u || u.namespace.kind === "named" != (s !== void 0)) return c;
+          let { rawName: d, flag: b } = u, o = /* @__PURE__ */ new Set([c]);
+          for (let l of ye(a, u, s, i)) {
+            let S = `[${d}="${F(l.after)}"${b ? ` ${b}` : ""}]`;
+            o.has(S) || (r?.(S.length + (o.size === 1 ? 7 : 2)), o.add(S));
+          }
+          return o.size === 1 ? c : `:is(${[...o].join(", ")})`;
+        };
+        if (s) return _(e, f);
+        let g = new Map(n.map(({ id: c, replacement: u }) => [c, u])), m = j(e).filter((c) => g.has(c) || a.renamedIdAlternatives.has(c)), p = V(e, m, (c, u) => {
+          let d = g.get(c) ?? a.renamedIdAlternatives.get(c);
+          return r?.(d.length - u.length), d;
+        });
+        return _(p, f);
+      }
+      function ve(e, n, t = true) {
+        let s = [], i = (t ? [...e.querySelectorAll(`[${n}]`)] : []).map((f) => f.getAttribute(n)), a = e.getAttribute?.(n);
+        a && i.unshift(a);
+        for (let f of i) {
+          let g;
+          try {
+            g = JSON.parse(f);
+          } catch {
+            continue;
+          }
+          if (!Array.isArray(g)) continue;
+          let m = g;
+          for (let p of m) {
+            if (!ke(p)) continue;
+            let { name: c, localName: u, namespaceURI: d, before: b, after: o } = p;
+            s.push({ name: c, localName: u, namespaceURI: d, before: b, after: o });
+          }
+        }
+        return s;
+      }
+      function ke(e) {
+        if (!e || typeof e != "object") return false;
+        let { name: n, localName: t, namespaceURI: s, before: r, after: i } = e;
+        return typeof n == "string" && typeof t == "string" && (s === null || typeof s == "string") && typeof r == "string" && typeof i == "string";
+      }
+      function we(e) {
+        let n = [], t = [], s = false, r, i = /* @__PURE__ */ new WeakMap(), a = (m, p) => {
+          for (let c of m) {
+            if ("selectorText" in c) {
+              let u = c, d = i.get(u), b = u.selectorText, o = d?.applied === b ? d.authored : b, l = B(o, [], t, p);
+              l !== b && (u.selectorText = l), l === o ? i.delete(u) : i.set(u, { authored: o, applied: u.selectorText });
+            }
+            "cssRules" in c && a(c.cssRules, p);
+          }
+        }, f = () => {
+          if (t.length) for (let m of e.document.styleSheets) {
+            let p;
+            try {
+              p = m.cssRules;
+            } catch {
+              continue;
+            }
+            let c = /* @__PURE__ */ new Map();
+            for (let u of p) {
+              if (!("namespaceURI" in u)) continue;
+              let { prefix: d, namespaceURI: b } = u;
+              d && c.set(d, b || null);
+            }
+            c.size && a(p, c);
+          }
+        }, g = { rewrite: (m, p = []) => {
+          if (typeof m != "string" || !m.includes("#") && !m.includes("[")) return m;
+          let c = B(m, p.length ? [...p, ...n] : n, t);
+          if (c !== m) {
+            if (!r) {
+              let u = e.document.createElement("div");
+              r = u.matches.bind(u);
+            }
+            r(m);
+          }
+          return c;
+        }, refresh() {
+          t = ve(e.document, fe).filter((u) => u.before !== u.after);
+          let m = new Set(t.filter((u) => u.name === "id").map((u) => u.before)), p = /* @__PURE__ */ new Set();
+          n = [];
+          for (let u of e.document.querySelectorAll("[data-hf-authored-id][id]")) {
+            let d = u.getAttribute("data-hf-authored-id");
+            if (!d || d === u.id || p.has(d) || m.has(d)) continue;
+            p.add(d);
+            let b = F(d);
+            n.push({ id: d, replacement: `:is(#${x(d)}, [data-hf-authored-id="${b}"])` });
+          }
+          if (f(), s || !n.length && !t.length) return;
+          let c = e.Element.prototype;
+          c.querySelector = new Proxy(c.querySelector, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), c.querySelectorAll = new Proxy(c.querySelectorAll, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), s = true;
+        } };
+        e.__hfSvgSelectorAliases = g, g.refresh();
+      }
+      function X() {
+        let e = window;
+        e.__hfSvgSelectorAliases || we(e);
+      }
+      X();
+    })();
+  })();
+  var __hfCompId = "velocity-throw-snap";
+  var __hfTimelineCompId = "velocity-throw-snap";
+  var __hfErrorLabel = "[HyperFrames] composition script error:";
+  var __hfAuthoredRootId = "root";
+  var __hfCompositionSrc = "./velocity-throw-snap.html";
+  var __hfAuthoredRootAttr = "data-hf-authored-id";
+  var __hfEscapeAttr = function(value) {
+    return (value + "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  };
+  var __hfRootSelector = '[data-composition-id="velocity-throw-snap"]';
+  var __hfRoot = null;
+  var __hfRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"velocity-throw-snap"|'velocity-throw-snap')\\s*\\]`;
+  var __hfTimelineRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"velocity-throw-snap"|'velocity-throw-snap')\\s*\\]`;
+  var __hfTimingSelectorPattern = `\\s*\\[\\s*data-(?:start|duration)\\s*=\\s*(?:"[^"]*"|'[^']*')\\s*\\]`;
+  var __hfAuthoredRootSelector = __hfAuthoredRootId ? "[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(__hfAuthoredRootId) + '"]' : "";
+  var __hfAuthoredRootEntries = __hfAuthoredRootSelector ? [{ id: __hfAuthoredRootId, replacement: __hfAuthoredRootSelector }] : [];
+  var __hfRootSelectorText = function() {
+    return __hfRootSelector;
+  };
+  var __hfNormalizeSelector = function(selector) {
+    if (!__hfCompId || typeof selector !== "string") return selector;
+    var normalized = selector.replace(new RegExp(__hfRootSelectorPattern + "(?:" + __hfTimingSelectorPattern + ")+", "g"), __hfRootSelectorText).replace(new RegExp("(?:" + __hfTimingSelectorPattern + ")+" + __hfRootSelectorPattern, "g"), __hfRootSelectorText).replace(new RegExp(__hfRootSelectorPattern, "g"), __hfRootSelectorText);
+    if (__hfTimelineCompId !== __hfCompId) {
+      normalized = normalized.replace(new RegExp(__hfTimelineRootSelectorPattern, "g"), __hfRootSelectorText);
+    }
+    return window.__hfSvgSelectorAliases.rewrite(normalized, __hfAuthoredRootEntries);
+  };
+  var __hfFindRoot = function() {
+    if (!__hfRoot && __hfRootSelector) {
+      __hfRoot = window.document.querySelector(__hfRootSelector);
+    }
+    return __hfRoot;
+  };
+  var __hfContains = function(node) {
+    var root = __hfFindRoot();
+    return !root || node === root || root.contains(node);
+  };
+  var __hfQueryAll = function(selector) {
+    var root = __hfFindRoot();
+    if (!root || typeof selector !== "string") {
+      return window.document.querySelectorAll(selector);
+    }
+    return Array.prototype.filter.call(window.document.querySelectorAll(__hfNormalizeSelector(selector)), function(node) {
+      return __hfContains(node);
+    });
+  };
+  var __hfQueryOne = function(selector) {
+    var matches = __hfQueryAll(selector);
+    return matches[0] || null;
+  };
+  var __hfGetElementById = function(id) {
+    var found = window.document.getElementById(id);
+    if (found && __hfContains(found)) return found;
+    var root = __hfFindRoot();
+    if (!root) return found || null;
+    var idValue = id + "";
+    if (__hfAuthoredRootId && __hfAuthoredRootId === idValue && root.getAttribute && root.getAttribute(__hfAuthoredRootAttr) === idValue) {
+      return root;
+    }
+    if (root.id === idValue) return root;
+    if (typeof root.querySelector !== "function") return null;
+    try {
+      var authoredRootMatch = root.querySelector("[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(idValue) + '"]');
+      if (authoredRootMatch) return authoredRootMatch;
+    } catch {
+    }
+    if (typeof CSS !== "undefined" && CSS && typeof CSS.escape === "function") {
+      try {
+        return root.querySelector("#" + CSS.escape(idValue)) || null;
+      } catch {
+      }
+    }
+    try {
+      return root.querySelector('[id="' + __hfEscapeAttr(idValue) + '"]') || null;
+    } catch {
+    }
+    return null;
+  };
+  var __hfScopedDocument = typeof Proxy === "function" ? new Proxy(window.document, {
+    get: function(target, prop, receiver) {
+      if (prop === "querySelector") return __hfQueryOne;
+      if (prop === "querySelectorAll") return __hfQueryAll;
+      if (prop === "getElementById") return __hfGetElementById;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  }) : window.document;
+  var __hfTimelineRegistryProxy = null;
+  var __hfGetTimelineRegistry = function() {
+    window.__timelines = window.__timelines || {};
+    if (!__hfCompId || __hfCompId === __hfTimelineCompId || typeof Proxy !== "function") {
+      return window.__timelines;
+    }
+    if (!__hfTimelineRegistryProxy) {
+      __hfTimelineRegistryProxy = new Proxy(window.__timelines, {
+        get: function(target, prop, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.get(target, prop, target);
+          }
+          var runtimeValue = Reflect.get(target, __hfTimelineCompId, target);
+          return runtimeValue === void 0 ? Reflect.get(target, prop, target) : runtimeValue;
+        },
+        set: function(target, prop, value, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.set(target, prop, value, target);
+          }
+          var authoredValue = Reflect.get(target, __hfCompId, target);
+          var ownsAuthored = authoredValue === void 0 || authoredValue === Reflect.get(target, __hfTimelineCompId, target);
+          var runtimeSet = Reflect.set(target, __hfTimelineCompId, value, target);
+          if (!ownsAuthored) return runtimeSet;
+          return Reflect.set(target, __hfCompId, value, target) && runtimeSet;
+        }
+      });
+    }
+    return __hfTimelineRegistryProxy;
+  };
+  var __hfScopedWindow = typeof Proxy === "function" ? new Proxy(window, {
+    get: function(target, prop, receiver) {
+      if (prop === "__timelines") return __hfGetTimelineRegistry();
+      if (prop === "__hyperframes") return __hfScopedHyperframes;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" && value.prototype === void 0 ? value.bind(target) : value;
+    },
+    set: function(target, prop, value, receiver) {
+      if (prop === "__timelines") {
+        if (value === __hfTimelineRegistryProxy) return true;
+        target.__timelines = value || {};
+        __hfTimelineRegistryProxy = null;
+        return true;
+      }
+      return Reflect.set(target, prop, value, target);
+    }
+  }) : window;
+  var __hfResolveGsapTarget = function(target) {
+    if (typeof target !== "string" && !Array.isArray(target)) return target;
+    var resolved = typeof target === "string" ? __hfQueryAll(target) : target.reduce(function(resolved2, item) {
+      if (typeof item === "string") {
+        return resolved2.concat(Array.prototype.slice.call(__hfQueryAll(item)));
+      }
+      resolved2.push(item);
+      return resolved2;
+    }, []);
+    if (!resolved.length) {
+      var originalTarget = String(target);
+      resolved = [];
+      resolved.toString = function() {
+        return originalTarget;
+      };
+    }
+    return resolved;
+  };
+  var __hfScopeTimeline = function(timeline) {
+    if (!timeline || timeline.__hfScopedCompositionRoot === __hfFindRoot()) return timeline;
+    ["to", "from", "fromTo", "set"].forEach(function(method) {
+      var original = timeline[method];
+      if (typeof original !== "function") return;
+      timeline[method] = function(target) {
+        var args = Array.prototype.slice.call(arguments);
+        args[0] = __hfResolveGsapTarget(target);
+        return original.apply(timeline, args);
+      };
+    });
+    try {
+      Object.defineProperty(timeline, "__hfScopedCompositionRoot", {
+        value: __hfFindRoot(),
+        configurable: true
+      });
+    } catch {
+    }
+    return timeline;
+  };
+  var __hfBaseGsap = typeof gsap === "undefined" ? window.gsap : gsap;
+  var __hfScopedGsap = !__hfBaseGsap || typeof Proxy !== "function" ? __hfBaseGsap : new Proxy(__hfBaseGsap, {
+    get: function(target, prop, receiver) {
+      if (prop === "timeline") {
+        return function() {
+          return __hfScopeTimeline(target.timeline.apply(target, arguments));
+        };
+      }
+      if (prop === "to" || prop === "from" || prop === "fromTo" || prop === "set") {
+        return function(firstArg) {
+          var args = Array.prototype.slice.call(arguments);
+          args[0] = __hfResolveGsapTarget(firstArg);
+          return target[prop].apply(target, args);
+        };
+      }
+      if (prop === "utils" && target.utils && typeof Proxy === "function") {
+        return new Proxy(target.utils, {
+          get: function(utilsTarget, utilsProp, utilsReceiver) {
+            if (utilsProp === "toArray") {
+              return function(firstArg) {
+                var args = Array.prototype.slice.call(arguments);
+                args[0] = __hfResolveGsapTarget(firstArg);
+                return utilsTarget.toArray.apply(utilsTarget, args);
+              };
+            }
+            if (utilsProp === "selector") {
+              return function(base) {
+                var baseEl = typeof base === "string" ? __hfQueryOne(base) : base;
+                var root = baseEl || __hfFindRoot();
+                return function(selector) {
+                  if (!root || typeof selector !== "string") return [];
+                  return Array.prototype.filter.call(
+                    window.document.querySelectorAll(__hfNormalizeSelector(selector)),
+                    function(node) {
+                      return node === root || typeof root.contains === "function" && root.contains(node);
+                    }
+                  );
+                };
+              };
+            }
+            var value2 = Reflect.get(utilsTarget, utilsProp, utilsTarget);
+            return typeof value2 === "function" ? value2.bind(utilsTarget) : value2;
+          }
+        });
+      }
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+  var __hfBaseHyperframes = window.__hyperframes;
+  var __hfScopedHyperframes = !__hfBaseHyperframes ? __hfBaseHyperframes : Object.assign({}, __hfBaseHyperframes, {
+    assetUrl: function(path) {
+      var page = window.document.baseURI;
+      return new URL(path, __hfCompositionSrc ? new URL(__hfCompositionSrc, page) : page).href;
+    },
+    getVariables: function() {
+      var byComp = window.__hfVariablesByComp;
+      var scoped = byComp && __hfTimelineCompId ? byComp[__hfTimelineCompId] : null;
+      return scoped ? Object.assign({}, scoped) : {};
+    }
+  });
+  var __hfRun = function() {
+    var report = window.__hfScriptState;
+    if (typeof report === "function") report("start", __hfCompositionSrc || "index.html");
+    try {
+      (function(document, gsap2, window2, __hyperframes) {
+        (function() {
+          "use strict";
+          var root = document.getElementById("root");
+          var clip = root.querySelector(".vts-clip");
+          var rail = root.querySelector(".vts-rail");
+          var cards = Array.from(root.querySelectorAll(".vts-card"));
+          var labels = Array.from(root.querySelectorAll(".vts-label"));
+          var vars = window2.__hyperframes && window2.__hyperframes.getVariables ? window2.__hyperframes.getVariables() : {};
+          var heroValue = Number(vars.hero_index);
+          var heroIndex = Number.isFinite(heroValue) ? Math.max(0, Math.min(4, Math.round(heroValue))) : 2;
+          var prefix = vars.card_label_prefix == null ? "Shot" : String(vars.card_label_prefix);
+          var accentName = vars.accent === "blue" || vars.accent === "violet" ? vars.accent : "green";
+          var themeStyles = getComputedStyle(root);
+          var palettes = {
+            green: {
+              accent: themeStyles.getPropertyValue("--brand").trim() || "#34d399",
+              dark: themeStyles.getPropertyValue("--brand").trim() || "#08795b",
+              glow: "rgba(52, 211, 153, 0.4)"
+            },
+            blue: {
+              accent: themeStyles.getPropertyValue("--accent").trim() || "#60a5fa",
+              dark: themeStyles.getPropertyValue("--accent").trim() || "#2563a8",
+              glow: "rgba(96, 165, 250, 0.42)"
+            },
+            violet: {
+              accent: themeStyles.getPropertyValue("--accent-2").trim() || "#a78bfa",
+              dark: themeStyles.getPropertyValue("--accent-2").trim() || "#6742b8",
+              glow: "rgba(167, 139, 250, 0.42)"
+            }
+          };
+          var palette = palettes[accentName];
+          root.style.setProperty("--vts-hero-index", heroIndex);
+          root.style.setProperty("--vts-accent", palette.accent);
+          root.style.setProperty("--vts-accent-dark", palette.dark);
+          labels.forEach(function(label, index) {
+            label.textContent = (prefix.length > 0 ? prefix + " " : "") + String(index + 1);
+          });
+          var heroCard = cards[heroIndex];
+          var heroAura = heroCard.querySelector(".vts-aura");
+          var nonHeroCards = cards.filter(function(_, index) {
+            return index !== heroIndex;
+          });
+          heroCard.setAttribute("aria-current", "true");
+          var IN_BASE = 1.4;
+          var THROW_BASE = 0.78;
+          var SNAP_BASE = 0.62;
+          var durationValue = parseFloat(root.dataset.duration || "4");
+          var duration = Number.isFinite(durationValue) ? Math.max(1e-3, durationValue) : 4;
+          var IN = Math.min(IN_BASE, duration);
+          var HOLD = Math.max(0, duration - IN);
+          var motionScale = IN / IN_BASE;
+          var THROW = THROW_BASE * motionScale;
+          var SNAP = SNAP_BASE * motionScale;
+          var SNAP_AT = THROW;
+          gsap2.set(clip, { opacity: 0 });
+          gsap2.set(rail, {
+            "--vts-throw-x": 140,
+            "--vts-throw-y": 7,
+            "--vts-tilt": 0.8
+          });
+          gsap2.set(cards, { opacity: 0.82, scale: 0.97 });
+          gsap2.set(heroAura, { opacity: 0, scale: 0.98 });
+          var tl = gsap2.timeline({ paused: true });
+          tl.to(clip, { opacity: 1, duration: Math.min(0.2, IN), ease: "power2.out" }, 0);
+          tl.to(
+            rail,
+            {
+              "--vts-throw-x": 16,
+              "--vts-throw-y": -1.4,
+              "--vts-tilt": -0.22,
+              duration: THROW,
+              ease: "power4.out"
+            },
+            0
+          );
+          tl.to(
+            rail,
+            {
+              "--vts-throw-x": 0,
+              "--vts-throw-y": 0,
+              "--vts-tilt": 0,
+              duration: SNAP,
+              ease: "back.out(1.7)"
+            },
+            SNAP_AT
+          );
+          tl.to(
+            nonHeroCards,
+            { opacity: 0.62, scale: 0.95, duration: SNAP, ease: "power2.out" },
+            SNAP_AT
+          );
+          tl.to(
+            heroCard,
+            {
+              opacity: 1,
+              scale: 1.04,
+              borderColor: palette.accent,
+              boxShadow: "0 4.2cqh 10cqh " + palette.glow,
+              duration: SNAP,
+              ease: "back.out(1.7)"
+            },
+            SNAP_AT
+          );
+          tl.to(
+            heroAura,
+            { opacity: 0.58, scale: 1, duration: SNAP * 0.7, ease: "power2.out" },
+            SNAP_AT + SNAP * 0.3
+          );
+          if (HOLD > 0.4) {
+            var breathHalf = Math.min(0.65, HOLD / 2);
+            var breathRepeat = Math.max(0, Math.floor(HOLD / breathHalf) - 1);
+            tl.to(
+              heroAura,
+              {
+                opacity: 0.78,
+                scale: 1.015,
+                duration: breathHalf,
+                ease: "sine.inOut",
+                yoyo: true,
+                repeat: breathRepeat
+              },
+              IN
+            );
+          }
+          tl.seek(0);
+          window2.__timelines = window2.__timelines || {};
+          window2.__timelines["velocity-throw-snap"] = tl;
+        })();
+      }).call(window, __hfScopedDocument, __hfScopedGsap, __hfScopedWindow, __hfScopedHyperframes);
+    } catch (_err) {
+      console.error(__hfErrorLabel, __hfCompId, _err);
+    } finally {
+      if (typeof report === "function") report("finish", __hfCompositionSrc || "index.html");
+    }
+  };
+  var __hfRecordAnimations = function(run) {
+    if (window.__hfSceneAnimations === void 0) {
+      window.__hfSceneAnimations = window.document.querySelector('meta[name="hf-scene-parts"]') ? {} : null;
+    }
+    var byComp = window.__hfSceneAnimations;
+    var globalTimeline = __hfBaseGsap && __hfBaseGsap.globalTimeline;
+    if (!byComp || !globalTimeline || !__hfTimelineCompId) return run();
+    var before = globalTimeline.getChildren(false);
+    var autoRemove = globalTimeline.autoRemoveChildren;
+    globalTimeline.autoRemoveChildren = false;
+    run();
+    globalTimeline.autoRemoveChildren = autoRemove;
+    var recorded = byComp[__hfTimelineCompId] = byComp[__hfTimelineCompId] || [];
+    globalTimeline.getChildren(false).forEach(function(animation) {
+      if (before.indexOf(animation) >= 0) return;
+      recorded.push(animation);
+      if (autoRemove && !animation.getChildren && animation.totalProgress() === 1) globalTimeline.remove(animation);
+    });
+  };
+  __hfFindRoot();
+  __hfRecordAnimations(__hfRun);
+})();</script></body>
+</html>

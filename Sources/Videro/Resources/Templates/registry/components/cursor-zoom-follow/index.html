@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<!--
+  Zoom Follow Cursor, standalone demo: a screen recording framed on a flat dark ground. The mounted
+  screen is the built-in dashboard; clicks land at 0.95s, 2.55s and 3.65s.
+-->
+<html lang="en">
+  <head><style data-hyperframes-text-rendering="true">html,body,*{text-rendering:geometricPrecision}</style><script data-hf-after-fonts-fallback="">document.addEventListener("DOMContentLoaded", function () {
+  if (window.__hfAfterFontsClaimed) return;
+  var T = "text/hf-after-fonts";
+  var all = [].slice.call(document.querySelectorAll('script[type="text/hf-after-fonts"], script[type="text/hf-after-fonts+module"]'));
+  if (!all.length) return;
+  console.warn("[hyperframes] the runtime has no web-font gate; composition scripts run without waiting for fonts");
+  var late = function (el) { return el.type !== T || el.matches('[defer][src], [defer][data-hf-inlined-src]'); };
+  var queue = all.filter(function (el) { return !late(el); }).concat(all.filter(late));
+  (function next() {
+    var el = queue.shift();
+    if (!el) return;
+    var s = document.createElement("script");
+    for (var i = 0; i < el.attributes.length; i++) s.setAttribute(el.attributes[i].name, el.attributes[i].value);
+    if (el.type === T) s.removeAttribute("type"); else s.type = "module";
+    s.async = el.hasAttribute("async");
+    s.text = el.text;
+    var waits = s.type !== "module" && s.hasAttribute("src") && !s.async && !s.noModule;
+    if (waits) { s.addEventListener("load", next); s.addEventListener("error", next); }
+    el.replaceWith(s);
+    if (!waits) next();
+  })();
+});
+//# sourceURL=hyperframes://after-fonts-fallback</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <title>Zoom Follow Cursor, Demo</title>
+    <script src="../../vendor/cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>*,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #111318;
+      }
+      .window {
+        position: absolute;
+        left: 160px;
+        top: 90px;
+        width: 1600px;
+        height: 900px;
+        border-radius: 22px;
+        overflow: hidden;
+        box-shadow:
+          0 0 0 1px #2a2d35,
+          0 24px 64px rgba(0, 0, 0, 0.5);
+      }
+
+[data-composition-id="cursor-zoom-follow"] [data-hf-authored-id="root"] {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          isolation: isolate;
+          container-type: size;
+          background: #f4f5f9;
+          font-family: var(--font-body, Inter, system-ui, sans-serif);
+          color: #171a26;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-cam,
+        [data-composition-id="cursor-zoom-follow"] .zf-app,
+        [data-composition-id="cursor-zoom-follow"] .zf-img {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-cam {
+          /* No will-change: a cached camera layer drew different pixels for the same t after a seek. */
+          transform-origin: 0 0;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-img {
+          object-fit: cover;
+          display: none;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-app div {
+          position: absolute;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-card {
+          border-radius: 1cqw;
+          background: #ffffff;
+          box-shadow: 0 0 0 1px rgba(20, 24, 40, 0.07);
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-menu {
+          padding: 0.35cqw;
+          font-size: 1cqw;
+          opacity: 0;
+          transform-origin: 50% 0;
+          box-shadow:
+            0 0 0 1px rgba(20, 24, 40, 0.07),
+            0 0.8cqw 2cqw rgba(20, 24, 40, 0.14);
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-menu p {
+          margin: 0;
+          padding: 0.65cqw 0.8cqw;
+          border-radius: 0.65cqw;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-menu p.hover {
+          background: #f1f3f7;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-state {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-icon {
+          width: 1cqw;
+          height: 1cqw;
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 2;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-menu .zf-icon {
+          color: var(--zf-accent);
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-side {
+          left: 0;
+          top: 0;
+          width: 15%;
+          height: 100%;
+          background: #ffffff;
+          box-shadow: 1px 0 0 rgba(20, 24, 40, 0.07);
+          padding: 2.2cqw 1.6cqw;
+          font-size: 1.05cqw;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-side p {
+          margin: 0 0 1.5cqw;
+          color: #5d6275;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-side p.on {
+          color: #171a26;
+          font-weight: 650;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-h {
+          font-size: 2.1cqw;
+          font-weight: 700;
+          letter-spacing: -0.02em;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-sub {
+          font-size: 0.95cqw;
+          color: #7a7f93;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-pill {
+          height: 5.4%;
+          border-radius: 0.7cqw;
+          font-size: 1.05cqw;
+          font-weight: 600;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.6cqw;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-range.open {
+          box-shadow: 0 0 0 2px var(--zf-accent);
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-kpi b {
+          display: block;
+          font-size: 2cqw;
+          margin-top: 0.5cqw;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-kpi span {
+          font-size: 0.95cqw;
+          color: #7a7f93;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-row {
+          left: 2%;
+          right: 2%;
+          height: 20%;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          font-size: 1cqw;
+          border-top: 1px solid #eef0f5;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-bar {
+          left: 6%;
+          right: 6%;
+          color: #5d6275;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-bar i {
+          display: block;
+          height: 0.7cqw;
+          margin-top: 0.5cqw;
+          border-radius: 0.35cqw;
+          background: #b9d8ff;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-ripple {
+          position: absolute;
+          left: 0;
+          top: 0;
+          box-sizing: border-box;
+          border: 0 solid var(--zf-accent);
+          border-radius: 50%;
+          opacity: 0;
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-cursor {
+          position: absolute;
+          left: 0;
+          top: 0;
+          filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.3));
+        }
+        [data-composition-id="cursor-zoom-follow"] .zf-cursor path {
+          fill: #ffffff;
+          stroke: #141414;
+          stroke-width: 1.4;
+          stroke-linejoin: round;
+        }
+
+[data-composition-id="cursor-zoom-follow"] {
+  --zoom: 1.8;
+  --click1-x: 68.5;
+  --click1-y: 7.5;
+  --click2-x: 50;
+  --click2-y: 48.5;
+  --click3-x: 90.5;
+  --click3-y: 7.5;
+  --accent: #0a84ff;
+}</style>
+  <script data-hyperframes-preview-runtime="1" src="../../vendor/hyperframe.runtime.iife.js"></script>
+<script>window.__hfVariablesByComp = Object.assign({}, window.__hfVariablesByComp || {}, {"cursor-zoom-follow":{"image":"","zoom":1.8,"click1_x":68.5,"click1_y":7.5,"click2_x":50,"click2_y":48.5,"click3_x":90.5,"click3_y":7.5,"accent":"#0a84ff"}});</script></head>
+  <body>
+    <div id="root" data-composition-id="cursor-zoom-follow-demo" data-start="0" data-width="1920" data-height="1080" data-duration="5.8">
+      <div data-composition-file="./cursor-zoom-follow.html" class="window clip" id="cursor-zoom-follow" data-composition-id="cursor-zoom-follow" data-variable-values="{&quot;zoom&quot;:1.8,&quot;accent&quot;:&quot;#0a84ff&quot;}" data-start="0" data-duration="5.8" data-track-index="0" data-width="1600" data-height="900"><div style="width:100%;height:100%" data-hf-inner-root="true" data-hf-authored-id="root">
+        <div class="zf-cam" id="zf-cam">
+          <img class="zf-img" id="zf-img" alt="">
+          <div class="zf-app" id="zf-app">
+            <div class="zf-side">
+              <p class="on">Overview</p>
+              <p>Revenue</p>
+              <p>Customers</p>
+              <p>Invoices</p>
+              <p>Settings</p>
+            </div>
+            <div class="zf-h" style="left: 18%; top: 4%">Revenue</div>
+            <div class="zf-sub" style="left: 18%; top: 9.2%">Updated 2 minutes ago</div>
+            <div class="zf-pill zf-card zf-range" id="zf-range" style="left: 62%; top: 4.8%; width: 13%">
+              <span id="zf-range-label">Last 30 days</span>
+              <svg class="zf-icon" viewBox="0 0 16 16" style="color: #7a7f93">
+                <path d="M4 6l4 4 4-4" />
+              </svg>
+            </div>
+            <div class="zf-pill" id="zf-export" style="left: 85%; top: 4.8%; width: 11%; background: #171a26; color: #fff">
+              <span class="zf-state">Export</span>
+              <span class="zf-state" style="opacity: 0">Exporting…</span>
+              <span class="zf-state" style="opacity: 0; gap: 0.5cqw"><svg class="zf-icon" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>Exported</span>
+            </div>
+            <div class="zf-card zf-kpi" style="left: 18%; top: 16%; width: 24.5%; height: 13%; padding: 1.4cqw">
+              <span>Net revenue</span><b>$84,210</b>
+            </div>
+            <div class="zf-card zf-kpi" style="left: 44.75%; top: 16%; width: 24.5%; height: 13%; padding: 1.4cqw">
+              <span>Active customers</span><b>1,284</b>
+            </div>
+            <div class="zf-card zf-kpi" style="left: 71.5%; top: 16%; width: 24.5%; height: 13%; padding: 1.4cqw">
+              <span>Churn</span><b>2.1%</b>
+            </div>
+            <div class="zf-card" style="left: 18%; top: 32%; width: 51.25%; height: 35%">
+              <svg viewBox="0 0 100 50" preserveAspectRatio="none" style="position: absolute; inset: 12% 4% 8%; width: 92%; height: 80%">
+                <path id="zf-line" d="M0 40 L10 36 L20 38 L30 30 L40 31 L50 22 L60 25 L70 17 L80 19 L90 10 L100 12" fill="none" stroke="#0a84ff" stroke-width="1.2" vector-effect="non-scaling-stroke" />
+              </svg>
+              <div class="zf-card" id="zf-tip" style="
+                  left: 60%;
+                  top: 8%;
+                  padding: 0.6cqw 0.9cqw;
+                  font-size: 0.95cqw;
+                  opacity: 0;
+                  box-shadow: 0 0.6cqw 1.6cqw rgba(20, 24, 40, 0.16);
+                ">
+                Aug 25 <b>$3,920</b>
+              </div>
+            </div>
+            <div class="zf-card" style="
+                left: 71.5%;
+                top: 32%;
+                width: 24.5%;
+                height: 35%;
+                padding: 1.4cqw;
+                font-size: 1cqw;
+              ">
+              <b>Top plans</b>
+              <div class="zf-bar" style="top: 26%">Team<i style="width: 46%"></i></div>
+              <div class="zf-bar" style="top: 50%">Business<i style="width: 32%"></i></div>
+              <div class="zf-bar" style="top: 74%">Starter<i style="width: 22%"></i></div>
+            </div>
+            <div class="zf-card" style="left: 18%; top: 70%; width: 78%; height: 26%">
+              <div class="zf-row" style="top: 0; border: 0; color: #7a7f93">
+                Customer<span>Plan</span><span>Amount</span>
+              </div>
+              <div class="zf-row" style="top: 20%">
+                Northwind Outfitters<span>Team</span><span>$1,240</span>
+              </div>
+              <div class="zf-row" style="top: 40%">
+                Lumen Dental<span>Starter</span><span>$320</span>
+              </div>
+              <div class="zf-row" style="top: 60%">
+                Parkside Studio<span>Business</span><span>$2,880</span>
+              </div>
+            </div>
+            <div class="zf-card zf-menu" id="zf-menu" style="left: 62%; top: 11%; width: 13%">
+              <p>
+                Last 7 days<svg class="zf-icon" style="opacity: 0" viewBox="0 0 16 16">
+                  <path d="M3.5 8.5l3 3 6-7" />
+                </svg>
+              </p>
+              <p>
+                Last 30 days<svg class="zf-icon" viewBox="0 0 16 16">
+                  <path d="M3.5 8.5l3 3 6-7" />
+                </svg>
+              </p>
+              <p>
+                Last 90 days<svg class="zf-icon" style="opacity: 0" viewBox="0 0 16 16">
+                  <path d="M3.5 8.5l3 3 6-7" />
+                </svg>
+              </p>
+            </div>
+          </div>
+          <div class="zf-ripple" id="zf-ripple"></div>
+          <svg class="zf-cursor" id="zf-cursor" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 3 L5 19 L9 15 L12 22 L15 20.5 L11.5 14 L18 14 Z" />
+          </svg>
+        </div>
+      </div></div>
+    </div>
+
+    
+  <script type="text/hf-after-fonts">window.__timelines = window.__timelines || {};
+var tl = gsap.timeline({ paused: true });
+window.__timelines["cursor-zoom-follow-demo"] = tl;
+(function() {
+  (function() {
+    "use strict";
+    (() => {
+      function q(e) {
+        return e ? /[\w-]/.test(e) || e.charCodeAt(0) >= 128 : false;
+      }
+      function L(e) {
+        return e === " " || e === "	" || e === `
+` || e === "\r" || e === "\f";
+      }
+      var Y = /^[0-9a-fA-F]{1,6}/;
+      function Z(e) {
+        let n = e >= 55296 && e <= 57343;
+        return e === 0 || e > 1114111 || n ? 65533 : e;
+      }
+      function K(e, n) {
+        return e[n] === "\r" && e[n + 1] === `
+` ? n + 2 : L(e[n]) ? n + 1 : n;
+      }
+      function T(e, n) {
+        let t = e[n + 1];
+        if (t === void 0 || /[\n\r\f]/.test(t)) return null;
+        let s = Y.exec(e.slice(n + 1, n + 7));
+        if (!s) return { value: t, end: n + 2 };
+        let r = Z(Number.parseInt(s[0], 16));
+        return { value: String.fromCodePoint(r), end: K(e, n + 1 + s[0].length) };
+      }
+      function ee(e, n) {
+        let t = (r) => q(r) && !/[0-9-]/.test(r), s = (r) => e[r] === "\\" && T(e, r) !== null;
+        return e[n] === "-" ? e[n + 1] === "-" || t(e[n + 1]) || s(n + 1) : t(e[n]) || s(n);
+      }
+      function C(e, n) {
+        let t = n;
+        for (; e.startsWith("/*", t); ) {
+          let s = e.indexOf("*/", t + 2);
+          t = s < 0 ? e.length : s + 2;
+        }
+        return t;
+      }
+      function I(e, n) {
+        let t = C(e, n);
+        for (; L(e[t]); ) t = C(e, t + 1);
+        return t;
+      }
+      function y(e, n) {
+        if (!ee(e, n)) return null;
+        let t = n, s = "";
+        for (; t < e.length; ) {
+          let r = e[t];
+          if (r === "\\") {
+            let i = T(e, t);
+            if (!i) break;
+            s += i.value, t = i.end;
+            continue;
+          }
+          if (!q(r)) break;
+          s += r, t += 1;
+        }
+        return t === n ? null : { value: s, end: t };
+      }
+      var $ = 45;
+      function O(e) {
+        return e >= 48 && e <= 57;
+      }
+      function ne(e) {
+        return e >= 128 || e === $ || e === 95 || O(e) || e >= 65 && e <= 90 || e >= 97 && e <= 122;
+      }
+      function te(e, n) {
+        let t = e.charCodeAt(n);
+        return t >= 1 && t <= 31 || t === 127 ? true : O(t) ? n === 0 || n === 1 && e.charCodeAt(0) === $ : false;
+      }
+      function x(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          let s = e.charCodeAt(t), r = e[t];
+          s === 0 ? n += "\uFFFD" : te(e, t) ? n += `\\${s.toString(16)} ` : t === 0 && e.length === 1 && s === $ ? n += `\\${r}` : ne(s) ? n += r : n += `\\${r}`;
+        }
+        return n;
+      }
+      var A = -1, R = -2, M = /\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|[\s\S])/y;
+      function H(e) {
+        let n = e.length, t = new Int32Array(n + 2).fill(A);
+        for (let o = n - 2; o >= 0; o -= 1) t[o] = e[o] === "*" && e[o + 1] === "/" ? o : t[o + 1];
+        let s = (o) => {
+          let l = t[o + 2];
+          return l === A ? A : l + 2;
+        }, r = (o, l, S) => {
+          let W = [], h = l, k;
+          for (; ; ) {
+            if (h >= n) {
+              k = A;
+              break;
+            }
+            if (o[h] !== R) {
+              k = o[h];
+              break;
+            }
+            W.push(h);
+            let w = S(h);
+            if (typeof w != "number") {
+              k = w[0];
+              break;
+            }
+            h = w;
+          }
+          for (let w of W) o[w] = k;
+          return k;
+        }, i = { '"': new Int32Array(n).fill(R), "'": new Int32Array(n).fill(R) }, a = (o, l) => r(i[o], l, (S) => e[S] === o ? [S] : e[S] === "\\" ? S + 1 < n ? S + 2 : [A] : S + 1), f = (o) => {
+          let l = a(e[o], o + 1);
+          return l === A ? A : l + 1;
+        }, g = (o) => {
+          let l = e[o];
+          return l === "/" && e[o + 1] === "*" ? s(o) : l === '"' || l === "'" ? f(o) : l !== "\\" ? o + 1 : o + 1 < n ? o + 2 : A;
+        }, m = new Int32Array(n).fill(R), p = (o) => r(m, o, (l) => {
+          if (e[l] === "]") return [l];
+          let S = g(l);
+          return S === A ? [A] : S;
+        }), c = (o) => (M.lastIndex = o, M.test(e) ? M.lastIndex : A), u = (o) => {
+          let l = p(o + 1);
+          return l === A ? A : l + 1;
+        }, d = (o) => {
+          let l = e[o];
+          return l === "/" ? e[o + 1] === "*" ? s(o) : A : l === "\\" ? c(o) : l === '"' || l === "'" ? f(o) : l === "[" ? u(o) : A;
+        }, b = [];
+        for (let o = 0; o < n; ) {
+          let l = d(o);
+          l === A ? o += 1 : (b.push([o, l]), o = l);
+        }
+        return b;
+      }
+      function U(e) {
+        let n = new Array(e.length).fill(true);
+        for (let [t, s] of H(e)) n.fill(false, t, s);
+        return n;
+      }
+      function j(e) {
+        let n = [];
+        if (!e.includes("#")) return n;
+        let t = U(e);
+        for (let s = 0; s < e.length; s += 1) {
+          if (!t[s] || e[s] !== "#") continue;
+          let r = y(e, s + 1);
+          r && (n.push(r.value), s = r.end - 1);
+        }
+        return n;
+      }
+      function V(e, n, t) {
+        if (n.length === 0 || !e.includes("#")) return e;
+        let s = new Set(n), r = U(e), i = "", a = 0;
+        for (; a < e.length; ) {
+          let f = r[a] && e[a] === "#" ? y(e, a + 1) : null;
+          f && s.has(f.value) ? (i += t(f.value, e.slice(a, f.end)), a = f.end) : (i += e[a], a += 1);
+        }
+        return i;
+      }
+      function re(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          if (e[t] === "\\") {
+            let s = e[t + 1];
+            if (s !== void 0 && /[\n\r\f]/.test(s)) {
+              t = K(e, t + 1) - 1;
+              continue;
+            }
+            let r = T(e, t);
+            if (r) {
+              n += r.value, t = r.end - 1;
+              continue;
+            }
+          }
+          n += e[t];
+        }
+        return n;
+      }
+      function F(e) {
+        return Array.from(e, (n) => {
+          let t = n.charCodeAt(0);
+          return t === 0 ? "\uFFFD" : t < 32 || t === 127 || n === "<" ? `\\${t.toString(16)} ` : n === '"' || n === "\\" ? `\\${n}` : n;
+        }).join("");
+      }
+      function se(e, n) {
+        return e ? { kind: "any" } : n === void 0 ? { kind: "none" } : { kind: "named", prefix: n };
+      }
+      function ie(e, n) {
+        return e[n] === "|" && e[n + 1] !== "=";
+      }
+      function oe(e, n) {
+        let t = e[n] === "*", s = t ? { value: "*", end: n + 1 } : y(e, n), r = C(e, s?.end ?? n);
+        if (!ie(e, r)) return t ? null : s ? { token: s, namespace: { kind: "none" } } : null;
+        let i = y(e, C(e, r + 1));
+        return i ? { token: i, namespace: se(t, s?.value) } : null;
+      }
+      function ae(e) {
+        if (e[0] !== "[") return null;
+        let n = I(e, 1), t = oe(e, n);
+        if (!t) return null;
+        let { token: s, namespace: r } = t;
+        return { name: s.value, rawName: e.slice(n, s.end), namespace: r, end: s.end };
+      }
+      function ue(e, n) {
+        let t = /^(?:"((?:\\[\s\S]|[^"\\])*)"|'((?:\\[\s\S]|[^'\\])*)')/.exec(e.slice(n));
+        return t ? { value: re(t[1] ?? t[2]), end: n + t[0].length } : y(e, n);
+      }
+      function le(e, n) {
+        let t = I(e, n), s = y(e, t);
+        if (s) {
+          if (!/^[is]$/i.test(s.value)) return null;
+          t = I(e, s.end);
+        }
+        return e[t] !== "]" || t !== e.length - 1 ? null : { flag: s?.value };
+      }
+      function z(e) {
+        let n = ae(e);
+        if (!n) return null;
+        let t = I(e, n.end), r = ["=", "~=", "|=", "^=", "$=", "*="].find((f) => e.startsWith(f, t));
+        if (!r) return null;
+        let i = ue(e, I(e, t + r.length));
+        if (!i) return null;
+        let a = le(e, i.end);
+        return a ? { name: n.name, rawName: n.rawName, namespace: n.namespace, operator: r, value: i.value, flag: a.flag } : null;
+      }
+      function _(e, n) {
+        let t = "", s = 0;
+        for (let [r, i] of H(e)) e[r] === "[" && (t += e.slice(s, r) + n(e.slice(r, i)), s = i);
+        return t + e.slice(s);
+      }
+      var fe = "data-hf-svg-reference-aliases", v = (e) => e.replace(/[A-Z]/g, (n) => n.toLowerCase()), G = (e, n) => JSON.stringify([v(e), n]), D = /* @__PURE__ */ new WeakMap();
+      function P(e, n, t) {
+        let s = e.get(n);
+        s || e.set(n, s = { all: [], lookups: /* @__PURE__ */ new Map() }), s.all.push(t);
+      }
+      function de(e, n) {
+        let { namespaceURI: t } = n;
+        t === null && P(e.unprefixed, v(n.name), n), P(e.anyNamespace, v(n.localName), n), P(e.inNamespace, G(n.localName, t), n);
+      }
+      function ge(e) {
+        let n = D.get(e);
+        if (n) return n;
+        n = { everyRecordedId: /* @__PURE__ */ new Set(), renamedIdAlternatives: /* @__PURE__ */ new Map(), unprefixed: /* @__PURE__ */ new Map(), anyNamespace: /* @__PURE__ */ new Map(), inNamespace: /* @__PURE__ */ new Map() };
+        let t = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Set();
+        for (let r of e) {
+          if (r.name === "id" && n.everyRecordedId.add(r.before), r.before === r.after) continue;
+          let i = JSON.stringify([r.name, r.localName, r.namespaceURI, r.before, r.after]);
+          if (s.has(i) || (s.add(i), de(n, r), r.name !== "id")) continue;
+          let a = t.get(r.before);
+          a || t.set(r.before, a = /* @__PURE__ */ new Set([`#${x(r.before)}`])), a.add(`#${x(r.after)}`);
+        }
+        for (let [r, i] of t) n.renamedIdAlternatives.set(r, `:is(${[...i].join(", ")})`);
+        return D.set(e, n), n;
+      }
+      var me = (e) => e, J = (e) => e.split("").reverse().join(""), pe = /[ \t\r\n\f]+/;
+      function Q(e, n, t) {
+        let s = e.lookups.get(n);
+        if (s) return s;
+        let r = e.all.map((i, a) => [t(i.before), a]);
+        return r.sort(([i], [a]) => i < a ? -1 : i > a ? 1 : 0), s = { keys: r.map(([i]) => i), at: r.map(([, i]) => i) }, e.lookups.set(n, s), s;
+      }
+      function N({ keys: e, at: n }, t, s = false) {
+        let r = 0;
+        for (let a = e.length; r < a; ) {
+          let f = r + a >>> 1;
+          e[f] < t ? r = f + 1 : a = f;
+        }
+        let i = [];
+        for (let a = r; a < e.length && (s ? e[a] === t : e[a].startsWith(t)); a++) i.push(n[a]);
+        return i;
+      }
+      function be(e, n, t, s) {
+        let r = e.lookups.get(n);
+        if (!r) {
+          r = /* @__PURE__ */ new Map();
+          for (let [i, a] of e.all.entries()) for (let f of new Set(t(a.before).split(pe))) {
+            let g = r.get(f);
+            g ? g.push(i) : r.set(f, [i]);
+          }
+          e.lookups.set(n, r);
+        }
+        return r.get(s) ?? [];
+      }
+      var E = ({ entry: e, fold: n, id: t }) => Q(e, t("^="), n), Ae = { "=": (e) => N(E(e), e.value, true), "^=": (e) => N(E(e), e.value), "$=": ({ entry: e, value: n, fold: t, id: s }) => N(Q(e, s("$="), (r) => J(t(r))), J(n)), "|=": (e) => [...N(E(e), e.value, true), ...N(E(e), `${e.value}-`)], "~=": ({ entry: e, value: n, fold: t, id: s }) => be(e, s("~="), t, n), "*=": ({ entry: e, value: n, fold: t, chargeScan: s }) => e.all.flatMap((r, i) => (s?.(r.before.length), t(r.before).includes(n) ? [i] : [])) };
+      function Se(e, { operator: n, value: t, flag: s }, r) {
+        if (!t && n !== "=" && n !== "|=") return [];
+        let i = s?.toLowerCase() === "i", a = i ? v : me, f = (g) => i ? `${g} i` : g;
+        return Ae[n]({ entry: e, value: a(t), fold: a, id: f, chargeScan: r });
+      }
+      function he(e, { name: n, namespace: t }, s) {
+        if (t.kind === "none") return e.unprefixed.get(v(n));
+        if (t.kind === "any") return e.anyNamespace.get(v(n));
+        let r = s.get(t.prefix);
+        return r === void 0 ? void 0 : e.inNamespace.get(G(n, r));
+      }
+      function ye(e, n, t, s) {
+        let r = he(e, n, t);
+        return r ? Se(r, n, s).sort((i, a) => i - a).map((i) => r.all[i]) : [];
+      }
+      function B(e, n, t, s, r, i) {
+        let a = ge(t), f = (c) => {
+          let u = z(c);
+          if (!u || u.namespace.kind === "named" != (s !== void 0)) return c;
+          let { rawName: d, flag: b } = u, o = /* @__PURE__ */ new Set([c]);
+          for (let l of ye(a, u, s, i)) {
+            let S = `[${d}="${F(l.after)}"${b ? ` ${b}` : ""}]`;
+            o.has(S) || (r?.(S.length + (o.size === 1 ? 7 : 2)), o.add(S));
+          }
+          return o.size === 1 ? c : `:is(${[...o].join(", ")})`;
+        };
+        if (s) return _(e, f);
+        let g = new Map(n.map(({ id: c, replacement: u }) => [c, u])), m = j(e).filter((c) => g.has(c) || a.renamedIdAlternatives.has(c)), p = V(e, m, (c, u) => {
+          let d = g.get(c) ?? a.renamedIdAlternatives.get(c);
+          return r?.(d.length - u.length), d;
+        });
+        return _(p, f);
+      }
+      function ve(e, n, t = true) {
+        let s = [], i = (t ? [...e.querySelectorAll(`[${n}]`)] : []).map((f) => f.getAttribute(n)), a = e.getAttribute?.(n);
+        a && i.unshift(a);
+        for (let f of i) {
+          let g;
+          try {
+            g = JSON.parse(f);
+          } catch {
+            continue;
+          }
+          if (!Array.isArray(g)) continue;
+          let m = g;
+          for (let p of m) {
+            if (!ke(p)) continue;
+            let { name: c, localName: u, namespaceURI: d, before: b, after: o } = p;
+            s.push({ name: c, localName: u, namespaceURI: d, before: b, after: o });
+          }
+        }
+        return s;
+      }
+      function ke(e) {
+        if (!e || typeof e != "object") return false;
+        let { name: n, localName: t, namespaceURI: s, before: r, after: i } = e;
+        return typeof n == "string" && typeof t == "string" && (s === null || typeof s == "string") && typeof r == "string" && typeof i == "string";
+      }
+      function we(e) {
+        let n = [], t = [], s = false, r, i = /* @__PURE__ */ new WeakMap(), a = (m, p) => {
+          for (let c of m) {
+            if ("selectorText" in c) {
+              let u = c, d = i.get(u), b = u.selectorText, o = d?.applied === b ? d.authored : b, l = B(o, [], t, p);
+              l !== b && (u.selectorText = l), l === o ? i.delete(u) : i.set(u, { authored: o, applied: u.selectorText });
+            }
+            "cssRules" in c && a(c.cssRules, p);
+          }
+        }, f = () => {
+          if (t.length) for (let m of e.document.styleSheets) {
+            let p;
+            try {
+              p = m.cssRules;
+            } catch {
+              continue;
+            }
+            let c = /* @__PURE__ */ new Map();
+            for (let u of p) {
+              if (!("namespaceURI" in u)) continue;
+              let { prefix: d, namespaceURI: b } = u;
+              d && c.set(d, b || null);
+            }
+            c.size && a(p, c);
+          }
+        }, g = { rewrite: (m, p = []) => {
+          if (typeof m != "string" || !m.includes("#") && !m.includes("[")) return m;
+          let c = B(m, p.length ? [...p, ...n] : n, t);
+          if (c !== m) {
+            if (!r) {
+              let u = e.document.createElement("div");
+              r = u.matches.bind(u);
+            }
+            r(m);
+          }
+          return c;
+        }, refresh() {
+          t = ve(e.document, fe).filter((u) => u.before !== u.after);
+          let m = new Set(t.filter((u) => u.name === "id").map((u) => u.before)), p = /* @__PURE__ */ new Set();
+          n = [];
+          for (let u of e.document.querySelectorAll("[data-hf-authored-id][id]")) {
+            let d = u.getAttribute("data-hf-authored-id");
+            if (!d || d === u.id || p.has(d) || m.has(d)) continue;
+            p.add(d);
+            let b = F(d);
+            n.push({ id: d, replacement: `:is(#${x(d)}, [data-hf-authored-id="${b}"])` });
+          }
+          if (f(), s || !n.length && !t.length) return;
+          let c = e.Element.prototype;
+          c.querySelector = new Proxy(c.querySelector, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), c.querySelectorAll = new Proxy(c.querySelectorAll, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), s = true;
+        } };
+        e.__hfSvgSelectorAliases = g, g.refresh();
+      }
+      function X() {
+        let e = window;
+        e.__hfSvgSelectorAliases || we(e);
+      }
+      X();
+    })();
+  })();
+  var __hfCompId = "cursor-zoom-follow";
+  var __hfTimelineCompId = "cursor-zoom-follow";
+  var __hfErrorLabel = "[HyperFrames] composition script error:";
+  var __hfAuthoredRootId = "root";
+  var __hfCompositionSrc = "./cursor-zoom-follow.html";
+  var __hfAuthoredRootAttr = "data-hf-authored-id";
+  var __hfEscapeAttr = function(value) {
+    return (value + "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  };
+  var __hfRootSelector = '[data-composition-id="cursor-zoom-follow"]';
+  var __hfRoot = null;
+  var __hfRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"cursor-zoom-follow"|'cursor-zoom-follow')\\s*\\]`;
+  var __hfTimelineRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"cursor-zoom-follow"|'cursor-zoom-follow')\\s*\\]`;
+  var __hfTimingSelectorPattern = `\\s*\\[\\s*data-(?:start|duration)\\s*=\\s*(?:"[^"]*"|'[^']*')\\s*\\]`;
+  var __hfAuthoredRootSelector = __hfAuthoredRootId ? "[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(__hfAuthoredRootId) + '"]' : "";
+  var __hfAuthoredRootEntries = __hfAuthoredRootSelector ? [{ id: __hfAuthoredRootId, replacement: __hfAuthoredRootSelector }] : [];
+  var __hfRootSelectorText = function() {
+    return __hfRootSelector;
+  };
+  var __hfNormalizeSelector = function(selector) {
+    if (!__hfCompId || typeof selector !== "string") return selector;
+    var normalized = selector.replace(new RegExp(__hfRootSelectorPattern + "(?:" + __hfTimingSelectorPattern + ")+", "g"), __hfRootSelectorText).replace(new RegExp("(?:" + __hfTimingSelectorPattern + ")+" + __hfRootSelectorPattern, "g"), __hfRootSelectorText).replace(new RegExp(__hfRootSelectorPattern, "g"), __hfRootSelectorText);
+    if (__hfTimelineCompId !== __hfCompId) {
+      normalized = normalized.replace(new RegExp(__hfTimelineRootSelectorPattern, "g"), __hfRootSelectorText);
+    }
+    return window.__hfSvgSelectorAliases.rewrite(normalized, __hfAuthoredRootEntries);
+  };
+  var __hfFindRoot = function() {
+    if (!__hfRoot && __hfRootSelector) {
+      __hfRoot = window.document.querySelector(__hfRootSelector);
+    }
+    return __hfRoot;
+  };
+  var __hfContains = function(node) {
+    var root = __hfFindRoot();
+    return !root || node === root || root.contains(node);
+  };
+  var __hfQueryAll = function(selector) {
+    var root = __hfFindRoot();
+    if (!root || typeof selector !== "string") {
+      return window.document.querySelectorAll(selector);
+    }
+    return Array.prototype.filter.call(window.document.querySelectorAll(__hfNormalizeSelector(selector)), function(node) {
+      return __hfContains(node);
+    });
+  };
+  var __hfQueryOne = function(selector) {
+    var matches = __hfQueryAll(selector);
+    return matches[0] || null;
+  };
+  var __hfGetElementById = function(id) {
+    var found = window.document.getElementById(id);
+    if (found && __hfContains(found)) return found;
+    var root = __hfFindRoot();
+    if (!root) return found || null;
+    var idValue = id + "";
+    if (__hfAuthoredRootId && __hfAuthoredRootId === idValue && root.getAttribute && root.getAttribute(__hfAuthoredRootAttr) === idValue) {
+      return root;
+    }
+    if (root.id === idValue) return root;
+    if (typeof root.querySelector !== "function") return null;
+    try {
+      var authoredRootMatch = root.querySelector("[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(idValue) + '"]');
+      if (authoredRootMatch) return authoredRootMatch;
+    } catch {
+    }
+    if (typeof CSS !== "undefined" && CSS && typeof CSS.escape === "function") {
+      try {
+        return root.querySelector("#" + CSS.escape(idValue)) || null;
+      } catch {
+      }
+    }
+    try {
+      return root.querySelector('[id="' + __hfEscapeAttr(idValue) + '"]') || null;
+    } catch {
+    }
+    return null;
+  };
+  var __hfScopedDocument = typeof Proxy === "function" ? new Proxy(window.document, {
+    get: function(target, prop, receiver) {
+      if (prop === "querySelector") return __hfQueryOne;
+      if (prop === "querySelectorAll") return __hfQueryAll;
+      if (prop === "getElementById") return __hfGetElementById;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  }) : window.document;
+  var __hfTimelineRegistryProxy = null;
+  var __hfGetTimelineRegistry = function() {
+    window.__timelines = window.__timelines || {};
+    if (!__hfCompId || __hfCompId === __hfTimelineCompId || typeof Proxy !== "function") {
+      return window.__timelines;
+    }
+    if (!__hfTimelineRegistryProxy) {
+      __hfTimelineRegistryProxy = new Proxy(window.__timelines, {
+        get: function(target, prop, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.get(target, prop, target);
+          }
+          var runtimeValue = Reflect.get(target, __hfTimelineCompId, target);
+          return runtimeValue === void 0 ? Reflect.get(target, prop, target) : runtimeValue;
+        },
+        set: function(target, prop, value, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.set(target, prop, value, target);
+          }
+          var authoredValue = Reflect.get(target, __hfCompId, target);
+          var ownsAuthored = authoredValue === void 0 || authoredValue === Reflect.get(target, __hfTimelineCompId, target);
+          var runtimeSet = Reflect.set(target, __hfTimelineCompId, value, target);
+          if (!ownsAuthored) return runtimeSet;
+          return Reflect.set(target, __hfCompId, value, target) && runtimeSet;
+        }
+      });
+    }
+    return __hfTimelineRegistryProxy;
+  };
+  var __hfScopedWindow = typeof Proxy === "function" ? new Proxy(window, {
+    get: function(target, prop, receiver) {
+      if (prop === "__timelines") return __hfGetTimelineRegistry();
+      if (prop === "__hyperframes") return __hfScopedHyperframes;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" && value.prototype === void 0 ? value.bind(target) : value;
+    },
+    set: function(target, prop, value, receiver) {
+      if (prop === "__timelines") {
+        if (value === __hfTimelineRegistryProxy) return true;
+        target.__timelines = value || {};
+        __hfTimelineRegistryProxy = null;
+        return true;
+      }
+      return Reflect.set(target, prop, value, target);
+    }
+  }) : window;
+  var __hfResolveGsapTarget = function(target) {
+    if (typeof target !== "string" && !Array.isArray(target)) return target;
+    var resolved = typeof target === "string" ? __hfQueryAll(target) : target.reduce(function(resolved2, item) {
+      if (typeof item === "string") {
+        return resolved2.concat(Array.prototype.slice.call(__hfQueryAll(item)));
+      }
+      resolved2.push(item);
+      return resolved2;
+    }, []);
+    if (!resolved.length) {
+      var originalTarget = String(target);
+      resolved = [];
+      resolved.toString = function() {
+        return originalTarget;
+      };
+    }
+    return resolved;
+  };
+  var __hfScopeTimeline = function(timeline) {
+    if (!timeline || timeline.__hfScopedCompositionRoot === __hfFindRoot()) return timeline;
+    ["to", "from", "fromTo", "set"].forEach(function(method) {
+      var original = timeline[method];
+      if (typeof original !== "function") return;
+      timeline[method] = function(target) {
+        var args = Array.prototype.slice.call(arguments);
+        args[0] = __hfResolveGsapTarget(target);
+        return original.apply(timeline, args);
+      };
+    });
+    try {
+      Object.defineProperty(timeline, "__hfScopedCompositionRoot", {
+        value: __hfFindRoot(),
+        configurable: true
+      });
+    } catch {
+    }
+    return timeline;
+  };
+  var __hfBaseGsap = typeof gsap === "undefined" ? window.gsap : gsap;
+  var __hfScopedGsap = !__hfBaseGsap || typeof Proxy !== "function" ? __hfBaseGsap : new Proxy(__hfBaseGsap, {
+    get: function(target, prop, receiver) {
+      if (prop === "timeline") {
+        return function() {
+          return __hfScopeTimeline(target.timeline.apply(target, arguments));
+        };
+      }
+      if (prop === "to" || prop === "from" || prop === "fromTo" || prop === "set") {
+        return function(firstArg) {
+          var args = Array.prototype.slice.call(arguments);
+          args[0] = __hfResolveGsapTarget(firstArg);
+          return target[prop].apply(target, args);
+        };
+      }
+      if (prop === "utils" && target.utils && typeof Proxy === "function") {
+        return new Proxy(target.utils, {
+          get: function(utilsTarget, utilsProp, utilsReceiver) {
+            if (utilsProp === "toArray") {
+              return function(firstArg) {
+                var args = Array.prototype.slice.call(arguments);
+                args[0] = __hfResolveGsapTarget(firstArg);
+                return utilsTarget.toArray.apply(utilsTarget, args);
+              };
+            }
+            if (utilsProp === "selector") {
+              return function(base) {
+                var baseEl = typeof base === "string" ? __hfQueryOne(base) : base;
+                var root = baseEl || __hfFindRoot();
+                return function(selector) {
+                  if (!root || typeof selector !== "string") return [];
+                  return Array.prototype.filter.call(
+                    window.document.querySelectorAll(__hfNormalizeSelector(selector)),
+                    function(node) {
+                      return node === root || typeof root.contains === "function" && root.contains(node);
+                    }
+                  );
+                };
+              };
+            }
+            var value2 = Reflect.get(utilsTarget, utilsProp, utilsTarget);
+            return typeof value2 === "function" ? value2.bind(utilsTarget) : value2;
+          }
+        });
+      }
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+  var __hfBaseHyperframes = window.__hyperframes;
+  var __hfScopedHyperframes = !__hfBaseHyperframes ? __hfBaseHyperframes : Object.assign({}, __hfBaseHyperframes, {
+    assetUrl: function(path) {
+      var page = window.document.baseURI;
+      return new URL(path, __hfCompositionSrc ? new URL(__hfCompositionSrc, page) : page).href;
+    },
+    getVariables: function() {
+      var byComp = window.__hfVariablesByComp;
+      var scoped = byComp && __hfTimelineCompId ? byComp[__hfTimelineCompId] : null;
+      return scoped ? Object.assign({}, scoped) : {};
+    }
+  });
+  var __hfRun = function() {
+    var report = window.__hfScriptState;
+    if (typeof report === "function") report("start", __hfCompositionSrc || "index.html");
+    try {
+      (function(document, gsap2, window2, __hyperframes) {
+        (function() {
+          "use strict";
+          var html = document.documentElement;
+          var root = document.getElementById("root");
+          var cam = document.getElementById("zf-cam");
+          var cursor = document.getElementById("zf-cursor");
+          var ripple = document.getElementById("zf-ripple");
+          var range = document.getElementById("zf-range");
+          var tip = document.getElementById("zf-tip");
+          var exportBtn = document.getElementById("zf-export");
+          var exportStates = exportBtn.children;
+          var rangeLabel = document.getElementById("zf-range-label");
+          var menu = document.getElementById("zf-menu");
+          var rows = menu.children;
+          var line = document.getElementById("zf-line");
+          var DEFAULTS = {};
+          try {
+            JSON.parse(html.getAttribute("data-composition-variables") || "[]").forEach(
+              function(variable) {
+                DEFAULTS[variable.id] = variable.default;
+              }
+            );
+          } catch (error) {
+          }
+          var scopedVariables = {};
+          try {
+            if (window2.__hyperframes && typeof window2.__hyperframes.getVariables === "function") {
+              scopedVariables = window2.__hyperframes.getVariables() || {};
+            }
+          } catch (error) {
+          }
+          var runtimeVars = Object.assign({}, window2.__hfVariables || {}, scopedVariables);
+          var vars = Object.assign({}, DEFAULTS, runtimeVars);
+          function num(value, fallback, lo, hi) {
+            var n = Number(value);
+            if (!isFinite(n)) n = fallback;
+            return Math.max(lo, Math.min(hi, n));
+          }
+          function color(value, fallback) {
+            var m = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(String(value == null ? "" : value));
+            if (!m) return fallback;
+            var hex = m[1].length === 3 ? m[1].replace(/(.)/g, "$1$1") : m[1];
+            var r = parseInt(hex.slice(0, 2), 16);
+            var g = parseInt(hex.slice(2, 4), 16);
+            var b = parseInt(hex.slice(4, 6), 16);
+            return "rgb(" + r + "," + g + "," + b + ")";
+          }
+          var compositionId = "cursor-zoom-follow";
+          var duration = Math.max(
+            1e-3,
+            parseFloat(
+              root.dataset.duration || html.getAttribute("data-composition-duration") || "5.8"
+            )
+          );
+          var W = root.clientWidth || 1920;
+          var H = root.clientHeight || 1080;
+          var ZOOM = num(vars.zoom, 1.8, 1, 3);
+          var accent = color(vars.accent, "rgb(10,132,255)");
+          var u = W / 1920;
+          function safeImageUrl(value) {
+            var s2 = typeof value === "string" ? value.trim() : "";
+            if (s2 === "") return "";
+            var stripped = s2.replace(/[\u0000-\u0020]/g, "");
+            var scheme = /^([a-z][a-z0-9+.-]*):/i.exec(stripped);
+            if (!scheme) return s2;
+            var proto = scheme[1].toLowerCase();
+            if (proto === "https" || proto === "http" || proto === "blob") return s2;
+            if (proto === "data") return /^data:image\//i.test(s2) ? s2 : "";
+            return "";
+          }
+          var image = safeImageUrl(runtimeVars.image);
+          var builtIn = image === "";
+          if (!builtIn) {
+            var img = document.getElementById("zf-img");
+            img.src = image;
+            img.style.display = "block";
+            document.getElementById("zf-app").style.display = "none";
+          }
+          root.style.setProperty("--zf-accent", accent);
+          ripple.style.borderWidth = 2 * u + "px";
+          var ARROW = 64 * u;
+          cursor.style.width = cursor.style.height = ARROW + "px";
+          cursor.style.left = -5 / 24 * ARROW + "px";
+          cursor.style.top = -3 / 24 * ARROW + "px";
+          cursor.style.transformOrigin = 5 / 24 * ARROW + "px " + 3 / 24 * ARROW + "px";
+          function pt(x, y) {
+            return { x: x / 100 * W, y: y / 100 * H };
+          }
+          var CLICKS = [
+            pt(num(vars.click1_x, 68.5, 0, 100), num(vars.click1_y, 7.5, 0, 100)),
+            pt(num(vars.click2_x, 50, 0, 100), num(vars.click2_y, 48.5, 0, 100)),
+            pt(num(vars.click3_x, 90.5, 0, 100), num(vars.click3_y, 7.5, 0, 100))
+          ];
+          var START = pt(80, 88);
+          var END = pt(104, 72);
+          function rowPoint(row) {
+            return {
+              x: menu.offsetLeft + row.offsetLeft + row.offsetWidth * 0.35,
+              y: menu.offsetTop + row.offsetTop + row.offsetHeight * 0.5
+            };
+          }
+          var k = duration / 5.8;
+          var T_C1 = 0.95 * k;
+          var T_PICK = 1.45 * k;
+          var T_C2 = 2.55 * k;
+          var T_C3 = 3.65 * k;
+          var EXIT_AT = 4.8 * k;
+          var EXIT_END = 5.6 * k;
+          function move(from, to, click, travel, dwell) {
+            return {
+              from,
+              to,
+              at: click - (travel + dwell) * k,
+              end: click - dwell * k,
+              click
+            };
+          }
+          var MOVES = [move(START, CLICKS[0], T_C1, 0.5, 0.2)];
+          if (builtIn) MOVES.push(move(CLICKS[0], rowPoint(rows[2]), T_PICK, 0.25, 0.15));
+          MOVES.push(move(MOVES[MOVES.length - 1].to, CLICKS[1], T_C2, 0.5, 0.2));
+          MOVES.push(move(CLICKS[1], CLICKS[2], T_C3, 0.5, 0.2));
+          function clamp01(u2) {
+            return u2 < 0 ? 0 : u2 > 1 ? 1 : u2;
+          }
+          function mix(a, b, u2) {
+            return a + (b - a) * u2;
+          }
+          var arriveEase = gsap2.parseEase("power3.out");
+          var easeInOut = gsap2.parseEase("power2.inOut");
+          var easeOut = gsap2.parseEase("power2.out");
+          var easeIn = gsap2.parseEase("power2.in");
+          var camEase = gsap2.parseEase("power3.inOut");
+          function arc(p0, p1, u2, bend) {
+            var cx = (p0.x + p1.x) / 2 - (p1.y - p0.y) * bend;
+            var cy = (p0.y + p1.y) / 2 + (p1.x - p0.x) * bend;
+            var w = 1 - u2;
+            return {
+              x: w * w * p0.x + 2 * w * u2 * cx + u2 * u2 * p1.x,
+              y: w * w * p0.y + 2 * w * u2 * cy + u2 * u2 * p1.y
+            };
+          }
+          function cursorAt(t) {
+            var here = START;
+            for (var i = 0; i < MOVES.length; i++) {
+              var m = MOVES[i];
+              if (t < m.at) return here;
+              if (t <= m.end)
+                return arc(m.from, m.to, arriveEase(clamp01((t - m.at) / (m.end - m.at))), 0.12);
+              here = m.to;
+            }
+            if (t < EXIT_AT) return here;
+            return arc(here, END, easeIn(clamp01((t - EXIT_AT) / (EXIT_END - EXIT_AT))), -0.1);
+          }
+          function zoomAt(t) {
+            if (t < EXIT_AT) return mix(1, ZOOM, camEase(clamp01((t - 0.1 * k) / (0.85 * k))));
+            return mix(ZOOM, 1, camEase(clamp01((t - EXIT_AT) / (1 * k))));
+          }
+          function aimAt(t) {
+            var c = cursorAt(t);
+            var next = null;
+            for (var i = 0; i < MOVES.length; i++) {
+              if (t <= MOVES[i].click) {
+                next = MOVES[i].to;
+                break;
+              }
+            }
+            if (!next) return c;
+            return { x: mix(c.x, next.x, 0.6), y: mix(c.y, next.y, 0.6) };
+          }
+          var FPS = 60;
+          var OMEGA = 6;
+          var samples = [];
+          var s = aimAt(0);
+          var v = { x: 0, y: 0 };
+          var SUB = 4;
+          var dt = 1 / (FPS * SUB);
+          var frames = Math.ceil(duration * FPS) + 1;
+          for (var f = 0; f <= frames; f++) {
+            samples.push({ x: s.x, y: s.y });
+            for (var j = 0; j < SUB; j++) {
+              var aim = aimAt((f * SUB + j) * dt);
+              v.x += (OMEGA * OMEGA * (aim.x - s.x) - 2 * OMEGA * v.x) * dt;
+              v.y += (OMEGA * OMEGA * (aim.y - s.y) - 2 * OMEGA * v.y) * dt;
+              s.x += v.x * dt;
+              s.y += v.y * dt;
+            }
+          }
+          function cameraAt(t) {
+            var p = Math.max(0, Math.min(frames, t * FPS));
+            var i = Math.floor(p);
+            var a = samples[i];
+            var b = samples[Math.min(frames, i + 1)];
+            return { x: mix(a.x, b.x, p - i), y: mix(a.y, b.y, p - i) };
+          }
+          function lastClickBefore(t) {
+            var hit = null;
+            MOVES.forEach(function(m) {
+              if (t >= m.click) hit = { at: m.click, p: m.to };
+            });
+            return hit;
+          }
+          function pressAt(since) {
+            if (since < 0 || since >= 0.28) return 0;
+            return since < 0.08 ? since / 0.08 : 1 - easeOut((since - 0.08) / 0.2);
+          }
+          function moving(u2, css) {
+            return u2 > 0 && u2 < 1 ? css : "";
+          }
+          function buttonPress(since) {
+            var press = pressAt(since);
+            return press ? "scale(" + (1 - 0.04 * press).toFixed(3) + ")" : "";
+          }
+          var LINE_30 = [40, 36, 38, 30, 31, 22, 25, 17, 19, 10, 12];
+          var LINE_90 = [46, 44, 45, 40, 41, 35, 24, 19, 21, 15, 12];
+          function render(t) {
+            var z = zoomAt(t);
+            var c = cameraAt(t);
+            var hw = W / (2 * z);
+            var hh = H / (2 * z);
+            var cx = Math.max(hw, Math.min(W - hw, c.x));
+            var cy = Math.max(hh, Math.min(H - hh, c.y));
+            cam.style.transform = "translate(" + (W / 2 - cx * z).toFixed(2) + "px," + (H / 2 - cy * z).toFixed(2) + "px) scale(" + z.toFixed(4) + ")";
+            var p = cursorAt(t);
+            var hit = lastClickBefore(t);
+            var since = hit ? t - hit.at : 99;
+            cursor.style.transform = "translate(" + p.x.toFixed(2) + "px," + p.y.toFixed(2) + "px) scale(" + (1 - 0.15 * pressAt(since)).toFixed(3) + ")";
+            cursor.style.opacity = t >= duration ? "0" : "1";
+            var ring = since / 0.35;
+            ripple.style.opacity = ring < 1 ? (1 - ring).toFixed(3) : "0";
+            if (ring < 1) {
+              var r = (12 + 32 * easeOut(ring)) * u;
+              ripple.style.width = ripple.style.height = (2 * r).toFixed(2) + "px";
+              ripple.style.transform = "translate(" + (hit.p.x - r).toFixed(2) + "px," + (hit.p.y - r).toFixed(2) + "px)";
+            }
+            if (!builtIn) return;
+            var picked = t >= T_PICK;
+            var shown = easeOut(clamp01((t - T_C1) / 0.18)) * (1 - clamp01((t - T_PICK - 0.05) / 0.12));
+            menu.style.opacity = shown.toFixed(3);
+            menu.style.transform = moving(
+              shown,
+              "translateY(" + (-4 * u * (1 - shown)).toFixed(2) + "px) scale(" + (0.97 + 0.03 * shown).toFixed(4) + ")"
+            );
+            range.classList.toggle("open", shown > 0);
+            range.style.transform = buttonPress(t - T_C1);
+            rangeLabel.textContent = picked ? "Last 90 days" : "Last 30 days";
+            for (var i = 0; i < rows.length; i++) {
+              var row = rows[i];
+              var x = p.x - menu.offsetLeft - row.offsetLeft;
+              var y = p.y - menu.offsetTop - row.offsetTop;
+              var over = x >= 0 && y >= 0 && x < row.offsetWidth && y < row.offsetHeight;
+              row.classList.toggle("hover", shown > 0 && over);
+              row.lastElementChild.style.opacity = i === (picked ? 2 : 1) ? "1" : "0";
+            }
+            var redraw = easeInOut(clamp01((t - T_PICK - 0.05) / 0.4));
+            line.setAttribute(
+              "d",
+              LINE_30.map(function(y30, i2) {
+                return (i2 ? "L" : "M") + i2 * 10 + " " + mix(y30, LINE_90[i2], redraw).toFixed(2);
+              }).join(" ")
+            );
+            var tipOn = clamp01((t - T_C2) / 0.25);
+            tip.style.opacity = tipOn.toFixed(3);
+            tip.style.transform = moving(
+              tipOn,
+              "translateY(" + ((1 - tipOn) * 8).toFixed(2) + "px)"
+            );
+            var busy = clamp01((t - T_C3 - 0.05) / 0.15);
+            var done = clamp01((t - T_C3 - 0.55 * k) / 0.15);
+            var reset = clamp01((t - EXIT_AT) / 0.15);
+            exportStates[0].style.opacity = Math.max(1 - busy, reset).toFixed(3);
+            exportStates[1].style.opacity = (busy * (1 - done)).toFixed(3);
+            exportStates[2].style.opacity = (done * (1 - reset)).toFixed(3);
+            exportStates[2].firstElementChild.style.transform = moving(
+              done,
+              "scale(" + (0.5 + 0.5 * easeOut(done)).toFixed(3) + ")"
+            );
+            exportBtn.style.transform = buttonPress(t - T_C3);
+          }
+          var clock = { t: 0 };
+          var tl2 = gsap2.timeline({ paused: true });
+          tl2.to(
+            clock,
+            {
+              t: duration,
+              duration,
+              ease: "none",
+              onUpdate: function() {
+                render(clock.t);
+              }
+            },
+            0
+          );
+          render(0);
+          tl2.seek(0);
+          window2.__timelines = window2.__timelines || {};
+          window2.__timelines[compositionId] = tl2;
+        })();
+      }).call(window, __hfScopedDocument, __hfScopedGsap, __hfScopedWindow, __hfScopedHyperframes);
+    } catch (_err) {
+      console.error(__hfErrorLabel, __hfCompId, _err);
+    } finally {
+      if (typeof report === "function") report("finish", __hfCompositionSrc || "index.html");
+    }
+  };
+  var __hfRecordAnimations = function(run) {
+    if (window.__hfSceneAnimations === void 0) {
+      window.__hfSceneAnimations = window.document.querySelector('meta[name="hf-scene-parts"]') ? {} : null;
+    }
+    var byComp = window.__hfSceneAnimations;
+    var globalTimeline = __hfBaseGsap && __hfBaseGsap.globalTimeline;
+    if (!byComp || !globalTimeline || !__hfTimelineCompId) return run();
+    var before = globalTimeline.getChildren(false);
+    var autoRemove = globalTimeline.autoRemoveChildren;
+    globalTimeline.autoRemoveChildren = false;
+    run();
+    globalTimeline.autoRemoveChildren = autoRemove;
+    var recorded = byComp[__hfTimelineCompId] = byComp[__hfTimelineCompId] || [];
+    globalTimeline.getChildren(false).forEach(function(animation) {
+      if (before.indexOf(animation) >= 0) return;
+      recorded.push(animation);
+      if (autoRemove && !animation.getChildren && animation.totalProgress() === 1) globalTimeline.remove(animation);
+    });
+  };
+  __hfFindRoot();
+  __hfRecordAnimations(__hfRun);
+})();</script></body>
+</html>

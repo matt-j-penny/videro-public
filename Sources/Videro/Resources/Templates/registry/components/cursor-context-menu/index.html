@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<!--
+  Context Menu Cursor, standalone demo. Mounts cursor-context-menu.html full-frame over a
+  flat light ground; the component draws its own folder window.
+-->
+<html lang="en">
+  <head><style data-hyperframes-text-rendering="true">html,body,*{text-rendering:geometricPrecision}</style><script data-hf-after-fonts-fallback="">document.addEventListener("DOMContentLoaded", function () {
+  if (window.__hfAfterFontsClaimed) return;
+  var T = "text/hf-after-fonts";
+  var all = [].slice.call(document.querySelectorAll('script[type="text/hf-after-fonts"], script[type="text/hf-after-fonts+module"]'));
+  if (!all.length) return;
+  console.warn("[hyperframes] the runtime has no web-font gate; composition scripts run without waiting for fonts");
+  var late = function (el) { return el.type !== T || el.matches('[defer][src], [defer][data-hf-inlined-src]'); };
+  var queue = all.filter(function (el) { return !late(el); }).concat(all.filter(late));
+  (function next() {
+    var el = queue.shift();
+    if (!el) return;
+    var s = document.createElement("script");
+    for (var i = 0; i < el.attributes.length; i++) s.setAttribute(el.attributes[i].name, el.attributes[i].value);
+    if (el.type === T) s.removeAttribute("type"); else s.type = "module";
+    s.async = el.hasAttribute("async");
+    s.text = el.text;
+    var waits = s.type !== "module" && s.hasAttribute("src") && !s.async && !s.noModule;
+    if (waits) { s.addEventListener("load", next); s.addEventListener("error", next); }
+    el.replaceWith(s);
+    if (!waits) next();
+  })();
+});
+//# sourceURL=hyperframes://after-fonts-fallback</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <title>Context Menu Cursor, Demo</title>
+    <script src="../../vendor/cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>*,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #f4f4f5;
+      }
+      .backdrop {
+        position: absolute;
+        inset: 0;
+      }
+
+[data-composition-id="cursor-context-menu"] [data-hf-authored-id="root"] {
+          position: absolute;
+          inset: 0;
+          overflow: hidden;
+          container-type: size;
+          font-family: var(--font-body, Inter, system-ui, sans-serif);
+          --cm-accent: #0a84ff;
+          --cm-win: #ffffff;
+          --cm-card: #f4f5f9;
+          --cm-ink: #121522;
+          --cm-dim: #7a8093;
+          --cm-menu: #ffffff;
+          --cm-thumb: #e7e9ee;
+          --cm-line: rgba(18, 21, 34, 0.08);
+        }
+        [data-composition-id="cursor-context-menu"] [data-hf-authored-id="root"][data-tone="dark"] {
+          --cm-win: #171a23;
+          --cm-card: #222632;
+          --cm-ink: #eef0f7;
+          --cm-dim: #8d93a6;
+          --cm-menu: #262a37;
+          --cm-thumb: #2c303c;
+          --cm-line: rgba(255, 255, 255, 0.09);
+        }
+        [data-composition-id="cursor-context-menu"] .cm-stage {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        [data-composition-id="cursor-context-menu"] .cm-window {
+          position: relative;
+          width: 64cqw;
+          border-radius: 1.4cqw;
+          background: var(--cm-win);
+          box-shadow:
+            0 2.4cqw 6cqw rgba(8, 12, 28, 0.35),
+            0 0 0 1px var(--cm-line);
+        }
+        [data-composition-id="cursor-context-menu"] .cm-bar {
+          display: flex;
+          align-items: center;
+          gap: 0.6cqw;
+          height: 4.4cqw;
+          padding: 0 1.8cqw;
+          border-bottom: 1px solid var(--cm-line);
+          font-size: 1.35cqw;
+          font-weight: 650;
+          color: var(--cm-ink);
+        }
+        [data-composition-id="cursor-context-menu"] .cm-dot {
+          width: 0.8cqw;
+          height: 0.8cqw;
+          border-radius: 50%;
+          background: var(--cm-line);
+        }
+        [data-composition-id="cursor-context-menu"] .cm-bar span {
+          margin-left: 1cqw;
+        }
+        [data-composition-id="cursor-context-menu"] .cm-grid {
+          position: relative;
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 1.6cqw;
+          padding: 2cqw;
+        }
+        [data-composition-id="cursor-context-menu"] .cm-file {
+          position: relative;
+          padding: 0.8cqw;
+          border-radius: 1cqw;
+          background: var(--cm-card);
+          box-shadow: 0 0 0 0.16cqw transparent;
+        }
+        [data-composition-id="cursor-context-menu"] .cm-file.is-on {
+          box-shadow: 0 0 0 0.16cqw var(--cm-accent);
+        }
+        [data-composition-id="cursor-context-menu"] .cm-thumb {
+          height: 8.4cqw;
+          border-radius: 0.7cqw;
+          overflow: hidden;
+          background: var(--cm-thumb);
+          color: var(--cm-dim);
+        }
+        [data-composition-id="cursor-context-menu"] .cm-thumb svg {
+          display: block;
+          width: 100%;
+          height: 100%;
+        }
+        [data-composition-id="cursor-context-menu"] .cm-name {
+          margin-top: 0.8cqw;
+          font-size: 1.4cqw;
+          font-weight: 600;
+          color: var(--cm-ink);
+          white-space: nowrap;
+        }
+        [data-composition-id="cursor-context-menu"] .cm-name.is-edit {
+          box-shadow: 0 0 0 0.14cqw var(--cm-accent);
+          border-radius: 0.3cqw;
+        }
+        [data-composition-id="cursor-context-menu"] .cm-name.is-edit b {
+          font-weight: 600;
+          background: color-mix(in srgb, var(--cm-accent) 30%, transparent);
+        }
+        [data-composition-id="cursor-context-menu"] .cm-meta {
+          margin-top: 0.3cqw;
+          font-size: 1.1cqw;
+          color: var(--cm-dim);
+        }
+        [data-composition-id="cursor-context-menu"] .cm-menu {
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 19cqw;
+          padding: 0.55cqw;
+          border-radius: 0.9cqw;
+          background: var(--cm-menu);
+          box-shadow:
+            0 1.2cqw 3cqw rgba(8, 12, 28, 0.3),
+            0 0 0 1px var(--cm-line);
+          opacity: 0;
+          will-change: transform, opacity;
+        }
+        [data-composition-id="cursor-context-menu"] .cm-item {
+          position: relative;
+          height: 3.3cqw;
+          padding: 0 1.1cqw;
+          line-height: 3.3cqw;
+          border-radius: 0.55cqw;
+          font-size: 1.5cqw;
+          color: var(--cm-ink);
+        }
+        [data-composition-id="cursor-context-menu"] .cm-item.is-hover {
+          background: var(--cm-accent);
+          color: #ffffff;
+        }
+        [data-composition-id="cursor-context-menu"] .cm-sep {
+          height: 1px;
+          margin: 0.4cqw 0.6cqw;
+          background: var(--cm-line);
+        }
+        [data-composition-id="cursor-context-menu"] .cm-toast {
+          position: absolute;
+          left: 50%;
+          bottom: 5cqh;
+          padding: 1cqw 1.8cqw;
+          border-radius: 99px;
+          background: #15182a;
+          color: #ffffff;
+          font-size: 1.3cqw;
+          font-weight: 600;
+          opacity: 0;
+          white-space: nowrap;
+        }
+        [data-composition-id="cursor-context-menu"] .cm-cursor {
+          position: absolute;
+          left: 0;
+          top: 0;
+          transform-origin: 0 0;
+          filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.3));
+          will-change: transform;
+        }
+        [data-composition-id="cursor-context-menu"] .cm-cursor path {
+          fill: #ffffff;
+          stroke: #141414;
+          stroke-width: 1.4;
+          stroke-linejoin: round;
+        }
+
+[data-composition-id="cursor-context-menu"] {
+  --items: Open,Rename,Duplicate,Share,Move to Trash;
+  --pick: 2;
+  --tone: light;
+}</style>
+  <script data-hyperframes-preview-runtime="1" src="../../vendor/hyperframe.runtime.iife.js"></script>
+<script>window.__hfVariablesByComp = Object.assign({}, window.__hfVariablesByComp || {}, {"cursor-context-menu":{"items":"Open,Rename,Duplicate,Share,Move to Trash","pick":2,"tone":"light"}});</script></head>
+  <body>
+    <div id="root" data-composition-id="cursor-context-menu-demo" data-start="0" data-width="1920" data-height="1080" data-duration="3.9">
+      <div class="backdrop clip" data-start="0" data-duration="3.9" data-track-index="0"></div>
+      <div data-composition-file="./cursor-context-menu.html" class="clip" id="cursor-context-menu" data-composition-id="cursor-context-menu" data-variable-values="{&quot;items&quot;:&quot;Open,Rename,Duplicate,Share,Move to Trash&quot;,&quot;pick&quot;:2,&quot;tone&quot;:&quot;light&quot;}" data-start="0" data-duration="3.9" data-track-index="1" data-width="1920" data-height="1080" style="position: absolute; inset: 0; width: 1920px; height: 1080px"><div style="width:100%;height:100%" data-hf-inner-root="true" data-hf-authored-id="root">
+        <div class="cm-stage">
+          <div class="cm-window">
+            <div class="cm-bar">
+              <i class="cm-dot"></i><i class="cm-dot"></i><i class="cm-dot"></i><span>Launch assets</span>
+            </div>
+            <div class="cm-grid" id="cm-grid"></div>
+          </div>
+        </div>
+        <div class="cm-menu" id="cm-menu"></div>
+        <div class="cm-toast" id="cm-toast"></div>
+        <svg class="cm-cursor" id="cm-cursor" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 3 L5 19 L9 15 L12 22 L15 20.5 L11.5 14 L18 14 Z" />
+        </svg>
+      </div></div>
+    </div>
+
+    
+  <script type="text/hf-after-fonts">window.__timelines = window.__timelines || {};
+var tl = gsap.timeline({ paused: true });
+window.__timelines["cursor-context-menu-demo"] = tl;
+(function() {
+  (function() {
+    "use strict";
+    (() => {
+      function q(e) {
+        return e ? /[\w-]/.test(e) || e.charCodeAt(0) >= 128 : false;
+      }
+      function L(e) {
+        return e === " " || e === "	" || e === `
+` || e === "\r" || e === "\f";
+      }
+      var Y = /^[0-9a-fA-F]{1,6}/;
+      function Z(e) {
+        let n = e >= 55296 && e <= 57343;
+        return e === 0 || e > 1114111 || n ? 65533 : e;
+      }
+      function K(e, n) {
+        return e[n] === "\r" && e[n + 1] === `
+` ? n + 2 : L(e[n]) ? n + 1 : n;
+      }
+      function T(e, n) {
+        let t = e[n + 1];
+        if (t === void 0 || /[\n\r\f]/.test(t)) return null;
+        let s = Y.exec(e.slice(n + 1, n + 7));
+        if (!s) return { value: t, end: n + 2 };
+        let r = Z(Number.parseInt(s[0], 16));
+        return { value: String.fromCodePoint(r), end: K(e, n + 1 + s[0].length) };
+      }
+      function ee(e, n) {
+        let t = (r) => q(r) && !/[0-9-]/.test(r), s = (r) => e[r] === "\\" && T(e, r) !== null;
+        return e[n] === "-" ? e[n + 1] === "-" || t(e[n + 1]) || s(n + 1) : t(e[n]) || s(n);
+      }
+      function C(e, n) {
+        let t = n;
+        for (; e.startsWith("/*", t); ) {
+          let s = e.indexOf("*/", t + 2);
+          t = s < 0 ? e.length : s + 2;
+        }
+        return t;
+      }
+      function I(e, n) {
+        let t = C(e, n);
+        for (; L(e[t]); ) t = C(e, t + 1);
+        return t;
+      }
+      function y(e, n) {
+        if (!ee(e, n)) return null;
+        let t = n, s = "";
+        for (; t < e.length; ) {
+          let r = e[t];
+          if (r === "\\") {
+            let i = T(e, t);
+            if (!i) break;
+            s += i.value, t = i.end;
+            continue;
+          }
+          if (!q(r)) break;
+          s += r, t += 1;
+        }
+        return t === n ? null : { value: s, end: t };
+      }
+      var $ = 45;
+      function O(e) {
+        return e >= 48 && e <= 57;
+      }
+      function ne(e) {
+        return e >= 128 || e === $ || e === 95 || O(e) || e >= 65 && e <= 90 || e >= 97 && e <= 122;
+      }
+      function te(e, n) {
+        let t = e.charCodeAt(n);
+        return t >= 1 && t <= 31 || t === 127 ? true : O(t) ? n === 0 || n === 1 && e.charCodeAt(0) === $ : false;
+      }
+      function x(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          let s = e.charCodeAt(t), r = e[t];
+          s === 0 ? n += "\uFFFD" : te(e, t) ? n += `\\${s.toString(16)} ` : t === 0 && e.length === 1 && s === $ ? n += `\\${r}` : ne(s) ? n += r : n += `\\${r}`;
+        }
+        return n;
+      }
+      var A = -1, R = -2, M = /\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|[\s\S])/y;
+      function H(e) {
+        let n = e.length, t = new Int32Array(n + 2).fill(A);
+        for (let o = n - 2; o >= 0; o -= 1) t[o] = e[o] === "*" && e[o + 1] === "/" ? o : t[o + 1];
+        let s = (o) => {
+          let l = t[o + 2];
+          return l === A ? A : l + 2;
+        }, r = (o, l, S) => {
+          let W = [], h = l, k;
+          for (; ; ) {
+            if (h >= n) {
+              k = A;
+              break;
+            }
+            if (o[h] !== R) {
+              k = o[h];
+              break;
+            }
+            W.push(h);
+            let w = S(h);
+            if (typeof w != "number") {
+              k = w[0];
+              break;
+            }
+            h = w;
+          }
+          for (let w of W) o[w] = k;
+          return k;
+        }, i = { '"': new Int32Array(n).fill(R), "'": new Int32Array(n).fill(R) }, a = (o, l) => r(i[o], l, (S) => e[S] === o ? [S] : e[S] === "\\" ? S + 1 < n ? S + 2 : [A] : S + 1), f = (o) => {
+          let l = a(e[o], o + 1);
+          return l === A ? A : l + 1;
+        }, g = (o) => {
+          let l = e[o];
+          return l === "/" && e[o + 1] === "*" ? s(o) : l === '"' || l === "'" ? f(o) : l !== "\\" ? o + 1 : o + 1 < n ? o + 2 : A;
+        }, m = new Int32Array(n).fill(R), p = (o) => r(m, o, (l) => {
+          if (e[l] === "]") return [l];
+          let S = g(l);
+          return S === A ? [A] : S;
+        }), c = (o) => (M.lastIndex = o, M.test(e) ? M.lastIndex : A), u = (o) => {
+          let l = p(o + 1);
+          return l === A ? A : l + 1;
+        }, d = (o) => {
+          let l = e[o];
+          return l === "/" ? e[o + 1] === "*" ? s(o) : A : l === "\\" ? c(o) : l === '"' || l === "'" ? f(o) : l === "[" ? u(o) : A;
+        }, b = [];
+        for (let o = 0; o < n; ) {
+          let l = d(o);
+          l === A ? o += 1 : (b.push([o, l]), o = l);
+        }
+        return b;
+      }
+      function U(e) {
+        let n = new Array(e.length).fill(true);
+        for (let [t, s] of H(e)) n.fill(false, t, s);
+        return n;
+      }
+      function j(e) {
+        let n = [];
+        if (!e.includes("#")) return n;
+        let t = U(e);
+        for (let s = 0; s < e.length; s += 1) {
+          if (!t[s] || e[s] !== "#") continue;
+          let r = y(e, s + 1);
+          r && (n.push(r.value), s = r.end - 1);
+        }
+        return n;
+      }
+      function V(e, n, t) {
+        if (n.length === 0 || !e.includes("#")) return e;
+        let s = new Set(n), r = U(e), i = "", a = 0;
+        for (; a < e.length; ) {
+          let f = r[a] && e[a] === "#" ? y(e, a + 1) : null;
+          f && s.has(f.value) ? (i += t(f.value, e.slice(a, f.end)), a = f.end) : (i += e[a], a += 1);
+        }
+        return i;
+      }
+      function re(e) {
+        let n = "";
+        for (let t = 0; t < e.length; t += 1) {
+          if (e[t] === "\\") {
+            let s = e[t + 1];
+            if (s !== void 0 && /[\n\r\f]/.test(s)) {
+              t = K(e, t + 1) - 1;
+              continue;
+            }
+            let r = T(e, t);
+            if (r) {
+              n += r.value, t = r.end - 1;
+              continue;
+            }
+          }
+          n += e[t];
+        }
+        return n;
+      }
+      function F(e) {
+        return Array.from(e, (n) => {
+          let t = n.charCodeAt(0);
+          return t === 0 ? "\uFFFD" : t < 32 || t === 127 || n === "<" ? `\\${t.toString(16)} ` : n === '"' || n === "\\" ? `\\${n}` : n;
+        }).join("");
+      }
+      function se(e, n) {
+        return e ? { kind: "any" } : n === void 0 ? { kind: "none" } : { kind: "named", prefix: n };
+      }
+      function ie(e, n) {
+        return e[n] === "|" && e[n + 1] !== "=";
+      }
+      function oe(e, n) {
+        let t = e[n] === "*", s = t ? { value: "*", end: n + 1 } : y(e, n), r = C(e, s?.end ?? n);
+        if (!ie(e, r)) return t ? null : s ? { token: s, namespace: { kind: "none" } } : null;
+        let i = y(e, C(e, r + 1));
+        return i ? { token: i, namespace: se(t, s?.value) } : null;
+      }
+      function ae(e) {
+        if (e[0] !== "[") return null;
+        let n = I(e, 1), t = oe(e, n);
+        if (!t) return null;
+        let { token: s, namespace: r } = t;
+        return { name: s.value, rawName: e.slice(n, s.end), namespace: r, end: s.end };
+      }
+      function ue(e, n) {
+        let t = /^(?:"((?:\\[\s\S]|[^"\\])*)"|'((?:\\[\s\S]|[^'\\])*)')/.exec(e.slice(n));
+        return t ? { value: re(t[1] ?? t[2]), end: n + t[0].length } : y(e, n);
+      }
+      function le(e, n) {
+        let t = I(e, n), s = y(e, t);
+        if (s) {
+          if (!/^[is]$/i.test(s.value)) return null;
+          t = I(e, s.end);
+        }
+        return e[t] !== "]" || t !== e.length - 1 ? null : { flag: s?.value };
+      }
+      function z(e) {
+        let n = ae(e);
+        if (!n) return null;
+        let t = I(e, n.end), r = ["=", "~=", "|=", "^=", "$=", "*="].find((f) => e.startsWith(f, t));
+        if (!r) return null;
+        let i = ue(e, I(e, t + r.length));
+        if (!i) return null;
+        let a = le(e, i.end);
+        return a ? { name: n.name, rawName: n.rawName, namespace: n.namespace, operator: r, value: i.value, flag: a.flag } : null;
+      }
+      function _(e, n) {
+        let t = "", s = 0;
+        for (let [r, i] of H(e)) e[r] === "[" && (t += e.slice(s, r) + n(e.slice(r, i)), s = i);
+        return t + e.slice(s);
+      }
+      var fe = "data-hf-svg-reference-aliases", v = (e) => e.replace(/[A-Z]/g, (n) => n.toLowerCase()), G = (e, n) => JSON.stringify([v(e), n]), D = /* @__PURE__ */ new WeakMap();
+      function P(e, n, t) {
+        let s = e.get(n);
+        s || e.set(n, s = { all: [], lookups: /* @__PURE__ */ new Map() }), s.all.push(t);
+      }
+      function de(e, n) {
+        let { namespaceURI: t } = n;
+        t === null && P(e.unprefixed, v(n.name), n), P(e.anyNamespace, v(n.localName), n), P(e.inNamespace, G(n.localName, t), n);
+      }
+      function ge(e) {
+        let n = D.get(e);
+        if (n) return n;
+        n = { everyRecordedId: /* @__PURE__ */ new Set(), renamedIdAlternatives: /* @__PURE__ */ new Map(), unprefixed: /* @__PURE__ */ new Map(), anyNamespace: /* @__PURE__ */ new Map(), inNamespace: /* @__PURE__ */ new Map() };
+        let t = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Set();
+        for (let r of e) {
+          if (r.name === "id" && n.everyRecordedId.add(r.before), r.before === r.after) continue;
+          let i = JSON.stringify([r.name, r.localName, r.namespaceURI, r.before, r.after]);
+          if (s.has(i) || (s.add(i), de(n, r), r.name !== "id")) continue;
+          let a = t.get(r.before);
+          a || t.set(r.before, a = /* @__PURE__ */ new Set([`#${x(r.before)}`])), a.add(`#${x(r.after)}`);
+        }
+        for (let [r, i] of t) n.renamedIdAlternatives.set(r, `:is(${[...i].join(", ")})`);
+        return D.set(e, n), n;
+      }
+      var me = (e) => e, J = (e) => e.split("").reverse().join(""), pe = /[ \t\r\n\f]+/;
+      function Q(e, n, t) {
+        let s = e.lookups.get(n);
+        if (s) return s;
+        let r = e.all.map((i, a) => [t(i.before), a]);
+        return r.sort(([i], [a]) => i < a ? -1 : i > a ? 1 : 0), s = { keys: r.map(([i]) => i), at: r.map(([, i]) => i) }, e.lookups.set(n, s), s;
+      }
+      function N({ keys: e, at: n }, t, s = false) {
+        let r = 0;
+        for (let a = e.length; r < a; ) {
+          let f = r + a >>> 1;
+          e[f] < t ? r = f + 1 : a = f;
+        }
+        let i = [];
+        for (let a = r; a < e.length && (s ? e[a] === t : e[a].startsWith(t)); a++) i.push(n[a]);
+        return i;
+      }
+      function be(e, n, t, s) {
+        let r = e.lookups.get(n);
+        if (!r) {
+          r = /* @__PURE__ */ new Map();
+          for (let [i, a] of e.all.entries()) for (let f of new Set(t(a.before).split(pe))) {
+            let g = r.get(f);
+            g ? g.push(i) : r.set(f, [i]);
+          }
+          e.lookups.set(n, r);
+        }
+        return r.get(s) ?? [];
+      }
+      var E = ({ entry: e, fold: n, id: t }) => Q(e, t("^="), n), Ae = { "=": (e) => N(E(e), e.value, true), "^=": (e) => N(E(e), e.value), "$=": ({ entry: e, value: n, fold: t, id: s }) => N(Q(e, s("$="), (r) => J(t(r))), J(n)), "|=": (e) => [...N(E(e), e.value, true), ...N(E(e), `${e.value}-`)], "~=": ({ entry: e, value: n, fold: t, id: s }) => be(e, s("~="), t, n), "*=": ({ entry: e, value: n, fold: t, chargeScan: s }) => e.all.flatMap((r, i) => (s?.(r.before.length), t(r.before).includes(n) ? [i] : [])) };
+      function Se(e, { operator: n, value: t, flag: s }, r) {
+        if (!t && n !== "=" && n !== "|=") return [];
+        let i = s?.toLowerCase() === "i", a = i ? v : me, f = (g) => i ? `${g} i` : g;
+        return Ae[n]({ entry: e, value: a(t), fold: a, id: f, chargeScan: r });
+      }
+      function he(e, { name: n, namespace: t }, s) {
+        if (t.kind === "none") return e.unprefixed.get(v(n));
+        if (t.kind === "any") return e.anyNamespace.get(v(n));
+        let r = s.get(t.prefix);
+        return r === void 0 ? void 0 : e.inNamespace.get(G(n, r));
+      }
+      function ye(e, n, t, s) {
+        let r = he(e, n, t);
+        return r ? Se(r, n, s).sort((i, a) => i - a).map((i) => r.all[i]) : [];
+      }
+      function B(e, n, t, s, r, i) {
+        let a = ge(t), f = (c) => {
+          let u = z(c);
+          if (!u || u.namespace.kind === "named" != (s !== void 0)) return c;
+          let { rawName: d, flag: b } = u, o = /* @__PURE__ */ new Set([c]);
+          for (let l of ye(a, u, s, i)) {
+            let S = `[${d}="${F(l.after)}"${b ? ` ${b}` : ""}]`;
+            o.has(S) || (r?.(S.length + (o.size === 1 ? 7 : 2)), o.add(S));
+          }
+          return o.size === 1 ? c : `:is(${[...o].join(", ")})`;
+        };
+        if (s) return _(e, f);
+        let g = new Map(n.map(({ id: c, replacement: u }) => [c, u])), m = j(e).filter((c) => g.has(c) || a.renamedIdAlternatives.has(c)), p = V(e, m, (c, u) => {
+          let d = g.get(c) ?? a.renamedIdAlternatives.get(c);
+          return r?.(d.length - u.length), d;
+        });
+        return _(p, f);
+      }
+      function ve(e, n, t = true) {
+        let s = [], i = (t ? [...e.querySelectorAll(`[${n}]`)] : []).map((f) => f.getAttribute(n)), a = e.getAttribute?.(n);
+        a && i.unshift(a);
+        for (let f of i) {
+          let g;
+          try {
+            g = JSON.parse(f);
+          } catch {
+            continue;
+          }
+          if (!Array.isArray(g)) continue;
+          let m = g;
+          for (let p of m) {
+            if (!ke(p)) continue;
+            let { name: c, localName: u, namespaceURI: d, before: b, after: o } = p;
+            s.push({ name: c, localName: u, namespaceURI: d, before: b, after: o });
+          }
+        }
+        return s;
+      }
+      function ke(e) {
+        if (!e || typeof e != "object") return false;
+        let { name: n, localName: t, namespaceURI: s, before: r, after: i } = e;
+        return typeof n == "string" && typeof t == "string" && (s === null || typeof s == "string") && typeof r == "string" && typeof i == "string";
+      }
+      function we(e) {
+        let n = [], t = [], s = false, r, i = /* @__PURE__ */ new WeakMap(), a = (m, p) => {
+          for (let c of m) {
+            if ("selectorText" in c) {
+              let u = c, d = i.get(u), b = u.selectorText, o = d?.applied === b ? d.authored : b, l = B(o, [], t, p);
+              l !== b && (u.selectorText = l), l === o ? i.delete(u) : i.set(u, { authored: o, applied: u.selectorText });
+            }
+            "cssRules" in c && a(c.cssRules, p);
+          }
+        }, f = () => {
+          if (t.length) for (let m of e.document.styleSheets) {
+            let p;
+            try {
+              p = m.cssRules;
+            } catch {
+              continue;
+            }
+            let c = /* @__PURE__ */ new Map();
+            for (let u of p) {
+              if (!("namespaceURI" in u)) continue;
+              let { prefix: d, namespaceURI: b } = u;
+              d && c.set(d, b || null);
+            }
+            c.size && a(p, c);
+          }
+        }, g = { rewrite: (m, p = []) => {
+          if (typeof m != "string" || !m.includes("#") && !m.includes("[")) return m;
+          let c = B(m, p.length ? [...p, ...n] : n, t);
+          if (c !== m) {
+            if (!r) {
+              let u = e.document.createElement("div");
+              r = u.matches.bind(u);
+            }
+            r(m);
+          }
+          return c;
+        }, refresh() {
+          t = ve(e.document, fe).filter((u) => u.before !== u.after);
+          let m = new Set(t.filter((u) => u.name === "id").map((u) => u.before)), p = /* @__PURE__ */ new Set();
+          n = [];
+          for (let u of e.document.querySelectorAll("[data-hf-authored-id][id]")) {
+            let d = u.getAttribute("data-hf-authored-id");
+            if (!d || d === u.id || p.has(d) || m.has(d)) continue;
+            p.add(d);
+            let b = F(d);
+            n.push({ id: d, replacement: `:is(#${x(d)}, [data-hf-authored-id="${b}"])` });
+          }
+          if (f(), s || !n.length && !t.length) return;
+          let c = e.Element.prototype;
+          c.querySelector = new Proxy(c.querySelector, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), c.querySelectorAll = new Proxy(c.querySelectorAll, { apply(u, d, b) {
+            return Reflect.apply(u, d, [g.rewrite(b[0])]);
+          } }), s = true;
+        } };
+        e.__hfSvgSelectorAliases = g, g.refresh();
+      }
+      function X() {
+        let e = window;
+        e.__hfSvgSelectorAliases || we(e);
+      }
+      X();
+    })();
+  })();
+  var __hfCompId = "cursor-context-menu";
+  var __hfTimelineCompId = "cursor-context-menu";
+  var __hfErrorLabel = "[HyperFrames] composition script error:";
+  var __hfAuthoredRootId = "root";
+  var __hfCompositionSrc = "./cursor-context-menu.html";
+  var __hfAuthoredRootAttr = "data-hf-authored-id";
+  var __hfEscapeAttr = function(value) {
+    return (value + "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  };
+  var __hfRootSelector = '[data-composition-id="cursor-context-menu"]';
+  var __hfRoot = null;
+  var __hfRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"cursor-context-menu"|'cursor-context-menu')\\s*\\]`;
+  var __hfTimelineRootSelectorPattern = `\\[\\s*data-composition-id\\s*=\\s*(?:"cursor-context-menu"|'cursor-context-menu')\\s*\\]`;
+  var __hfTimingSelectorPattern = `\\s*\\[\\s*data-(?:start|duration)\\s*=\\s*(?:"[^"]*"|'[^']*')\\s*\\]`;
+  var __hfAuthoredRootSelector = __hfAuthoredRootId ? "[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(__hfAuthoredRootId) + '"]' : "";
+  var __hfAuthoredRootEntries = __hfAuthoredRootSelector ? [{ id: __hfAuthoredRootId, replacement: __hfAuthoredRootSelector }] : [];
+  var __hfRootSelectorText = function() {
+    return __hfRootSelector;
+  };
+  var __hfNormalizeSelector = function(selector) {
+    if (!__hfCompId || typeof selector !== "string") return selector;
+    var normalized = selector.replace(new RegExp(__hfRootSelectorPattern + "(?:" + __hfTimingSelectorPattern + ")+", "g"), __hfRootSelectorText).replace(new RegExp("(?:" + __hfTimingSelectorPattern + ")+" + __hfRootSelectorPattern, "g"), __hfRootSelectorText).replace(new RegExp(__hfRootSelectorPattern, "g"), __hfRootSelectorText);
+    if (__hfTimelineCompId !== __hfCompId) {
+      normalized = normalized.replace(new RegExp(__hfTimelineRootSelectorPattern, "g"), __hfRootSelectorText);
+    }
+    return window.__hfSvgSelectorAliases.rewrite(normalized, __hfAuthoredRootEntries);
+  };
+  var __hfFindRoot = function() {
+    if (!__hfRoot && __hfRootSelector) {
+      __hfRoot = window.document.querySelector(__hfRootSelector);
+    }
+    return __hfRoot;
+  };
+  var __hfContains = function(node) {
+    var root = __hfFindRoot();
+    return !root || node === root || root.contains(node);
+  };
+  var __hfQueryAll = function(selector) {
+    var root = __hfFindRoot();
+    if (!root || typeof selector !== "string") {
+      return window.document.querySelectorAll(selector);
+    }
+    return Array.prototype.filter.call(window.document.querySelectorAll(__hfNormalizeSelector(selector)), function(node) {
+      return __hfContains(node);
+    });
+  };
+  var __hfQueryOne = function(selector) {
+    var matches = __hfQueryAll(selector);
+    return matches[0] || null;
+  };
+  var __hfGetElementById = function(id) {
+    var found = window.document.getElementById(id);
+    if (found && __hfContains(found)) return found;
+    var root = __hfFindRoot();
+    if (!root) return found || null;
+    var idValue = id + "";
+    if (__hfAuthoredRootId && __hfAuthoredRootId === idValue && root.getAttribute && root.getAttribute(__hfAuthoredRootAttr) === idValue) {
+      return root;
+    }
+    if (root.id === idValue) return root;
+    if (typeof root.querySelector !== "function") return null;
+    try {
+      var authoredRootMatch = root.querySelector("[" + __hfAuthoredRootAttr + '="' + __hfEscapeAttr(idValue) + '"]');
+      if (authoredRootMatch) return authoredRootMatch;
+    } catch {
+    }
+    if (typeof CSS !== "undefined" && CSS && typeof CSS.escape === "function") {
+      try {
+        return root.querySelector("#" + CSS.escape(idValue)) || null;
+      } catch {
+      }
+    }
+    try {
+      return root.querySelector('[id="' + __hfEscapeAttr(idValue) + '"]') || null;
+    } catch {
+    }
+    return null;
+  };
+  var __hfScopedDocument = typeof Proxy === "function" ? new Proxy(window.document, {
+    get: function(target, prop, receiver) {
+      if (prop === "querySelector") return __hfQueryOne;
+      if (prop === "querySelectorAll") return __hfQueryAll;
+      if (prop === "getElementById") return __hfGetElementById;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  }) : window.document;
+  var __hfTimelineRegistryProxy = null;
+  var __hfGetTimelineRegistry = function() {
+    window.__timelines = window.__timelines || {};
+    if (!__hfCompId || __hfCompId === __hfTimelineCompId || typeof Proxy !== "function") {
+      return window.__timelines;
+    }
+    if (!__hfTimelineRegistryProxy) {
+      __hfTimelineRegistryProxy = new Proxy(window.__timelines, {
+        get: function(target, prop, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.get(target, prop, target);
+          }
+          var runtimeValue = Reflect.get(target, __hfTimelineCompId, target);
+          return runtimeValue === void 0 ? Reflect.get(target, prop, target) : runtimeValue;
+        },
+        set: function(target, prop, value, receiver) {
+          if (prop !== __hfCompId) {
+            return Reflect.set(target, prop, value, target);
+          }
+          var authoredValue = Reflect.get(target, __hfCompId, target);
+          var ownsAuthored = authoredValue === void 0 || authoredValue === Reflect.get(target, __hfTimelineCompId, target);
+          var runtimeSet = Reflect.set(target, __hfTimelineCompId, value, target);
+          if (!ownsAuthored) return runtimeSet;
+          return Reflect.set(target, __hfCompId, value, target) && runtimeSet;
+        }
+      });
+    }
+    return __hfTimelineRegistryProxy;
+  };
+  var __hfScopedWindow = typeof Proxy === "function" ? new Proxy(window, {
+    get: function(target, prop, receiver) {
+      if (prop === "__timelines") return __hfGetTimelineRegistry();
+      if (prop === "__hyperframes") return __hfScopedHyperframes;
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" && value.prototype === void 0 ? value.bind(target) : value;
+    },
+    set: function(target, prop, value, receiver) {
+      if (prop === "__timelines") {
+        if (value === __hfTimelineRegistryProxy) return true;
+        target.__timelines = value || {};
+        __hfTimelineRegistryProxy = null;
+        return true;
+      }
+      return Reflect.set(target, prop, value, target);
+    }
+  }) : window;
+  var __hfResolveGsapTarget = function(target) {
+    if (typeof target !== "string" && !Array.isArray(target)) return target;
+    var resolved = typeof target === "string" ? __hfQueryAll(target) : target.reduce(function(resolved2, item) {
+      if (typeof item === "string") {
+        return resolved2.concat(Array.prototype.slice.call(__hfQueryAll(item)));
+      }
+      resolved2.push(item);
+      return resolved2;
+    }, []);
+    if (!resolved.length) {
+      var originalTarget = String(target);
+      resolved = [];
+      resolved.toString = function() {
+        return originalTarget;
+      };
+    }
+    return resolved;
+  };
+  var __hfScopeTimeline = function(timeline) {
+    if (!timeline || timeline.__hfScopedCompositionRoot === __hfFindRoot()) return timeline;
+    ["to", "from", "fromTo", "set"].forEach(function(method) {
+      var original = timeline[method];
+      if (typeof original !== "function") return;
+      timeline[method] = function(target) {
+        var args = Array.prototype.slice.call(arguments);
+        args[0] = __hfResolveGsapTarget(target);
+        return original.apply(timeline, args);
+      };
+    });
+    try {
+      Object.defineProperty(timeline, "__hfScopedCompositionRoot", {
+        value: __hfFindRoot(),
+        configurable: true
+      });
+    } catch {
+    }
+    return timeline;
+  };
+  var __hfBaseGsap = typeof gsap === "undefined" ? window.gsap : gsap;
+  var __hfScopedGsap = !__hfBaseGsap || typeof Proxy !== "function" ? __hfBaseGsap : new Proxy(__hfBaseGsap, {
+    get: function(target, prop, receiver) {
+      if (prop === "timeline") {
+        return function() {
+          return __hfScopeTimeline(target.timeline.apply(target, arguments));
+        };
+      }
+      if (prop === "to" || prop === "from" || prop === "fromTo" || prop === "set") {
+        return function(firstArg) {
+          var args = Array.prototype.slice.call(arguments);
+          args[0] = __hfResolveGsapTarget(firstArg);
+          return target[prop].apply(target, args);
+        };
+      }
+      if (prop === "utils" && target.utils && typeof Proxy === "function") {
+        return new Proxy(target.utils, {
+          get: function(utilsTarget, utilsProp, utilsReceiver) {
+            if (utilsProp === "toArray") {
+              return function(firstArg) {
+                var args = Array.prototype.slice.call(arguments);
+                args[0] = __hfResolveGsapTarget(firstArg);
+                return utilsTarget.toArray.apply(utilsTarget, args);
+              };
+            }
+            if (utilsProp === "selector") {
+              return function(base) {
+                var baseEl = typeof base === "string" ? __hfQueryOne(base) : base;
+                var root = baseEl || __hfFindRoot();
+                return function(selector) {
+                  if (!root || typeof selector !== "string") return [];
+                  return Array.prototype.filter.call(
+                    window.document.querySelectorAll(__hfNormalizeSelector(selector)),
+                    function(node) {
+                      return node === root || typeof root.contains === "function" && root.contains(node);
+                    }
+                  );
+                };
+              };
+            }
+            var value2 = Reflect.get(utilsTarget, utilsProp, utilsTarget);
+            return typeof value2 === "function" ? value2.bind(utilsTarget) : value2;
+          }
+        });
+      }
+      var value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+  var __hfBaseHyperframes = window.__hyperframes;
+  var __hfScopedHyperframes = !__hfBaseHyperframes ? __hfBaseHyperframes : Object.assign({}, __hfBaseHyperframes, {
+    assetUrl: function(path) {
+      var page = window.document.baseURI;
+      return new URL(path, __hfCompositionSrc ? new URL(__hfCompositionSrc, page) : page).href;
+    },
+    getVariables: function() {
+      var byComp = window.__hfVariablesByComp;
+      var scoped = byComp && __hfTimelineCompId ? byComp[__hfTimelineCompId] : null;
+      return scoped ? Object.assign({}, scoped) : {};
+    }
+  });
+  var __hfRun = function() {
+    var report = window.__hfScriptState;
+    if (typeof report === "function") report("start", __hfCompositionSrc || "index.html");
+    try {
+      (function(document, gsap2, window2, __hyperframes) {
+        (function() {
+          "use strict";
+          var html = document.documentElement;
+          var root = document.getElementById("root");
+          var grid = document.getElementById("cm-grid");
+          var menu = document.getElementById("cm-menu");
+          var toast = document.getElementById("cm-toast");
+          var cursor = document.getElementById("cm-cursor");
+          var DEFAULTS = {};
+          try {
+            JSON.parse(html.getAttribute("data-composition-variables") || "[]").forEach(
+              function(variable) {
+                DEFAULTS[variable.id] = variable.default;
+              }
+            );
+          } catch (error) {
+          }
+          var scopedVariables = {};
+          try {
+            if (window2.__hyperframes && typeof window2.__hyperframes.getVariables === "function") {
+              scopedVariables = window2.__hyperframes.getVariables() || {};
+            }
+          } catch (error) {
+          }
+          var vars = Object.assign({}, DEFAULTS, window2.__hfVariables || {}, scopedVariables);
+          var compositionId = "cursor-context-menu";
+          var duration = Math.max(
+            1e-3,
+            parseFloat(
+              root.dataset.duration || html.getAttribute("data-composition-duration") || "3.9"
+            )
+          );
+          root.setAttribute("data-tone", vars.tone === "dark" ? "dark" : "light");
+          var labels = String(vars.items || DEFAULTS.items || "Open").split(",").map(function(s) {
+            return s.trim();
+          }).filter(Boolean);
+          if (!labels.length) labels = ["Open"];
+          var pick = Math.max(0, Math.min(labels.length - 1, Math.round(Number(vars.pick) || 0)));
+          var THUMBS = {
+            pdf: '<rect x="72" y="8" width="62" height="86" rx="1.5" fill="#000" opacity=".06"/><rect x="72" y="7" width="62" height="86" rx="1.5" fill="#fff"/><rect x="79" y="15" width="30" height="4.5" rx="1" fill="#1d2130"/><rect x="79" y="22.5" width="20" height="2.2" rx="1" fill="#9aa0ad"/><rect x="79" y="30" width="22" height="3" rx="1.5" fill="#0a84ff"/><rect x="88" y="35" width="26" height="3" rx="1.5" fill="#34c759"/><rect x="97" y="40" width="20" height="3" rx="1.5" fill="#ff9f0a"/><rect x="108" y="45" width="19" height="3" rx="1.5" fill="#0a84ff"/><g fill="#d5d8de"><rect x="79" y="54" width="48" height="2" rx="1"/><rect x="79" y="59" width="45" height="2" rx="1"/><rect x="79" y="64" width="48" height="2" rx="1"/><rect x="79" y="69" width="40" height="2" rx="1"/><rect x="79" y="74" width="47" height="2" rx="1"/><rect x="79" y="79" width="28" height="2" rx="1"/></g>',
+            video: '<rect width="206" height="100" fill="#12141b"/><path d="M86 0 H120 L156 70 H50 Z" fill="#fff" opacity=".05"/><rect y="70" width="206" height="30" fill="#1b1e27"/><ellipse cx="103" cy="73" rx="48" ry="3.5" fill="#000" opacity=".5"/><rect x="72" y="29" width="62" height="40" rx="2.5" fill="#2a2f3b"/><rect x="75" y="32" width="56" height="34" rx="1" fill="#0e2a52"/><rect x="79" y="36" width="18" height="2.5" rx="1" fill="#fff" opacity=".9"/><rect x="79" y="40.5" width="12" height="1.6" rx=".8" fill="#fff" opacity=".45"/><path d="M64 69 H142 L147 73 H59 Z" fill="#3a404d"/><circle cx="103" cy="49" r="10" fill="#000" fill-opacity=".5" stroke="#fff" stroke-width="1.2"/><path d="M99.5 44 L108.5 49 L99.5 54 Z" fill="#fff"/><rect x="174" y="83" width="25" height="11" rx="2.5" fill="#000" opacity=".72"/><text x="186.5" y="91" font-size="7.5" font-weight="600" fill="#fff" text-anchor="middle">2:14</text>',
+            md: '<rect x="16" y="8" width="174" height="100" rx="1.5" fill="#fff"/><g font-family="ui-monospace,Menlo,Consolas,monospace" font-size="6.4" fill="#4a5060"><text x="24" y="21" fill="#1d2130" font-weight="700"># Pricing notes</text><text x="24" y="34">- Starter: $12 / seat</text><text x="24" y="44">- Pro: $29 / seat</text><text x="24" y="54">- Team: $79 / seat</text><text x="24" y="67" fill="#8a90a0">&gt; Annual billing: 2 months free</text><text x="24" y="80" fill="#1d2130" font-weight="700">## Open questions</text><text x="24" y="92">- EU VAT on seat add-ons?</text></g>',
+            jpg: '<defs><linearGradient id="cm-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7db8ea"/><stop offset="1" stop-color="#e3f1fb"/></linearGradient><linearGradient id="cm-lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d9cc4"/><stop offset="1" stop-color="#2f5d85"/></linearGradient></defs><rect width="206" height="62" fill="url(#cm-sky)"/><circle cx="160" cy="20" r="7" fill="#fffbe8"/><path d="M0 58 L22 36 L38 46 L64 20 L88 44 L104 34 L128 52 L150 30 L176 48 L192 38 L206 46 V62 H0 Z" fill="#9db3c9"/><path d="M64 20 L57 27 L61 25.5 L64 28 L67.5 25.5 L71 27 Z M150 30 L144 36 L148 34.5 L151 37 L154.5 34.5 L158.7 36 Z" fill="#fff"/><path d="M0 62 V50 C20 46 36 54 58 52 C84 50 100 58 124 56 C150 54 176 50 206 54 V62 Z" fill="#4c7a5a"/><rect y="62" width="206" height="38" fill="url(#cm-lake)"/><path d="M122 70 H150 M134 76 H168 M112 84 H132" stroke="#fff" stroke-opacity=".35"/><path d="M86 74 Q100 79 116 74 Z" fill="#c8553d"/><g fill="#23402f"><path d="M6 100 L15 60 L24 100 Z"/><path d="M19 100 L29 50 L39 100 Z"/><path d="M35 100 L42 70 L49 100 Z"/></g>',
+            wav: (function() {
+              var bars = "";
+              for (var i = 0; i < 46; i++) {
+                var h = 3 + 44 * Math.abs(Math.sin(i * 0.55)) * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.7)));
+                bars += '<rect x="' + (13 + i * 4) + '" y="' + (50 - h / 2) + '" width="2.4" height="' + h + '" rx="1.2"/>';
+              }
+              return '<g fill="currentColor">' + bars + "</g>";
+            })()
+          };
+          var FILES = [
+            ["Q3 roadmap", "pdf", "1.2 MB &middot; PDF"],
+            ["Launch film v4", "mp4", "2.4 GB &middot; Video"],
+            ["Pricing notes", "md", "18 KB &middot; Text"],
+            ["Team offsite", "jpg", "4.8 MB &middot; Image"],
+            ["Voiceover final", "wav", "38 MB &middot; Audio"],
+            ["Launch film v4 copy", "mp4", "2.4 GB &middot; Video"]
+          ];
+          var TARGET = 1;
+          var cards = FILES.map(function(f) {
+            var card = document.createElement("div");
+            card.className = "cm-file";
+            card.innerHTML = '<div class="cm-thumb"><svg viewBox="0 0 206 100" preserveAspectRatio="xMidYMid slice">' + THUMBS[f[1] === "mp4" ? "video" : f[1]] + '</svg></div><div class="cm-name">' + f[0] + "." + f[1] + '</div><div class="cm-meta">' + f[2] + "</div>";
+            grid.appendChild(card);
+            return card;
+          });
+          var copy = cards[5];
+          var targetName = cards[TARGET].querySelector(".cm-name");
+          var rows = labels.map(function(label, i) {
+            if (i > 0 && i === labels.length - 1 && /trash|delete/i.test(label)) {
+              var sep = document.createElement("div");
+              sep.className = "cm-sep";
+              menu.appendChild(sep);
+            }
+            var row = document.createElement("div");
+            row.className = "cm-item";
+            row.textContent = label;
+            menu.appendChild(row);
+            return row;
+          });
+          var action = /duplicate/i.test(labels[pick]) ? "duplicate" : /rename/i.test(labels[pick]) ? "rename" : /trash|delete/i.test(labels[pick]) ? "trash" : "toast";
+          toast.textContent = labels[pick] + " \xB7 " + FILES[TARGET][0] + "." + FILES[TARGET][1];
+          var W = root.clientWidth || 1920;
+          var H = root.clientHeight || 1080;
+          var u = W / 1920;
+          var ARROW = 64 * u;
+          cursor.style.width = cursor.style.height = ARROW + "px";
+          cursor.style.left = -5 / 24 * ARROW + "px";
+          cursor.style.top = -3 / 24 * ARROW + "px";
+          function offsetIn(el) {
+            var x = 0;
+            var y = 0;
+            while (el && el !== root) {
+              x += el.offsetLeft;
+              y += el.offsetTop;
+              el = el.offsetParent;
+            }
+            return { x, y };
+          }
+          var squeeze = Math.min(1, duration / 3.9);
+          var T = {
+            glide: 0.5,
+            rclick: 0.7,
+            bloom: 0.77,
+            travel0: 1.2,
+            travel1: 1.65,
+            click: 1.85,
+            collapse: 2.03,
+            act: 2.15,
+            away0: 2.75,
+            away1: 3.15
+          };
+          for (var key in T) T[key] *= squeeze;
+          var bloomEase = gsap2.parseEase("expo.out");
+          var easeInOut = gsap2.parseEase("power2.inOut");
+          var easeOut = gsap2.parseEase("power3.out");
+          var springBack = gsap2.parseEase("back.out(2.5)");
+          function seg(t, a, b) {
+            return Math.max(0, Math.min(1, (t - a) / (b - a)));
+          }
+          function lerp(a, b, k) {
+            return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+          }
+          function press(t, at, depth) {
+            var d = 0.05 * squeeze;
+            if (t < at || t > at + d * 5) return 1;
+            if (t < at + d) return 1 - depth * seg(t, at, at + d);
+            if (t < at + d * 1.8) return 1 - depth;
+            return 1 - depth + depth * springBack(seg(t, at + d * 1.8, at + d * 5));
+          }
+          function render(t) {
+            var tc = offsetIn(cards[TARGET]);
+            var cw = cards[TARGET].offsetWidth;
+            var ch = cards[TARGET].offsetHeight;
+            var anchor = { x: tc.x + cw * 0.62, y: tc.y + ch * 0.42 };
+            var mw = menu.offsetWidth;
+            var mh = menu.offsetHeight;
+            var left = anchor.x + mw + 6 * u > W - 24 * u;
+            var up = anchor.y + mh + 6 * u > H - 24 * u;
+            var mx = left ? anchor.x - mw - 6 * u : anchor.x + 6 * u;
+            var my = up ? anchor.y - mh - 6 * u : anchor.y + 6 * u;
+            menu.style.transformOrigin = (left ? "100%" : "0") + " " + (up ? "100%" : "0");
+            var open = seg(t, T.bloom, T.bloom + 0.22 * squeeze);
+            var shut = seg(t, T.collapse, T.collapse + 0.14 * squeeze);
+            var menuScale = 0.95 + 0.05 * bloomEase(open) - 0.03 * shut;
+            menu.style.opacity = String(Math.min(1, open * 3) * (1 - shut));
+            menu.style.transform = "translate(" + mx + "px," + my + "px) scale(" + menuScale + ")";
+            rows.forEach(function(row, i) {
+              var k2 = easeOut(
+                seg(t, T.bloom + i * 0.025 * squeeze, T.bloom + (i * 0.025 + 0.16) * squeeze)
+              );
+              row.style.opacity = String(k2);
+              row.style.transform = "translateY(" + (1 - k2) * -4 * u + "px)";
+            });
+            var itemPoint = {
+              x: mx + mw * 0.34,
+              y: my + rows[pick].offsetTop + rows[pick].offsetHeight * 0.55
+            };
+            var start = { x: -0.06 * W, y: 1.1 * H };
+            var win = grid.parentNode;
+            var aside = {
+              x: itemPoint.x + (left ? -1 : 1) * 160 * u,
+              y: Math.min(H - 80 * u, offsetIn(win).y + win.offsetHeight + 36 * u)
+            };
+            var p;
+            if (t < T.glide) p = lerp(start, anchor, easeOut(seg(t, 0, T.glide)));
+            else if (t < T.travel0) p = anchor;
+            else if (t < T.travel1)
+              p = lerp(anchor, itemPoint, easeInOut(seg(t, T.travel0, T.travel1)));
+            else if (t < T.away0) p = itemPoint;
+            else p = lerp(itemPoint, aside, easeInOut(seg(t, T.away0, T.away1)));
+            var live = open > 0.6 && shut === 0 && p.x > mx && p.x < mx + mw;
+            var blink = t > T.click + 0.06 * squeeze && t < T.click + 0.12 * squeeze;
+            rows.forEach(function(row) {
+              var top = my + row.offsetTop;
+              var hit = live && p.y >= top && p.y < top + row.offsetHeight;
+              row.classList.toggle("is-hover", hit && !blink);
+            });
+            var done = t >= T.act;
+            var k = easeOut(seg(t, T.act, T.act + 0.32 * squeeze));
+            cards[TARGET].classList.toggle(
+              "is-on",
+              t >= T.rclick && !(done && action === "duplicate")
+            );
+            copy.classList.toggle("is-on", done && action === "duplicate");
+            var showCopy = action === "duplicate" ? k : 0;
+            copy.style.opacity = String(showCopy);
+            copy.style.transform = "translateY(" + (1 - showCopy) * 18 * u + "px) scale(" + (0.94 + 0.06 * showCopy) + ")";
+            var gone = action === "trash" ? k : 0;
+            cards[TARGET].style.opacity = String(1 - gone);
+            cards[TARGET].style.transform = "scale(" + (1 - 0.08 * gone) + ")";
+            var editing = done && action === "rename";
+            targetName.classList.toggle("is-edit", editing);
+            targetName.innerHTML = editing ? "<b>" + FILES[TARGET][0] + "</b>." + FILES[TARGET][1] : FILES[TARGET][0] + "." + FILES[TARGET][1];
+            var showToast = action === "toast" ? k : 0;
+            toast.style.opacity = String(showToast);
+            toast.style.transform = "translate(-50%," + (1 - showToast) * 20 * u + "px)";
+            var s = press(t, T.rclick, 0.1) * press(t, T.click, 0.12);
+            cursor.style.transform = "translate(" + p.x + "px," + p.y + "px) scale(" + s + ")";
+          }
+          var clock = { t: 0 };
+          var tl2 = gsap2.timeline({ paused: true });
+          tl2.to(
+            clock,
+            {
+              t: duration,
+              duration,
+              ease: "none",
+              onUpdate: function() {
+                render(clock.t);
+              }
+            },
+            0
+          );
+          render(0);
+          tl2.seek(0);
+          window2.__timelines = window2.__timelines || {};
+          window2.__timelines[compositionId] = tl2;
+        })();
+      }).call(window, __hfScopedDocument, __hfScopedGsap, __hfScopedWindow, __hfScopedHyperframes);
+    } catch (_err) {
+      console.error(__hfErrorLabel, __hfCompId, _err);
+    } finally {
+      if (typeof report === "function") report("finish", __hfCompositionSrc || "index.html");
+    }
+  };
+  var __hfRecordAnimations = function(run) {
+    if (window.__hfSceneAnimations === void 0) {
+      window.__hfSceneAnimations = window.document.querySelector('meta[name="hf-scene-parts"]') ? {} : null;
+    }
+    var byComp = window.__hfSceneAnimations;
+    var globalTimeline = __hfBaseGsap && __hfBaseGsap.globalTimeline;
+    if (!byComp || !globalTimeline || !__hfTimelineCompId) return run();
+    var before = globalTimeline.getChildren(false);
+    var autoRemove = globalTimeline.autoRemoveChildren;
+    globalTimeline.autoRemoveChildren = false;
+    run();
+    globalTimeline.autoRemoveChildren = autoRemove;
+    var recorded = byComp[__hfTimelineCompId] = byComp[__hfTimelineCompId] || [];
+    globalTimeline.getChildren(false).forEach(function(animation) {
+      if (before.indexOf(animation) >= 0) return;
+      recorded.push(animation);
+      if (autoRemove && !animation.getChildren && animation.totalProgress() === 1) globalTimeline.remove(animation);
+    });
+  };
+  __hfFindRoot();
+  __hfRecordAnimations(__hfRun);
+})();</script></body>
+</html>
