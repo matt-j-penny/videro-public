@@ -1,13 +1,11 @@
 import EngineKit
 import Foundation
 
-let encoder = JSONEncoder()
-let output = FileHandle.standardOutput
-
-func write(_ value: some Encodable) {
-    var data = (try? encoder.encode(value)) ?? Data(#"{"ok":false,"error":"internal"}"#.utf8)
+/// Free of top-level state, which is main-actor isolated: an API-key turn writes from off the main actor.
+@Sendable func write(_ value: some Encodable) {
+    var data = (try? JSONEncoder().encode(value)) ?? Data(#"{"ok":false,"error":"internal"}"#.utf8)
     data.append(0x0A)
-    output.write(data)
+    FileHandle.standardOutput.write(data)
 }
 
 if CommandLine.arguments.dropFirst().first == "chat" {
@@ -36,9 +34,10 @@ if CommandLine.arguments.dropFirst().first == "agent" {
         write(AgentTurnEvent.failed(message: "The chat request is malformed."))
         exit(1)
     }
-    await AgentTurn.run(request, runTool: { _, _, _ in
+    // AgentTurn calls these from whatever executor its stream resumed on, so they must not inherit main-actor isolation.
+    await AgentTurn.run(request, runTool: { @Sendable _, _, _ in
         readLine(strippingNewline: true).flatMap { try? JSONDecoder().decode(AgentTurnToolReply.self, from: Data($0.utf8)) }
-    }, emit: { write($0) })
+    }, emit: { @Sendable in write($0) })
     exit(0)
 }
 
