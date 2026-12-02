@@ -191,3 +191,49 @@ struct RetimingTests {
         #expect(timeline.retimeRefusal(clipIds: ["a"]) != nil)
     }
 }
+
+@Suite("Rolling a cut")
+struct RollEditTests {
+    private func pair(leftTrimEnd: Int = 20, rightTrimStart: Int = 20) -> Timeline {
+        Timeline(tracks: [Track(type: .video, clips: [
+            Clip(id: "l", mediaRef: "m", startFrame: 0, durationFrames: 50, trimStartFrame: 0, trimEndFrame: leftTrimEnd),
+            Clip(id: "r", mediaRef: "n", startFrame: 50, durationFrames: 50, trimStartFrame: rightTrimStart, trimEndFrame: 0),
+            Clip(id: "after", mediaRef: "o", startFrame: 100, durationFrames: 10),
+        ])])
+    }
+
+    @Test func rollMovesTheCutAndNothingElse() {
+        var timeline = pair()
+        #expect(timeline.rollPartner(ofClip: "l") == "r")
+        let roll = timeline.rollEdits(leftClipId: "l", rightClipId: "r", deltaFrames: 8, propagateToLinked: true, nestedTimeline: noNesting)
+        #expect(roll.deltaFrames == 8)
+        timeline.applyRoll(roll.edits)
+        #expect(timeline.clip(id: "l")?.endFrame == 58 && timeline.clip(id: "l")?.trimEndFrame == 12)
+        #expect(timeline.clip(id: "r")?.startFrame == 58 && timeline.clip(id: "r")?.endFrame == 100)
+        #expect(timeline.clip(id: "r")?.trimStartFrame == 28)
+        #expect(timeline.clip(id: "after")?.startFrame == 100)
+    }
+
+    @Test func rollIsCappedByTheTighterSide() {
+        let timeline = pair(leftTrimEnd: 5, rightTrimStart: 3)
+        let roll = { (left: String, right: String, delta: Int) in
+            timeline.rollEdits(leftClipId: left, rightClipId: right, deltaFrames: delta, propagateToLinked: true, nestedTimeline: noNesting)
+        }
+        #expect(roll("l", "r", 30).deltaFrames == 5)
+        #expect(roll("l", "r", -30).deltaFrames == -3)
+        #expect(roll("l", "after", 4).edits.isEmpty)
+    }
+}
+
+@Suite("Moving clips to a new track")
+struct NewTrackMoveTests {
+    @Test func leadRowHopsAndLowerRowsShift() {
+        let moves = Timeline.newTrackMoves(
+            participants: [(clipId: "v", trackIndex: 0, frame: 10), (clipId: "a", trackIndex: 1, frame: 10), (clipId: "w", trackIndex: 0, frame: 40)],
+            frameDelta: -20, leadTrack: 0, newTrackIndex: 1, pinned: ["a"]
+        )
+        #expect(moves.map(\.clipId) == ["v", "a", "w"])
+        #expect(moves.map(\.toTrack) == [1, 2, 1])
+        #expect(moves.map(\.toFrame) == [0, 0, 30])
+    }
+}

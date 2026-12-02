@@ -47,6 +47,24 @@ extension Timeline {
         }
     }
 
+    /// Drag onto a track just inserted at `newTrackIndex`: unpinned clips from the lead's row hop to it, rows at or below
+    /// it shift down one, and everything moves by one frame delta (never before frame 0).
+    public static func newTrackMoves(
+        participants: [(clipId: String, trackIndex: Int, frame: Int)],
+        frameDelta: Int,
+        leadTrack: Int,
+        newTrackIndex: Int,
+        pinned: Set<String>
+    ) -> [(clipId: String, toTrack: Int, toFrame: Int)] {
+        guard let minimumFrame = participants.map(\.frame).min() else { return [] }
+        let delta = max(-minimumFrame, frameDelta)
+        return participants.map { item in
+            let hops = !pinned.contains(item.clipId) && item.trackIndex == leadTrack
+            let shifted = item.trackIndex >= newTrackIndex ? item.trackIndex + 1 : item.trackIndex
+            return (item.clipId, hops ? newTrackIndex : shifted, item.frame + delta)
+        }
+    }
+
     /// Moves that can apply: the clip exists, the destination track exists and takes the clip's track type; frames floor at 0.
     public func resolvedMoves(_ moves: [(clipId: String, toTrack: Int, toFrame: Int)]) -> [(clipId: String, toTrack: Int, toFrame: Int)] {
         moves.compactMap { move in
