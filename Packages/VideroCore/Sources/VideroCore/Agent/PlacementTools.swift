@@ -86,7 +86,7 @@ public enum PlacementTools {
     }
 
     /// The active timeline as it reads once `settings` are applied.
-    private static func activeTimeline(_ project: AgentProjectState, applying settings: TimelineSettings?) -> Timeline {
+    static func activeTimeline(_ project: AgentProjectState, applying settings: TimelineSettings?) -> Timeline {
         guard let settings else { return project.timeline }
         var timelines = [project.timeline]
         timelines.applySettings(settings, activeTimelineId: project.timeline.id, sourceDimensions: project.sourceDimensions(of:))

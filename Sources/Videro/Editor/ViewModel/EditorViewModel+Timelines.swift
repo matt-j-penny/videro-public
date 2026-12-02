@@ -130,21 +130,26 @@ extension EditorViewModel {
     @discardableResult
     func createTimeline(name: String? = nil, activate: Bool = true) -> String {
         let t = timelines.newTimeline(name: name, matching: timeline)
-        timelines.append(t)
-        registerRemoveUndo(for: t.id, actionName: "New Timeline")
-        if activate { activateTimeline(t.id) }
+        addTimeline(t, viewStateFrom: nil, actionName: "New Timeline", activate: activate)
         return t.id
     }
 
     @discardableResult
     func duplicateTimeline(_ id: String, activate: Bool = true) -> String? {
         guard let copy = timelines.duplicate(of: id) else { return nil }
-        timelines.append(copy)
-        stashActiveViewState()
-        liveViewStates[copy.id] = viewState(for: id)
-        registerRemoveUndo(for: copy.id, actionName: "Duplicate Timeline")
-        if activate { activateTimeline(copy.id) }
+        addTimeline(copy, viewStateFrom: id, actionName: "Duplicate Timeline", activate: activate)
         return copy.id
+    }
+
+    /// Adds a new timeline (a copy takes its source's view state) and registers removing it as the undo.
+    func addTimeline(_ t: Timeline, viewStateFrom sourceId: String?, actionName: String, activate: Bool = true) {
+        timelines.append(t)
+        if let sourceId {
+            stashActiveViewState()
+            liveViewStates[t.id] = viewState(for: sourceId)
+        }
+        registerRemoveUndo(for: t.id, actionName: actionName)
+        if activate { activateTimeline(t.id) }
     }
 
     func renameTimeline(_ id: String, to name: String) {

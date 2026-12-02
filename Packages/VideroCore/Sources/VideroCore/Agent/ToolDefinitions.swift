@@ -102,7 +102,7 @@ public enum SharedToolDefinitions {
     public static let all: [AgentTool] = [
         getTimeline, getMedia, splitClips, removeClips, moveClips, rippleDeleteRanges, setClipProperties, setKeyframes, manageMarkers,
         undo, getTranscript, removeWords, removeSilence, checkCuts, tightenCuts, readSkill, addClips, insertClips, manageTracks, setProjectSettings, addTexts, updateText, addCaptions,
-        importMedia,
+        importMedia, createTimeline, setActiveTimeline, manageClipLinks, swapClipMedia, copyClipSettings, applyLayout, setSpeedRamp,
     ]
 
     public static let importMedia = AgentTool(

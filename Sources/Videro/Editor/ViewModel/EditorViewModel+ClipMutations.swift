@@ -502,18 +502,7 @@ extension EditorViewModel {
     }
 
     func linkedClipIdsSharingMedia(anchor: String) -> Set<String> {
-        guard let loc = findClip(id: anchor) else { return [anchor] }
-        let clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
-        var ids: Set<String> = [anchor]
-        if let groupId = clip.linkGroupId {
-            let mediaRef = clip.mediaRef
-            for track in timeline.tracks {
-                for c in track.clips where c.linkGroupId == groupId && c.mediaRef == mediaRef {
-                    ids.insert(c.id)
-                }
-            }
-        }
-        return ids
+        timeline.linkedClipIdsSharingMedia(anchor: anchor)
     }
 
     /// Replace the source asset a clip points at, preserving states. 

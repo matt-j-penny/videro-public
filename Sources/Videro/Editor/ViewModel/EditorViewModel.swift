@@ -653,20 +653,7 @@ final class EditorViewModel {
         anchorX: Double = 0.5,
         anchorY: Double = 0.5
     ) -> Crop {
-        guard let dims = sourceDimensions(for: clip), target > 0 else { return Crop() }
-        let sourceAspect = Double(dims.width) / Double(dims.height)
-        if abs(sourceAspect - target) < 0.0001 { return Crop() }
-        let ax = min(1, max(0, anchorX))
-        let ay = min(1, max(0, anchorY))
-        if sourceAspect > target {
-            let total = 1 - target / sourceAspect
-            let left = total * ax
-            return Crop(left: left, top: 0, right: total - left, bottom: 0)
-        } else {
-            let total = 1 - sourceAspect / target
-            let top = total * ay
-            return Crop(left: 0, top: top, right: 0, bottom: total - top)
-        }
+        timeline.cropFittingAspect(for: clip, targetPixelAspect: target, anchorX: anchorX, anchorY: anchorY, sourceDimensions: sourceDimensions(for:))
     }
 
     func displayedCropAspectRatio(for clip: Clip, preferLockedRatio: Bool = true) -> CropAspectRatio? {
