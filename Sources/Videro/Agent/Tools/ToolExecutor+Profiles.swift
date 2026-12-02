@@ -52,25 +52,36 @@ extension ToolExecutor {
                     "minimumPauseSeconds": profile.cutting.minimumPauseSeconds,
                     "fillerWords": profile.cutting.fillerWords,
                 ] as [String: Any],
-                "templates": profile.templates.map { note -> [String: Any] in
-                    var entry: [String: Any] = ["templateId": note.templateID, "name": note.name, "whenToUse": note.whenToUse]
-                    if let templates {
-                        if let template = templates.template(id: note.templateID) {
-                            entry["name"] = template.name
-                            entry["htmlPath"] = templates.pageURL(for: template).path
-                        } else {
-                            entry["missing"] = true
-                        }
-                    }
-                    return entry
+                "templates": templateEntries(profile.templates, templates),
+                "soundEffects": profile.soundEffects.map { effect in
+                    ["id": effect.id, "name": effect.name, "whenToUse": effect.whenToUse, "path": store.soundEffectURL(effect).path]
                 },
+                "transitions": [
+                    "notes": profile.transitions.notes,
+                    "templates": templateEntries(profile.transitions.templates, templates),
+                ] as [String: Any],
             ]
-            if templates == nil, !profile.templates.isEmpty {
+            if templates == nil, !(profile.templates + profile.transitions.templates).isEmpty {
                 payload["templatesNote"] = "The template library could not be loaded, so templates have no htmlPath."
             }
             return .ok(agentJSONString(payload) ?? "{}")
         default:
             return .error("editing_profiles.action must be 'list' or 'get'.")
+        }
+    }
+
+    private func templateEntries(_ notes: [EditingProfile.TemplateNote], _ templates: MotionTemplateLibrary?) -> [[String: Any]] {
+        notes.map { note in
+            var entry: [String: Any] = ["templateId": note.templateID, "name": note.name, "whenToUse": note.whenToUse]
+            if let templates {
+                if let template = templates.template(id: note.templateID) {
+                    entry["name"] = template.name
+                    entry["htmlPath"] = templates.pageURL(for: template).path
+                } else {
+                    entry["missing"] = true
+                }
+            }
+            return entry
         }
     }
 }

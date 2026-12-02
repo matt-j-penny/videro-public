@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import SwiftUI
 
@@ -8,7 +9,8 @@ struct ProfilesPane: View {
     @State private var selectedID: String?
     @State private var errorMessage: String?
     @State private var pendingDeletion: EditingProfile?
-    @State private var pickingTemplate = false
+    @State private var templatePickerList: EditingProfileStore.TemplateList?
+    @State private var soundEffectPlayer = AVPlayer()
 
     private var selected: EditingProfile? {
         store.profiles.first { $0.id == selectedID } ?? store.activeProfile ?? store.profiles.first
@@ -40,6 +42,7 @@ struct ProfilesPane: View {
             }
         }
         .task { await templateCatalog.loadForDisplay() }
+        .onDisappear { soundEffectPlayer.pause() }
         .confirmationDialog(
             L10n.string("Delete this profile?"),
             isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } })
@@ -160,20 +163,88 @@ struct ProfilesPane: View {
             Text(L10n.string("Motion templates the AI agent should use, and when. It follows these in edits and storyboards."))
                 .font(.system(size: AppTheme.FontSize.sm))
                 .foregroundStyle(AppTheme.Text.tertiaryColor)
-            ForEach(profile.templates) { note in
-                templateRow(note, profile)
+            templateList(\.templates, profile)
+        }
+        SettingsSection(title: L10n.string("Sound Effects")) {
+            Text(L10n.string("Sound effects the AI agent should use, and when. Add WAV, AIFF, MP3, M4A or any other audio file."))
+                .font(.system(size: AppTheme.FontSize.sm))
+                .foregroundStyle(AppTheme.Text.tertiaryColor)
+            ForEach(profile.soundEffects) { effect in
+                soundEffectRow(effect, profile)
             }
-            HStack(spacing: AppTheme.Spacing.sm) {
-                Button(L10n.string("Add Template…")) { pickingTemplate = true }
-                    .popover(isPresented: $pickingTemplate, arrowEdge: .bottom) {
-                        TemplatePicker { template in
-                            pickingTemplate = false
-                            attempt { try store.addTemplate(template, to: profile.id) }
-                        }
+            Button(L10n.string("Add Sound Effects…")) { addSoundEffects(to: profile) }
+                .buttonStyle(.capsule(.secondary))
+        }
+        SettingsSection(title: L10n.string("Transitions")) {
+            Text(L10n.string("How you like to move between shots and sections. The AI agent follows these notes and uses these templates for transitions."))
+                .font(.system(size: AppTheme.FontSize.sm))
+                .foregroundStyle(AppTheme.Text.tertiaryColor)
+            CommittedTextField(
+                text: profile.transitions.notes,
+                placeholder: L10n.string("For example: hard cuts within a section, a whip pan into each new section"),
+                lineLimit: 3...10
+            ) { new in
+                attempt { try store.update(profile.id) { $0.transitions.notes = new.trimmingCharacters(in: .whitespacesAndNewlines) } }
+            }
+            templateList(\.transitions.templates, profile)
+        }
+    }
+
+    @ViewBuilder
+    private func templateList(_ list: EditingProfileStore.TemplateList, _ profile: EditingProfile) -> some View {
+        ForEach(profile[keyPath: list]) { note in
+            templateRow(note, list, profile)
+        }
+        HStack(spacing: AppTheme.Spacing.sm) {
+            Button(L10n.string("Add Template…")) { templatePickerList = list }
+                .popover(
+                    isPresented: Binding(get: { templatePickerList == list }, set: { if !$0 { templatePickerList = nil } }),
+                    arrowEdge: .bottom
+                ) {
+                    TemplatePicker { template in
+                        templatePickerList = nil
+                        attempt { try store.addTemplate(template, to: profile.id, list: list) }
                     }
-                Button(L10n.string("Add Your Own Template…")) { addTemplateFile(to: profile) }
+                }
+            Button(L10n.string("Add Your Own Template…")) { addTemplateFile(to: profile, list: list) }
+        }
+        .buttonStyle(.capsule(.secondary))
+    }
+
+    private func soundEffectRow(_ effect: EditingProfile.SoundEffect, _ profile: EditingProfile) -> some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
+            HStack(spacing: AppTheme.Spacing.sm) {
+                Button {
+                    soundEffectPlayer.replaceCurrentItem(with: AVPlayerItem(url: store.soundEffectURL(effect)))
+                    soundEffectPlayer.play()
+                } label: {
+                    Image(systemName: "play.circle")
+                        .foregroundStyle(AppTheme.Text.secondaryColor)
+                }
+                .buttonStyle(.plain)
+                .help(L10n.string("Play"))
+                .accessibilityLabel(L10n.string("Play"))
+                Text(verbatim: effect.name)
+                    .font(.system(size: AppTheme.FontSize.md, weight: AppTheme.FontWeight.medium))
+                    .foregroundStyle(AppTheme.Text.primaryColor)
+                Spacer(minLength: AppTheme.Spacing.sm)
+                Button {
+                    attempt { try store.removeSoundEffect(effect.id, from: profile.id) }
+                } label: {
+                    Image(systemName: "minus.circle")
+                        .foregroundStyle(AppTheme.Text.tertiaryColor)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.string("Remove"))
             }
-            .buttonStyle(.capsule(.secondary))
+            CommittedTextField(text: effect.whenToUse, placeholder: L10n.string("When to use it")) { new in
+                attempt {
+                    try store.update(profile.id) { profile in
+                        guard let index = profile.soundEffects.firstIndex(where: { $0.id == effect.id }) else { return }
+                        profile.soundEffects[index].whenToUse = new.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                }
+            }
         }
     }
 
@@ -236,7 +307,9 @@ struct ProfilesPane: View {
         .accessibilityLabel(L10n.string("Use the default"))
     }
 
-    private func templateRow(_ note: EditingProfile.TemplateNote, _ profile: EditingProfile) -> some View {
+    private func templateRow(
+        _ note: EditingProfile.TemplateNote, _ list: EditingProfileStore.TemplateList, _ profile: EditingProfile
+    ) -> some View {
         let library = templateCatalog.library
         let template = library?.template(id: note.templateID)
         return HStack(alignment: .top, spacing: AppTheme.Spacing.md) {
@@ -244,12 +317,12 @@ struct ProfilesPane: View {
                 TemplateThumbnail(template: template, library: library)
                     .frame(width: AppTheme.Settings.templateRowThumbnailWidth)
             }
-            templateNoteFields(note, template: template, library: library, profile)
+            templateNoteFields(note, list, template: template, library: library, profile)
         }
     }
 
     private func templateNoteFields(
-        _ note: EditingProfile.TemplateNote, template: MotionTemplate?, library: MotionTemplateLibrary?, _ profile: EditingProfile
+        _ note: EditingProfile.TemplateNote, _ list: EditingProfileStore.TemplateList, template: MotionTemplate?, library: MotionTemplateLibrary?, _ profile: EditingProfile
     ) -> some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
             HStack(spacing: AppTheme.Spacing.sm) {
@@ -267,7 +340,7 @@ struct ProfilesPane: View {
                 }
                 Spacer(minLength: AppTheme.Spacing.sm)
                 Button {
-                    attempt { try store.removeTemplate(note.templateID, from: profile.id) }
+                    attempt { try store.removeTemplate(note.templateID, from: profile.id, list: list) }
                 } label: {
                     Image(systemName: "minus.circle")
                         .foregroundStyle(AppTheme.Text.tertiaryColor)
@@ -278,20 +351,39 @@ struct ProfilesPane: View {
             CommittedTextField(text: note.whenToUse, placeholder: L10n.string("When to use it")) { new in
                 attempt {
                     try store.update(profile.id) { profile in
-                        guard let index = profile.templates.firstIndex(where: { $0.templateID == note.templateID }) else { return }
-                        profile.templates[index].whenToUse = new.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard let index = profile[keyPath: list].firstIndex(where: { $0.templateID == note.templateID }) else { return }
+                        profile[keyPath: list][index].whenToUse = new.trimmingCharacters(in: .whitespacesAndNewlines)
                     }
                 }
             }
         }
     }
 
-    private func addTemplateFile(to profile: EditingProfile) {
+    private func addTemplateFile(to profile: EditingProfile, list: EditingProfileStore.TemplateList) {
         guard let url = TemplateImportPanel.chooseSource() else { return }
         Task {
             do {
                 let template = try await templateCatalog.importTemplate(from: url)
-                attempt { try store.addTemplate(template, to: profile.id) }
+                attempt { try store.addTemplate(template, to: profile.id, list: list) }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func addSoundEffects(to profile: EditingProfile) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.audio]
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.title = L10n.string("Add Sound Effects")
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        let urls = panel.urls
+        Task {
+            do {
+                try await store.importSoundEffects(from: urls, to: profile.id)
+                errorMessage = nil
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -305,51 +397,6 @@ struct ProfilesPane: View {
         } catch {
             errorMessage = error.localizedDescription
         }
-    }
-}
-
-/// Searches the template library and returns the one picked.
-private struct TemplatePicker: View {
-    private static let columns = [GridItem(.adaptive(minimum: AppTheme.Settings.templatePickerTileMinWidth), spacing: AppTheme.Spacing.md)]
-    let onPick: (MotionTemplate) -> Void
-    private let catalog = MotionTemplateCatalog.shared
-    @State private var query = String()
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
-            TextField(L10n.string("Search templates"), text: $query)
-                .textFieldStyle(.roundedBorder)
-            if let library = catalog.library {
-                ScrollView {
-                    LazyVGrid(columns: Self.columns, alignment: .leading, spacing: AppTheme.Spacing.md) {
-                        ForEach(library.templates.filter { $0.matches(query) }) { template in
-                            Button { onPick(template) } label: {
-                                VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
-                                    TemplateThumbnail(template: template, library: library)
-                                    Text(verbatim: template.name)
-                                        .font(.system(size: AppTheme.FontSize.xs, weight: AppTheme.FontWeight.medium))
-                                        .foregroundStyle(AppTheme.Text.primaryColor)
-                                        .lineLimit(1)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .help(Text(verbatim: template.description))
-                        }
-                    }
-                }
-            } else if catalog.loadFailed {
-                Text(L10n.string("Templates could not be loaded."))
-                    .font(.system(size: AppTheme.FontSize.sm))
-                    .foregroundStyle(AppTheme.Status.errorColor)
-            } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .padding(AppTheme.Spacing.md)
-        .frame(width: AppTheme.Settings.templatePickerSize.width, height: AppTheme.Settings.templatePickerSize.height)
-        .task { await catalog.loadForDisplay() }
     }
 }
 
@@ -433,6 +480,7 @@ private struct ProfileFieldRow<Content: View>: View {
 private struct CommittedTextField: View {
     let text: String
     var placeholder = String()
+    var lineLimit = 1...4
     let onCommit: (String) -> Void
     @State private var draft = String()
     @FocusState private var focused: Bool
@@ -441,7 +489,7 @@ private struct CommittedTextField: View {
         TextField(placeholder, text: $draft, axis: .vertical)
             .textFieldStyle(.roundedBorder)
             .font(.system(size: AppTheme.FontSize.md))
-            .lineLimit(1...4)
+            .lineLimit(lineLimit)
             .focused($focused)
             .onAppear { draft = text }
             .onChange(of: text) { _, new in if !focused { draft = new } }

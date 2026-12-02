@@ -10,6 +10,9 @@ struct EditingProfile: Codable, Sendable, Equatable, Identifiable {
     var cutting = Cutting()
     /// Motion templates the user wants used, and when.
     var templates: [TemplateNote] = []
+    /// The user's own sound effect files, and when to use each.
+    var soundEffects: [SoundEffect] = []
+    var transitions = Transitions()
 
     init(name: String) {
         self.name = name
@@ -66,8 +69,22 @@ struct EditingProfile: Codable, Sendable, Equatable, Identifiable {
         var id: String { templateID }
     }
 
+    /// A copy of an audio file the user added, kept in the store's sound effects folder.
+    struct SoundEffect: Codable, Sendable, Equatable, Identifiable {
+        var id: String = UUID().uuidString
+        var fileName: String
+        var name: String
+        var whenToUse = String()
+    }
+
+    struct Transitions: Codable, Sendable, Equatable {
+        /// Free-form notes on how to move between shots and sections.
+        var notes = String()
+        var templates: [TemplateNote] = []
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case id, name, rules, brand, cutting, templates
+        case id, name, rules, brand, cutting, templates, soundEffects, transitions
     }
 
     init(from decoder: Decoder) throws {
@@ -78,6 +95,8 @@ struct EditingProfile: Codable, Sendable, Equatable, Identifiable {
         brand = try c.decodeIfPresent(Brand.self, forKey: .brand) ?? Brand()
         cutting = try c.decodeIfPresent(Cutting.self, forKey: .cutting) ?? Cutting()
         templates = try c.decodeIfPresent([TemplateNote].self, forKey: .templates) ?? []
+        soundEffects = try c.decodeIfPresent([SoundEffect].self, forKey: .soundEffects) ?? []
+        transitions = try c.decodeIfPresent(Transitions.self, forKey: .transitions) ?? Transitions()
     }
 }
 

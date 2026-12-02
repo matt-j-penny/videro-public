@@ -633,6 +633,13 @@ enum ToolDefinitions {
             the user asks for an edit where a moment matches a template's whenToUse, use that template before \
             any other. Read htmlPath for its source; whenToUse overrides the catalog's general guidance.
 
+            soundEffects lists the user's own sound effect files, each with an absolute path and whenToUse. \
+            When a moment matches a sound effect's whenToUse, bring it in with import_media using that path \
+            and place it there, before reaching for any other sound. transitions holds notes (free-form \
+            guidance on moving between shots and sections) and templates (transition templates, same shape \
+            as templates). Follow the notes for every cut and section change, and use a transition template \
+            where its whenToUse fits.
+
             Read the profile before editing whenever the user names one ("edit this with my Shorts profile", \
             "create a video with the Tutorial profile") or asks for their usual style, and follow it for every \
             decision it covers. Where the profile is silent, use your judgement. Works \
@@ -687,6 +694,7 @@ enum ToolDefinitions {
                                 "startFrame": ["type": "integer"],
                                 "endFrame": ["type": "integer", "description": "Exclusive."],
                                 "intent": ["type": "string", "description": "What the graphic must get across. Not shown to the user."],
+                                "direction": ["type": "string", "description": "The user's direction id (D1, D2…) this part answers."],
                                 "options": ["type": "array", "items": storyboardOptionSchema(revision: false)],
                             ],
                             "required": ["startFrame", "endFrame", "intent", "options"],
@@ -694,7 +702,6 @@ enum ToolDefinitions {
                     ],
                     "options": [
                         "type": "array",
-                                "direction": ["type": "string", "description": "The user's direction id (D1, D2…) this part answers."],
                         "description": "New options for existing parts: revisions and new ideas.",
                         "items": storyboardOptionSchema(revision: true),
                     ],

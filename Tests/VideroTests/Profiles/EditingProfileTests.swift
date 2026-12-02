@@ -113,6 +113,53 @@ struct EditingProfileTests {
         #expect(store.profile(matching: profile.id)?.templates.map(\.templateID) == ["lower-third"])
     }
 
+    @Test func soundEffectsAreCopiedIntoTheStoreAndTheAgentSeesTheirPaths() async throws {
+        let (store, directory) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("source/Whoosh.WAV")
+        try await Task.detached {
+            try FileManager.default.createDirectory(at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("RIFF".utf8).write(to: source)
+        }.value
+        let profile = try store.add(EditingProfile(name: "Mine"))
+        try await store.importSoundEffects(from: [source], to: profile.id)
+        let effect = try #require(store.profile(matching: profile.id)?.soundEffects.first)
+        #expect(effect.name == "Whoosh")
+        #expect(effect.fileName.hasSuffix(".wav"))
+        let copy = store.soundEffectURL(effect)
+        #expect(try await Task.detached { try Data(contentsOf: copy) }.value == Data("RIFF".utf8))
+
+        try store.update(profile.id) { $0.transitions.notes = "Hard cuts only" }
+        let text = ToolHarness.textOf(ToolHarness(timeline: Fixtures.timeline()).executor.editingProfiles(["profile": "Mine"], store: store))
+        #expect(text.contains(effect.fileName))
+        #expect(text.contains("Hard cuts only"))
+
+        try store.removeSoundEffect(effect.id, from: profile.id)
+        #expect(store.profile(matching: profile.id)?.soundEffects.isEmpty == true)
+        #expect(try await Task.detached { FileManager.default.fileExists(atPath: copy.path) }.value)
+    }
+
+    @Test func failedSoundEffectImportLeavesTheProfileUnchanged() async throws {
+        let (store, directory) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let profile = try store.add(EditingProfile(name: "Mine"))
+        await #expect(throws: (any Error).self) {
+            try await store.importSoundEffects(from: [directory.appendingPathComponent("missing.wav")], to: profile.id)
+        }
+        #expect(store.profile(matching: profile.id)?.soundEffects.isEmpty == true)
+    }
+
+    @Test func transitionTemplatesAreKeptApartFromTemplates() throws {
+        let (store, directory) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let profile = try store.add(EditingProfile(name: "Mine"))
+        let wipe = MotionTemplate(id: "wipe", name: "Wipe", path: "wipe.html", description: "", technical: .init(width: 1920, height: 1080))
+        try store.addTemplate(wipe, to: profile.id, list: \.transitions.templates)
+        let saved = try #require(store.profile(matching: profile.id))
+        #expect(saved.transitions.templates.map(\.templateID) == ["wipe"])
+        #expect(saved.templates.isEmpty)
+    }
+
     @Test func toolIsOfferedThroughMCPAndInTheSideChat() {
         #expect(ToolDefinitions.mcpServer.contains { $0.name == .editingProfiles })
         #expect(ToolDefinitions.inAppAgent.contains { $0.name == .editingProfiles })

@@ -40,11 +40,14 @@
 "Accept" = "Accept";
 "Action Safe" = "Action Safe";
 "Active" = "Active";
+"Add Direction" = "Add Direction";
 "Add Effect" = "Add Effect";
 "Add Marker (M)" = "Add Marker (M)";
 "Add Mask" = "Add Mask";
 "Add Point" = "Add Point";
 "Add Range to Chat" = "Add Range to Chat";
+"Add Sound Effects" = "Add Sound Effects";
+"Add Sound Effects…" = "Add Sound Effects…";
 "Add Template…" = "Add Template…";
 "Add Text" = "Add Text";
 "Add Your Own Template" = "Add Your Own Template";
@@ -157,6 +160,7 @@
 "Captured %@. The destination folder was removed, so the frame was saved at the top level of Media." = "Captured %@. The destination folder was removed, so the frame was saved at the top level of Media.";
 "Censor profanity" = "Censor profanity";
 "Center" = "Center";
+"Change Template…" = "Change Template…";
 "Change to Match" = "Change to Match";
 "Changes take effect after restarting Videro." = "Changes take effect after restarting Videro.";
 "Change…" = "Change…";
@@ -170,6 +174,7 @@
 "Check for Updates…" = "Check for Updates…";
 "Check the marker name, position, and duration." = "Check the marker name, position, and duration.";
 "Checking…" = "Checking…";
+"Choose Template…" = "Choose Template…";
 "Choose a .cube LUT file" = "Choose a .cube LUT file";
 "Choose a camera to record." = "Choose a camera to record.";
 "Choose a crop aspect" = "Choose a crop aspect";
@@ -260,12 +265,16 @@
 "Couldn't switch angle." = "Couldn't switch angle.";
 "Couldn't transcribe the voice note." = "Couldn't transcribe the voice note.";
 "Couldn’t move %@ to the Trash." = "Couldn’t move %@ to the Trash.";
+"Cover" = "Cover";
 "Create Matte" = "Create Matte";
 "Create Nested Timeline" = "Create Nested Timeline";
 "Create Storyboard" = "Create Storyboard";
 "Create a skill or browse the Community collection." = "Create a skill or browse the Community collection.";
+"Create a storyboard for frames %lld to %lld of this timeline, including my directions." = "Create a storyboard for frames %lld to %lld of this timeline, including my directions.";
 "Create a storyboard for frames %lld to %lld of this timeline." = "Create a storyboard for frames %lld to %lld of this timeline.";
+"Create a storyboard for this timeline, including my directions." = "Create a storyboard for this timeline, including my directions.";
 "Create a storyboard for this timeline." = "Create a storyboard for this timeline.";
+"Create a storyboard of only my directions." = "Create a storyboard of only my directions.";
 "Creating…" = "Creating…";
 "Crop" = "Crop";
 "Crop applies to one clip at a time" = "Crop applies to one clip at a time";
@@ -305,6 +314,8 @@
 "Delete “%@”?" = "Delete “%@”?";
 "Denoise" = "Denoise";
 "Denoise failed. Playback uses the original audio — adjust Strength to retry." = "Denoise failed. Playback uses the original audio — adjust Strength to retry.";
+"Describe the graphic" = "Describe the graphic";
+"Describe the graphic or choose a template." = "Describe the graphic or choose a template.";
 "Description" = "Description";
 "Deselect & Reset Tool" = "Deselect & Reset Tool";
 "Destination" = "Destination";
@@ -316,6 +327,7 @@
 "Detecting speech…" = "Detecting speech…";
 "Difference" = "Difference";
 "Dimensions" = "Dimensions";
+"Directions can only be added before the storyboard is created." = "Directions can only be added before the storyboard is created.";
 "Discard" = "Discard";
 "Discard Changes" = "Discard Changes";
 "Discard Recording" = "Discard Recording";
@@ -398,6 +410,7 @@
 "Font Case" = "Font Case";
 "Footage" = "Footage";
 "For" = "For";
+"For example: hard cuts within a section, a whip pan into each new section" = "For example: hard cuts within a section, a whip pan into each new section";
 "Format References" = "Format References";
 "Forward" = "Forward";
 "Frame Rate" = "Frame Rate";
@@ -442,6 +455,7 @@
 "Hold" = "Hold";
 "Hold delay" = "Hold delay";
 "How long to hold M before recording starts. A shorter tap adds a marker without recording." = "How long to hold M before recording starts. A shorter tap adds a marker without recording.";
+"How you like to move between shots and sections. The AI agent follows these notes and uses these templates for transitions." = "How you like to move between shots and sections. The AI agent follows these notes and uses these templates for transitions.";
 "Hue" = "Hue";
 "Hue Curves" = "Hue Curves";
 "Ignores speech-free pauses shorter than this." = "Ignores speech-free pauses shorter than this.";
@@ -623,6 +637,7 @@
 "On-Device Model" = "On-Device Model";
 "On-device speech recognition for voice markers. Hold M while watching to dictate a marker." = "On-device speech recognition for voice markers. Hold M while watching to dictate a marker.";
 "On-device transcription is not available for %@." = "On-device transcription is not available for %@.";
+"Only my directions" = "Only my directions";
 "Opacity" = "Opacity";
 "Open" = "Open";
 "Open %@" = "Open %@";
@@ -640,6 +655,7 @@
 "Outline Color" = "Outline Color";
 "Outline Width" = "Outline Width";
 "Output" = "Output";
+"Overlaps %@." = "Overlaps %@.";
 "Overlay" = "Overlay";
 "Overline" = "Overline";
 "Padding" = "Padding";
@@ -657,7 +673,9 @@
 "PiP Top Left" = "PiP Top Left";
 "PiP Top Right" = "PiP Top Right";
 "Pick a replacement for \"%@\"" = "Pick a replacement for \"%@\"";
+"Plan Storyboard from Transcript" = "Plan Storyboard from Transcript";
 "Plan this video's motion graphics. The agent proposes one frame per graphic, checked against your editing profile, for you to accept, revise or replace." = "Plan this video's motion graphics. The agent proposes one frame per graphic, checked against your editing profile, for you to accept, revise or replace.";
+"Play" = "Play";
 "Play / Pause" = "Play / Pause";
 "Playback" = "Playback";
 "Playback Speed" = "Playback Speed";
@@ -724,7 +742,9 @@
 "Remove" = "Remove";
 "Remove API key" = "Remove API key";
 "Remove Dead Air" = "Remove Dead Air";
+"Remove Direction" = "Remove Direction";
 "Remove Marker" = "Remove Marker";
+"Remove Template" = "Remove Template";
 "Remove filler words" = "Remove filler words";
 "Remove from %@" = "Remove from %@";
 "Remove from Library" = "Remove from Library";
@@ -816,10 +836,14 @@
 "Select Range" = "Select Range";
 "Select compatible clips and paste settings again." = "Select compatible clips and paste settings again.";
 "Select media files or folders to import" = "Select media files or folders to import";
+"Select spoken words." = "Select spoken words.";
 "Select the timeline to add a marker." = "Select the timeline to add a marker.";
+"Select words in the transcript, then describe the graphic you want there, choose a template, or both. Without directions, the agent plans every graphic itself." = "Select words in the transcript, then describe the graphic you want there, choose a template, or both. Without directions, the agent plans every graphic itself.";
+"Select words in the transcript." = "Select words in the transcript.";
 "Selected" = "Selected";
 "Selected Clips · %lld" = "Selected Clips · %lld";
 "Selected Content" = "Selected Content";
+"Selected range" = "Selected range";
 "Selected range only" = "Selected range only";
 "Selection Tool" = "Selection Tool";
 "Send crash and error reports to help diagnose problems. Media and project content are never included." = "Send crash and error reports to help diagnose problems. Media and project content are never included.";
@@ -838,6 +862,7 @@
 "Share usage data" = "Share usage data";
 "Sharpen" = "Sharpen";
 "Shortcuts" = "Shortcuts";
+"Shorten the description to %lld characters." = "Shorten the description to %lld characters.";
 "Show All Tabs" = "Show All Tabs";
 "Show Info" = "Show Info";
 "Show Timeline Tabs" = "Show Timeline Tabs";
@@ -863,8 +888,10 @@
 "Smart search" = "Smart search";
 "Smooth" = "Smooth";
 "Soft Light" = "Soft Light";
+"Some clips have no transcript yet." = "Some clips have no transcript yet.";
 "Sound Effects" = "Sound Effects";
 "Sound Effects Pack" = "Sound Effects Pack";
+"Sound effects the AI agent should use, and when. Add WAV, AIFF, MP3, M4A or any other audio file." = "Sound effects the AI agent should use, and when. Add WAV, AIFF, MP3, M4A or any other audio file.";
 "Source" = "Source";
 "Speech Padding" = "Speech Padding";
 "Speech is detected on-device in the background. Dims quiet, speech-free spans on timeline waveforms." = "Speech is detected on-device in the background. Dims quiet, speech-free spans on timeline waveforms.";
@@ -932,8 +959,11 @@
 "The selected camera is not connected." = "The selected camera is not connected.";
 "The selected model refused this request. Revise the prompt and try again." = "The selected model refused this request. Revise the prompt and try again.";
 "The selected projects will be moved to the Trash." = "The selected projects will be moved to the Trash.";
+"The timeline has no transcript yet." = "The timeline has no transcript yet.";
 "The timeline settings changed. Close this sheet and try again." = "The timeline settings changed. Close this sheet and try again.";
+"The words here changed. Remove this direction and mark the passage again." = "The words here changed. Remove this direction and mark the passage again.";
 "Theme" = "Theme";
+"There are no spoken words on this timeline." = "There are no spoken words on this timeline.";
 "There isn't enough free disk space to record." = "There isn't enough free disk space to record.";
 "These models run through Claude Code on your Claude subscription, with no API key. Connecting installs Claude Code if needed and signs in through your browser." = "These models run through Claude Code on your Claude subscription, with no API key. Connecting installs Claude Code if needed and signs in through your browser.";
 "These models run through Codex on your ChatGPT subscription, with no API key. Connecting signs in through your browser." = "These models run through Codex on your ChatGPT subscription, with no API key. Connecting signs in through your browser.";
@@ -963,11 +993,14 @@
 "Track Name" = "Track Name";
 "Tracking" = "Tracking";
 "Transcribe" = "Transcribe";
+"Transcribe the timeline to mark passages for the storyboard." = "Transcribe the timeline to mark passages for the storyboard.";
+"Transcribing" = "Transcribing";
 "Transcribing…" = "Transcribing…";
 "Transcript" = "Transcript";
 "Transcription" = "Transcription";
 "Transcription failed: %@" = "Transcription failed: %@";
 "Transform" = "Transform";
+"Transitions" = "Transitions";
 "Translate" = "Translate";
 "Trim (T)" = "Trim (T)";
 "Trim End to Playhead" = "Trim End to Playhead";
@@ -994,6 +1027,7 @@
 "Untitled" = "Untitled";
 "Update" = "Update";
 "Update available" = "Update available";
+"Update the directions whose words changed." = "Update the directions whose words changed.";
 "Updating %@" = "Updating %@";
 "Use Freeform" = "Use Freeform";
 "Use Freeform to edit individual crop insets." = "Use Freeform to edit individual crop insets.";
@@ -1014,7 +1048,6 @@
 "Videro couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "Videro couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable.";
 "Videro couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "Videro couldn't load this source file. It may be missing, on an ejected drive, or unreadable.";
 "Videro loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "Videro loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format.";
-"Videro runs %@ with only these tools. Tool servers you added to it yourself aren't loaded here." = "Videro runs %@ with only these tools. Tool servers you added to it yourself aren't loaded here.";
 "View" = "View";
 "View Skills" = "View Skills";
 "Vignette" = "Vignette";
@@ -1030,6 +1063,7 @@
 "White Balance" = "White Balance";
 "Whites" = "Whites";
 "Whole Clip" = "Whole Clip";
+"Whole video" = "Whole video";
 "Wide (1.85:1)" = "Wide (1.85:1)";
 "Width" = "Width";
 "Word Pop" = "Word Pop";
@@ -1043,6 +1077,7 @@
 "X High" = "X High";
 "Y" = "Y";
 "You're all set" = "You're all set";
+"Your direction: %@" = "Your direction: %@";
 "Your inspector for the selected clip — transform, adjust, audio, and more." = "Your inspector for the selected clip — transform, adjust, audio, and more.";
 "Your template" = "Your template";
 "Your timeline: the top half is video, the bottom half is audio. Click a clip to inspect it — we've selected one for you." = "Your timeline: the top half is video, the bottom half is audio. Click a clip to inspect it — we've selected one for you.";
