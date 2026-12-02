@@ -4,8 +4,6 @@ import Foundation
 struct AgentToolReport: Equatable, Sendable {
     let servers: [AgentToolServer]
     let builtInTools: [String]
-    /// False when Videro runs the agent without the user's own tool servers.
-    let includesUserServers: Bool
 }
 
 struct AgentToolServer: Equatable, Sendable, Identifiable {
@@ -43,7 +41,7 @@ enum AgentToolCheck {
         try await withTimeout {
             let line = try await claudeCodeMCPStatusLine()
             guard let servers = claudeCodeServers(fromStatusLine: line) else { throw AgentToolCheckError.noResponse }
-            return AgentToolReport(servers: servers, builtInTools: ClaudeCode.builtInTools, includesUserServers: false)
+            return AgentToolReport(servers: servers, builtInTools: ClaudeCode.builtInTools)
         }
     }
 
@@ -55,7 +53,7 @@ enum AgentToolCheck {
             guard let executable = CodexCLI.executableURL else { throw AgentToolCheckError.agentNotInstalled }
             let list = try await output(of: executable, arguments: ["mcp", "list", "--json"])
             let servers = try codexServers(fromList: list)
-            return AgentToolReport(servers: [videro] + servers, builtInTools: [], includesUserServers: true)
+            return AgentToolReport(servers: [videro] + servers, builtInTools: [])
         }
     }
 

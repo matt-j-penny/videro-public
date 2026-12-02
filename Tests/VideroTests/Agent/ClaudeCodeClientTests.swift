@@ -85,18 +85,20 @@ struct ClaudeCodeClientTests {
         #expect(!parser.sawResult)
     }
 
-    @Test func startsClaudeCodeWithViderosAndBuiltInToolsApproved() throws {
+    @Test func startsClaudeCodeWithTheUsersToolServersApprovedButNotTheirHooks() throws {
         let settings = AgentRunSettings(model: .claudeCodeOpus, reasoningEffort: .high)
         let args = ClaudeCodeClient.arguments(system: "SYSTEM", settings: settings, resumeID: nil)
         func value(after flag: String) -> String? { args.firstIndex(of: flag).map { args[$0 + 1] } }
         #expect(args.contains("--print"))
         #expect(value(after: "--tools") == "default")
-        #expect(args.contains("--strict-mcp-config"))
-        #expect(value(after: "--setting-sources") == "")
-        #expect(value(after: "--allowedTools") == "mcp__videro,WebFetch,WebSearch,Read,Glob,Grep,Edit,Write,Bash")
+        #expect(!args.contains("--strict-mcp-config"))
+        #expect(value(after: "--setting-sources") == "user")
+        #expect(value(after: "--settings")?.contains(#""disableAllHooks":true"#) == true)
+        #expect(value(after: "--permission-mode") == "bypassPermissions")
         #expect(value(after: "--model") == "opus")
         #expect(value(after: "--effort") == "high")
         #expect(value(after: "--system-prompt")?.hasPrefix("SYSTEM") == true)
+        #expect(value(after: "--system-prompt")?.contains("Before telling the user you can't use an outside service") == true)
         #expect(!args.contains("--resume"))
         let config = try #require(value(after: "--mcp-config"))
         #expect(config.contains("127.0.0.1:19789"))

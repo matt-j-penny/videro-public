@@ -4,7 +4,7 @@ import Foundation
 public enum ClaudeCode {
     public static let mcpServerName = "videro"
     public static let toolPrefix = "mcp__\(mcpServerName)__"
-    /// Claude Code's own tools the chat may use without asking: the web, files, and the shell.
+    /// The Claude Code built-in tools a chat uses most: the web, files, and the shell.
     public static let builtInTools = ["WebFetch", "WebSearch", "Read", "Glob", "Grep", "Edit", "Write", "Bash"]
 
     public static func arguments(system: String, modelAlias: String, effort: String?, resumeID: String?, mcpURL: String) -> [String] {
@@ -15,20 +15,30 @@ public enum ClaudeCode {
             "--input-format", "stream-json",
             "--verbose",
             "--include-partial-messages",
-            // Every built-in tool, pre-approved because nothing can answer a prompt here. Still none of the
-            // user's own Claude Code setup: no settings, hooks, or other tool servers.
             "--tools", "default",
-            "--strict-mcp-config",
             "--mcp-config", agentJSONString(mcpConfig) ?? "{}",
-            "--allowedTools", (["mcp__\(mcpServerName)"] + builtInTools).joined(separator: ","),
-            "--setting-sources", "",
-            "--system-prompt", system + "\n\nVidero's tools are available to you with the prefix \(toolPrefix), for example \(toolPrefix)get_timeline.",
+            // The user's own tool servers and plugins load, but not their hooks or CLAUDE.md instructions.
+            "--setting-sources", "user",
+            "--settings", #"{"disableAllHooks":true,"claudeMdExcludes":["**/CLAUDE.md"]}"#,
+            // Nothing can answer a permission prompt here; the user asked for this work by chatting.
+            "--permission-mode", "bypassPermissions",
+            "--system-prompt", system + "\n\nVidero's tools are available to you with the prefix \(toolPrefix), for example \(toolPrefix)get_timeline." + externalServicesRule,
             "--model", modelAlias,
         ]
         if let effort { arguments += ["--effort", effort] }
         if let resumeID { arguments += ["--resume", resumeID] }
         return arguments
     }
+
+    static let externalServicesRule = """
+
+
+        The user's own Claude Code tool servers are loaded next to Videro's, and many of their tools are deferred. \
+        Before telling the user you can't use an outside service (ElevenLabs, an AI image or video generator, a \
+        stock library, any API), search your tools for it with ToolSearch. If none match, check with Bash for its \
+        API key in the environment, ~/.claude/settings.json and the user's shell profile, and for an installed \
+        CLI. Say you can't only after both checks find nothing, and say what you checked.
+        """
 
     /// The process environment for a turn, from the app's own.
     public static func environment(_ base: [String: String]) -> [String: String] {

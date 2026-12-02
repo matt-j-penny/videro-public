@@ -110,9 +110,7 @@ struct AgentToolCheckView: View {
                 color: AppTheme.Status.successColor
             )
         }
-        if !report.includesUserServers {
-            note(L10n.string("Videro runs \(agent.displayName) with only these tools. Tool servers you added to it yourself aren't loaded here."))
-        } else if report.servers.contains(where: { $0.status == .configured }) {
+        if report.servers.contains(where: { $0.status == .configured }) {
             note(L10n.string("\(agent.displayName) starts the servers you added with each chat, so Videro can't check them ahead of time."))
         }
     }
