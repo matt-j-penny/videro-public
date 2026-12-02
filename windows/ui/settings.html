@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="editor.css">
+<link rel="stylesheet" href="preferences.css">
+<link rel="stylesheet" href="settings.css">
+</head>
+<body class="app-window">
+<aside class="window-sidebar"><nav id="sidebar"></nav></aside>
+<main class="window-detail">
+  <header class="detail-header">
+    <h1 id="detailTitle"></h1>
+    <p id="detailSummary" hidden></p>
+  </header>
+  <div class="detail-scroll" id="detailScroll"><div class="detail-content" id="detailBody"></div></div>
+  <footer class="onboarding-footer" id="onboardingFooter" hidden>
+    <button class="plain-button" id="onboardingLater">Set Up Later</button>
+    <span class="spacer"></span>
+    <button class="capsule settings-button secondary" id="onboardingBack">Back</button>
+    <button class="capsule settings-button prominent" id="onboardingNext">Continue</button>
+  </footer>
+</main>
+<script src="icons.js"></script>
+<script src="icons-app.js"></script>
+<script src="preferences.js"></script>
+<script type="module" src="settings.js"></script>
+</body>
+</html>

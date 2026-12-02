@@ -511,7 +511,7 @@ async function beginVoiceMarker(markerId, press) {
     return;
   }
   if (press.released) return;
-  const voice = { markerId, phase: 'recording', resumes: playing, samples: [], count: 0, level: 0, capture: null };
+  const voice = { markerId, phase: 'recording', resumes: playing && Preferences.voiceMarkers().resumesPlayback, samples: [], count: 0, level: 0, capture: null };
   stop();
   markerState.voice = voice;
   voice.start = startVoiceCapture(voice);
@@ -521,7 +521,10 @@ async function beginVoiceMarker(markerId, press) {
 
 async function startVoiceCapture(voice) {
   const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    audio: {
+      channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+      deviceId: Preferences.voiceMarkers().microphoneId ? { ideal: Preferences.voiceMarkers().microphoneId } : undefined,
+    },
   });
   const context = new AudioContext({ sampleRate: VOICE_SAMPLE_RATE });
   voice.capture = { stream, context };
@@ -618,6 +621,7 @@ async function deliverVoiceNote(text, failure, markerId) {
   fillMarkerEditor();
   drawPlayhead();
   returnFocusToTimeline();
+  if (!failure && !Preferences.voiceMarkers().keepsEditorOpen) await applyMarkerEditor();
 }
 
 function renderVoiceMarker() {

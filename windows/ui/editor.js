@@ -9,9 +9,8 @@ const CLIP_INSET = 2;
 const LABEL_BAR_HEIGHT = 16;
 const MAX_PX_PER_FRAME = 40;
 const MAX_DECODE_WIDTH = 1920;
-const RECENTS_KEY = 'recentProjects';
 const TYPE_COLORS = {
-  video: '--clip-video', sequence: '--clip-video', audio: '--clip-audio', image: '--clip-image',
+  video: '--clip-video', sequence: '--clip-sequence', audio: '--clip-audio', image: '--clip-image',
   text: '--clip-text', subtitle: '--clip-text', lottie: '--clip-lottie',
 };
 const DARK_LABEL_TYPES = new Set(['lottie', 'sequence']);
@@ -53,26 +52,8 @@ function toast(message, isError = false) {
 
 // MARK: Home
 
-function recents() {
-  try { return JSON.parse(localStorage.getItem(RECENTS_KEY)) ?? []; } catch { return []; }
-}
-
 function projectName(path) {
   return path.split(/[\\/]/).filter(Boolean).pop()?.replace(/\.videro$/i, '') ?? path;
-}
-
-function renderRecents() {
-  const list = recents();
-  $('recents').replaceChildren(...list.map((item) => {
-    const button = document.createElement('button');
-    button.className = 'recent';
-    button.innerHTML = '<strong></strong><span></span>';
-    button.querySelector('strong').textContent = projectName(item.path);
-    button.querySelector('span').textContent = item.path;
-    button.onclick = () => openProject(item.path);
-    return button;
-  }));
-  $('recents').previousElementSibling.hidden = list.length === 0;
 }
 
 async function browse() {
@@ -81,15 +62,15 @@ async function browse() {
 }
 
 async function openProject(path) {
-  path = (path ?? $('path').value).trim();
   if (!path || !(await confirmDiscard())) return;
   await loadProject({ command: 'open', path });
 }
 
 async function newProject() {
   if (!(await confirmDiscard())) return;
+  const folder = await invoke('home_default_folder').catch(() => null);
   const path = await window.__TAURI__.dialog.save({
-    title: 'New Project', defaultPath: 'Untitled Project.videro',
+    title: 'New Project', defaultPath: folder ? `${folder}/Untitled Project.videro` : 'Untitled Project.videro',
     filters: [{ name: 'Videro Project', extensions: ['videro'] }],
   });
   if (!path) return;
@@ -109,7 +90,7 @@ async function loadProject(request) {
   const path = project.path;
   sourceTimeCache.clear();
   thumbnailQueue = [];
-  localStorage.setItem(RECENTS_KEY, JSON.stringify([{ path }, ...recents().filter((r) => r.path !== path)].slice(0, 12)));
+  homeProjectOpened(path);
   document.title = `${projectName(path)} — Videro`;
   $('projectTitle').textContent = projectName(path);
   updateEditState(project.editState);
@@ -314,6 +295,7 @@ function selectTimeline(id, tellEngine = true) {
   $('settingResolution').textContent = `${timeline.width} × ${timeline.height}`;
   $('settingFps').textContent = `${timeline.fps} fps`;
   $('settingOutput').textContent = timeline.outputColorSpaceName;
+  refreshCanvasSettings();
   renderTimelineTabs();
   $('zoom').value = 0;
   // Not requestAnimationFrame: it is paused while the window is in the background.
@@ -1097,8 +1079,6 @@ $('zoom').addEventListener('input', () => {
 
 $('play').onclick = () => (playing ? stop() : play());
 $('homeOpen').onclick = () => browse().catch((error) => { $('homeError').textContent = error.message; });
-$('open').onclick = () => openProject();
-$('path').onkeydown = (e) => { if (e.key === 'Enter') openProject(); };
 $('importMedia').onclick = importMedia;
 $('homeNew').onclick = () => newProject().catch((error) => { $('homeError').textContent = error.message; });
 $('toggleMedia').onclick = () => {
@@ -1192,6 +1172,8 @@ function applyEdit(response) {
   $('inspectorDuration').textContent = clockLabel(timeline.durationFrames / timeline.fps);
   frame = Math.min(frame, Math.max(0, timeline.durationFrames - 1));
   if (wasEmpty || timeline.fps !== previousFps) layoutTimeline(); else { clampScroll(); drawTimeline(); }
+  refreshCanvasSettings();
+  layoutPreview();
   requestFrame(frame);
 }
 
@@ -1231,6 +1213,7 @@ async function save() {
   try {
     const response = await engine({ command: 'save' });
     updateEditState(response.editState);
+    writeProjectThumbnail(project.path, $('preview'));
     toast('Saved');
     setTimeout(() => { if ($('toast').textContent === 'Saved') toast(null); }, 1500);
   } catch (error) {
@@ -1280,9 +1263,11 @@ async function exportTimeline() {
     const unreadable = await invoke('export_finish');
     const silent = plan.skipped.length + unreadable.length;
     toast(silent ? `Exported. Audio from ${silent} clip${silent > 1 ? 's' : ''} isn't in it yet` : `Exported ${projectName(path)}`, silent > 0);
+    notifyExportFinished(source.name, W, H, silent);
   } catch (error) {
     if (started) await invoke('export_cancel');
     toast(`Export failed: ${error.message ?? error}`, true);
+    notifyExportFailed(source.name, String(error.message ?? error));
   } finally {
     exporting = null;
     $('exportSheet').hidden = true;
@@ -1317,6 +1302,4 @@ function clockLabel(seconds) {
 
 renderIcons();
 setPlayIcon('play');
-renderRecents();
-$('path').value = recents()[0]?.path ?? '';
 invoke('launch_project').then((path) => { if (path) openProject(path); });

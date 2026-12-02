@@ -7,6 +7,8 @@
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="editor.css">
 <link rel="stylesheet" href="agent.css">
+<link rel="stylesheet" href="preferences.css">
+<link rel="stylesheet" href="home.css">
 </head>
 <body>
 
@@ -24,17 +26,34 @@
 
 <main id="home">
   <aside class="home-sidebar">
-    <button class="sidebar-row" id="homeNew"><span data-icon="plus"></span>New Project</button>
-    <button class="sidebar-row" id="homeOpen"><span data-icon="folder"></span>Open Project</button>
+    <div class="home-sidebar-rows">
+      <button class="sidebar-row" id="homeNew"><span data-icon="plus"></span>New Project</button>
+      <button class="sidebar-row" id="homeOpen"><span data-icon="folder"></span>Open Project</button>
+    </div>
+    <span class="spacer"></span>
+    <button class="sidebar-row" id="homeHelp" title="Help (F1)"><span data-icon="keyboard"></span>Help</button>
+    <button class="sidebar-row" id="homeSettings" title="Settings (Ctrl+,)"><span data-icon="gear"></span>Settings</button>
   </aside>
   <section class="home-main">
-    <h1>Welcome to Videro</h1>
-    <h2>Recent Projects</h2>
-    <div id="recents" class="recents"></div>
-    <div class="home-path">
-      <input id="path" placeholder="Path to a .videro project" spellcheck="false">
-      <button class="capsule" id="open">Open</button>
+    <h1 class="home-title">Welcome to Videro</h1>
+    <section class="samples" id="samples" hidden>
+      <button class="section-toggle" id="samplesToggle"><span>Sample Project</span><span class="chevron" data-icon="chevronRight"></span></button>
+      <div class="samples-strip" id="samplesStrip"></div>
+    </section>
+    <div class="projects-toolbar">
+      <span class="projects-title">My Projects</span>
+      <span class="spacer"></span>
+      <label class="project-search" id="projectSearch" hidden>
+        <span data-icon="magnifier"></span>
+        <input id="projectSearchInput" placeholder="Search projects" spellcheck="false">
+        <button id="projectSearchClear" data-icon="xmarkCircle" title="Clear search" hidden></button>
+      </label>
+      <button class="icon-button" id="projectSearchButton" data-icon="magnifier" title="Search projects"></button>
+      <button class="capsule destructive" id="projectsDelete" hidden></button>
+      <button class="capsule" id="projectsDone" hidden>Done</button>
+      <button class="capsule" id="projectsSelect" hidden>Select</button>
     </div>
+    <div class="project-grid" id="projectGrid"></div>
     <p id="homeError" class="error-text"></p>
   </section>
 </main>
@@ -166,8 +185,9 @@
     <div class="group" id="canvasGroup">
       <div class="group-header"><span class="chevron" data-icon="chevronDown"></span>Canvas</div>
       <div class="group-body">
-        <div class="row"><span class="row-label">Resolution</span><span class="value-field" id="settingResolution"></span></div>
-        <div class="row"><span class="row-label">Frame Rate</span><span class="value-field" id="settingFps"></span></div>
+        <div class="row"><span class="row-label">Resolution</span><button class="value-field menu-value" id="settingResolution"></button></div>
+        <div class="row"><span class="row-label">Frame Rate</span><button class="value-field menu-value" id="settingFps"></button></div>
+        <div class="row"><span class="row-label">Aspect Ratio</span><button class="value-field menu-value" id="settingAspect"></button></div>
         <div class="row"><span class="row-label">Output</span><span class="value-field" id="settingOutput"></span></div>
       </div>
     </div>
@@ -249,6 +269,24 @@
   </div>
 </div>
 
+<div class="sheet-overlay" id="customAspectSheet" hidden>
+  <div class="sheet aspect-sheet" role="dialog" aria-label="Custom Aspect Ratio">
+    <div class="aspect-title">Custom Aspect Ratio</div>
+    <div class="aspect-note">Changing the ratio preserves the shorter edge.</div>
+    <div class="aspect-fields">
+      <label><span>Width</span><input id="aspectWidth" inputmode="decimal" spellcheck="false" aria-label="Aspect ratio: Width"></label>
+      <span class="aspect-colon">:</span>
+      <label><span>Height</span><input id="aspectHeight" inputmode="decimal" spellcheck="false" aria-label="Aspect ratio: Height"></label>
+    </div>
+    <div class="aspect-resolution" id="aspectResolution"><span>Resolution</span><span id="aspectResolutionValue"></span></div>
+    <div class="aspect-message" id="aspectMessage"></div>
+    <div class="aspect-footer">
+      <button class="capsule" id="aspectCancel">Cancel</button>
+      <button class="capsule prominent" id="aspectApply">Apply</button>
+    </div>
+  </div>
+</div>
+
 <div class="template-preview" id="templatePreview" hidden>
   <iframe id="templatePreviewFrame" sandbox="allow-scripts allow-same-origin" tabindex="-1"></iframe>
   <div class="template-preview-name" id="templatePreviewName"></div>
@@ -285,6 +323,8 @@
 </div>
 
 <script src="icons.js"></script>
+<script src="icons-app.js"></script>
+<script src="preferences.js"></script>
 <script src="font-matching.js"></script>
 <script src="text.js"></script>
 <script src="editor.js"></script>
@@ -293,5 +333,7 @@
 <script src="settings-agent.js"></script>
 <script src="agent.js"></script>
 <script src="templates.js"></script>
+<script src="project-settings.js"></script>
+<script src="home.js"></script>
 </body>
 </html>

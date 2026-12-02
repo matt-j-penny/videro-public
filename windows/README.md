@@ -75,6 +75,18 @@ The Agent panel (the speech-bubble button) is the Mac's: chat tabs, history, sta
 - `videro-engine chat` and `videro-engine codex` run one Claude Code or Codex turn with the Mac's launch arguments and stream parsing, so the app can stop the CLI itself on Stop.
 - The MCP server listens on loopback only and refuses browser origins. If another app holds the port, chat refuses to start rather than reach that app. `VIDERO_MCP_PORT` moves the port for development beside the Mac app.
 
+## Home, Settings and Help
+
+- The home screen lists the project registry (`project-registry.json` in the app data folder, VideroCore's registry rules) as cards with each package's `thumbnail.jpg` and when it was added: search, Select and Delete (to the Recycle Bin), and a right-click menu with Open, Show in File Explorer, Remove from Recents and Delete Project. Saving writes the preview frame as the package's `thumbnail.jpg`. New Project saves into `Documents\Videro`; Ctrl+N, Ctrl+O, Ctrl+I and Ctrl+E work as on the Mac.
+- Sample projects come from the backend named by `VIDERO_CONVEX_HTTP_URL` (at build time or in the environment); without it the strip is hidden, as on the Mac. A sample downloads into `Samples` in the app data folder and opens without joining My Projects.
+- `videro-engine home` answers one request per run with VideroCore's rules for the registry, sample packages, editing profiles, skills, Deepgram requests and the settings catalog, so it never waits on the open project's engine.
+- Settings (Ctrl+,), Help (F1) and first-launch setup are their own windows (`settings.html`). Preferences are stored in `settings.json` in the app data folder under the Mac's key names and apply live in every window: appearance (System, Light, Dark), workspace layout (Ctrl+1/2/3), timeline clip colours, voice marker microphone, hold delay, colour, resume and keep-open, and export notifications.
+- The inspector's Resolution, Frame Rate and Aspect Ratio rows open the Mac's preset menus and Custom Aspect Ratio sheet; the engine applies them as one undo step.
+- Transcription: the Deepgram key is checked with Deepgram, then kept in Windows Credential Manager. With a key, agent transcripts come from Deepgram (VideroCore's request and response mapping) and fall back to the on-device model when it fails. The speech model can be removed from Settings.
+- Profiles are JSON files in `Profiles` in the app data folder; skills are the user's `~/.videro/skills` (shared with the Mac) plus the ones Videro ships, which are read-only here.
+- The Agent pane mounts `settings-agent.js` (`mountAgentSettings`) when the build has it.
+- Not here yet: interface languages other than English, community skills, playing sound effects in a profile, and the What's New overlay and updater. Videro for Windows sends no usage data or crash reports.
+
 ## Templates
 
 The Templates tab lists the Mac's bundled HyperFrames motion templates (`Sources/Videro/Resources/Templates`): search, stars saved per machine, a playing preview on click, and Add to chat, which puts the template's @token in the agent draft.

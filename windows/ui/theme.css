@@ -130,3 +130,88 @@
   --font-ui: -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: "SF Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
+
+/* Home, Settings and Help (AppTheme.Spacing, FontSize, Settings, Window, ComponentSize). */
+:root {
+  --spacing-xl: 20px;
+  --spacing-xl-xxl: 24px;
+  --spacing-xxl: 28px;
+  --font-md-lg: 14px;
+  --font-title2: 28px;
+  --tracking-tight: -0.5px;
+  --font-weight-light: 300;
+  --icon-size-md: 18px;
+  --icon-size-lg: 26px;
+  --icon-size-lg-xl: 28px;
+  --icon-size-md-lg: 24px;
+  --border-width-hairline: 0.5px;
+  --border-width-thick: 2px;
+  --opacity-hint: 0.06;
+  --opacity-faint: 0.08;
+  --opacity-muted: 0.15;
+  --opacity-moderate: 0.25;
+  --opacity-medium: 0.35;
+  --opacity-high: 0.70;
+  --opacity-prominent: 0.80;
+  --settings-sidebar-width: 220px;
+  --settings-content-max-width: 640px;
+  --skills-search-width: 260px;
+  --project-card-width: 150px;
+  --project-card-height: 120px;
+  --project-search-width: 260px;
+  --card-hover-scale: 1.03;
+  --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  --card-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --download-blur: 4px;
+  --numeric-field-width: 64px;
+  --color-swatch-width: 64px;
+  --row-min-height: 36px;
+  --fill-subtle: rgba(255, 255, 255, 0.04);
+  --fill-faint: rgba(255, 255, 255, 0.08);
+  --fill-muted: rgba(255, 255, 255, 0.15);
+  --fill-hint: rgba(255, 255, 255, 0.06);
+  --media-overlay-background: #000;
+  --media-overlay-primary: #fff;
+  --media-overlay-tertiary: rgba(255, 255, 255, 0.62);
+  --media-overlay-muted: rgba(255, 255, 255, 0.34);
+  --accent-link: #419cff;
+  --status-success: #4fb85f;
+  --capsule-fill: rgba(255, 255, 255, 0.15);
+  --capsule-fill-hover: rgba(255, 255, 255, 0.22);
+}
+
+/* Light appearance of AppTheme, for Settings > Appearance > Light, or System when Windows is light. */
+:root[data-appearance="light"] {
+  --background-canvas: #e2e1dd;
+  --background-base: #f1f0ed;
+  --background-surface: #f5f4f1;
+  --background-raised: #f9f8f5;
+  --background-prominent: #fcfbf8;
+  --border-primary: rgba(0, 0, 0, 0.20);
+  --border-subtle: rgba(0, 0, 0, 0.14);
+  --border-divider: rgba(0, 0, 0, 0.44);
+  --text-primary: rgba(0, 0, 0, 0.92);
+  --text-secondary: rgba(0, 0, 0, 0.78);
+  --text-tertiary: rgba(0, 0, 0, 0.66);
+  --text-muted: rgba(0, 0, 0, 0.46);
+  --accent-primary: #303030;
+  --accent-brand: #7038db;
+  --accent-timecode: #944a05;
+  --accent-playhead: #ff2e29;
+  --status-error: #b32417;
+  --status-success: #177347;
+  --accent-link: #0068da;
+  --fill-hover: rgba(0, 0, 0, 0.08);
+  --fill-active: rgba(0, 0, 0, 0.10);
+  --fill-active-hover: rgba(0, 0, 0, 0.15);
+  --fill-subtle: rgba(0, 0, 0, 0.04);
+  --fill-faint: rgba(0, 0, 0, 0.08);
+  --fill-muted: rgba(0, 0, 0, 0.15);
+  --fill-hint: rgba(0, 0, 0, 0.06);
+  --capsule-fill: rgba(0, 0, 0, 0.08);
+  --capsule-fill-hover: rgba(0, 0, 0, 0.14);
+  --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
+  --card-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.22);
+  color-scheme: light;
+}
+:root { color-scheme: dark; }

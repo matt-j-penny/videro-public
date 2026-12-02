@@ -1,0 +1,37 @@
+/* Settings > Appearance > Workspace layout, as the Mac's LayoutPreset panes. */
+#workspace[data-layout="media"]:not(.no-media):not(.no-inspector) {
+  grid-template-columns: minmax(240px, 28fr) minmax(400px, 52fr) minmax(260px, 20fr);
+  grid-template-rows: minmax(300px, 61fr) minmax(160px, 39fr);
+  grid-template-areas: "media preview inspector" "media timeline timeline";
+}
+#workspace[data-layout="vertical"]:not(.no-media):not(.no-inspector) {
+  grid-template-columns: minmax(240px, 1fr) minmax(260px, 1fr) minmax(320px, 1fr);
+  grid-template-rows: minmax(300px, 61fr) minmax(160px, 39fr);
+  grid-template-areas: "media inspector preview" "timeline timeline preview";
+}
+
+/* Controls whose dark fills are fixed in editor.css follow the appearance here. */
+:root[data-appearance="light"] .capsule { background: var(--capsule-fill); }
+:root[data-appearance="light"] .capsule:not(:disabled):hover { background: var(--capsule-fill-hover); }
+:root[data-appearance="light"] .capsule.prominent { background: var(--accent-primary); color: var(--background-base); }
+
+/* Inspector project settings menus and the Custom Aspect Ratio sheet. */
+.value-field.menu-value { font: inherit; font-size: var(--font-sm); }
+.value-field.menu-value:hover { background: var(--fill-hover); }
+.sheet-overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); z-index: 10; }
+.aspect-sheet { width: var(--marker-editor-width); padding: var(--spacing-xl-xxl); gap: var(--spacing-xl); }
+.aspect-title { font-size: var(--font-xl); font-weight: 600; color: var(--text-primary); }
+.aspect-note { font-size: var(--font-sm); color: var(--text-secondary); }
+.aspect-fields { display: flex; align-items: flex-end; gap: var(--spacing-md); }
+.aspect-fields label { display: flex; flex-direction: column; gap: var(--spacing-xs); font-size: var(--font-xs); color: var(--text-tertiary); }
+.aspect-fields input {
+  width: var(--numeric-field-width); height: var(--icon-size-md-lg); padding: 0 var(--spacing-sm);
+  border-radius: var(--radius-xs-sm); border: var(--border-width-thin) solid var(--border-subtle); outline: none;
+  background: var(--background-base); color: var(--text-primary); font: var(--font-md) var(--font-ui); font-variant-numeric: tabular-nums;
+}
+.aspect-fields input:focus { border-color: var(--border-divider); }
+.aspect-colon { padding-bottom: var(--spacing-xs); font-size: var(--font-md); font-weight: 500; color: var(--text-secondary); }
+.aspect-resolution { display: flex; justify-content: space-between; font-size: var(--font-sm); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.aspect-message { font-size: var(--font-sm); color: var(--status-error); }
+.aspect-message:empty { display: none; }
+.aspect-footer { display: flex; justify-content: flex-end; gap: var(--spacing-md); }
