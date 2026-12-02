@@ -20,6 +20,7 @@
   --accent-timecode: #f29933;
   --accent-playhead: #ff524d;
   --status-error: #e54f4f;
+  --status-success: #4fb85f;
   --snap-line: #ffd60a;
 
   --clip-video: #7038db;
@@ -97,6 +98,34 @@
   --panel-header-height: 30px;
   --toolbar-height: 36px;
   --panel-gap: 9px;
+
+  /* AppTheme.AgentActivity and the agent panel */
+  --agent-activity-added: #30d158;
+  --agent-activity-mutated: #ff9f0a;
+  --agent-activity-read: #64748b;
+  --agent-activity-read-fill: rgba(100, 116, 139, 0.08);
+  --agent-change-glow-opacity: 0.8;
+  --agent-change-glow-radius: 8px;
+  --agent-read-glow-opacity: 0.35;
+  --agent-read-glow-radius: 4px;
+  --agent-change-highlight-hold: 1000ms;
+  --agent-change-highlight-fade: 300ms;
+  --agent-read-highlight-hold: 700ms;
+  --agent-read-highlight-fade: 250ms;
+  --agent-tool-image-max-height: 50px;
+  --agent-follow-latest-distance: 80;
+  --agent-tab-title-max: 20;
+  --icon-size-xxs: 12px;
+  --icon-size-sm: 18px;
+  --icon-size-lg-xl: 28px;
+  --spacing-xl: 20px;
+  --opacity-subtle: 0.04;
+  --opacity-hint: 0.06;
+  --opacity-faint: 0.08;
+  --opacity-medium: 0.35;
+  --opacity-prominent: 0.8;
+  --fill-subtle: rgba(255, 255, 255, 0.04);
+  --fill-faint: rgba(255, 255, 255, 0.08);
 
   --font-ui: -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: "SF Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;

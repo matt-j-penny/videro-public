@@ -39,6 +39,20 @@ const ICON_PATHS = {
   starFill: '<path d="m8 2.2 1.75 3.6 3.95.55-2.86 2.77.68 3.93L8 11.2l-3.52 1.85.68-3.93L2.3 6.35l3.95-.55z" class="f"/>',
   xmarkCircle: '<circle cx="8" cy="8" r="6" class="f"/><path d="m5.9 5.9 4.2 4.2M10.1 5.9l-4.2 4.2" fill="none" stroke="var(--background-surface)"/>',
   folder: '<path d="M1.8 4.2a1.2 1.2 0 0 1 1.2-1.2h3.2l1.5 1.6H13a1.2 1.2 0 0 1 1.2 1.2v6.6a1.2 1.2 0 0 1-1.2 1.2H3a1.2 1.2 0 0 1-1.2-1.2z" fill="none"/>',
+  clockArrow: '<path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8" fill="none"/><path d="M2.2 2.6v2.3h2.3M8 5v3.2l2 1.3" fill="none"/>',
+  gear: '<circle cx="8" cy="8" r="2.1" fill="none"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" fill="none"/>',
+  key: '<circle cx="5" cy="8" r="2.6" fill="none"/><path d="M7.6 8h6M11.6 8v2.2M13.6 8v1.6" fill="none"/>',
+  arrowUp: '<path d="M8 13V3.5M4 7.3 8 3.3l4 4" fill="none"/>',
+  stop: '<rect x="4" y="4" width="8" height="8" rx="1.4" class="f"/>',
+  brain: '<path d="M8 3.2v9.6M8 3.6a2.4 2.4 0 0 0-4.3 1 2.3 2.3 0 0 0-.9 3.6 2.3 2.3 0 0 0 1.6 3.6A2.3 2.3 0 0 0 8 12.4M8 3.6a2.4 2.4 0 0 1 4.3 1 2.3 2.3 0 0 1 .9 3.6 2.3 2.3 0 0 1-1.6 3.6A2.3 2.3 0 0 1 8 12.4" fill="none"/>',
+  checkCircle: '<circle cx="8" cy="8" r="6" class="f"/><path d="m5.3 8.2 1.8 1.8 3.6-3.8" stroke="var(--background-base)" fill="none"/>',
+  xCircle: '<circle cx="8" cy="8" r="6" class="f"/><path d="m5.8 5.8 4.4 4.4M10.2 5.8l-4.4 4.4" stroke="var(--background-base)" fill="none"/>',
+  copy: '<rect x="5.2" y="5.2" width="8" height="8.6" rx="1.4" fill="none"/><path d="M3 10.6V3.6A1.4 1.4 0 0 1 4.4 2.2h5.8" fill="none"/>',
+  check: '<path d="m3.5 8.4 2.9 2.9 6.1-6.4" fill="none"/>',
+  trash: '<path d="M2.8 4.4h10.4M6.2 4.4V2.8h3.6v1.6M4.2 4.4l.6 9h6.4l.6-9" fill="none"/>',
+  xmark: '<path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6" fill="none"/>',
+  arrowDown: '<path d="M8 3v9.5M4 8.7l4 4 4-4" fill="none"/>',
+  sparkles: '<path d="M6.5 2.2 7.6 5.4l3.2 1.1-3.2 1.1-1.1 3.2-1.1-3.2-3.2-1.1 3.2-1.1zM11.8 9.4l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z" class="f"/>',
 };
 
 function iconSVG(name, size = 13) {

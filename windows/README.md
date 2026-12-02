@@ -56,7 +56,15 @@ Closing or opening another project with unsaved changes asks first. Don't edit t
 
 ## Agent
 
-The Agent panel (the speech-bubble button) chats through the user's own Claude Code on their Claude subscription, the Mac's default agent. Claude Code edits through Videro's MCP server on `127.0.0.1:19789/mcp`, the same address and tool contracts as the Mac.
+The Agent panel (the speech-bubble button) is the Mac's: chat tabs, history, starter prompts, a model and reasoning-effort picker, tool cards, reasoning, and Stop. It chats three ways, picked by the model:
+
+- Claude Code on the user's Claude subscription, and Codex on their ChatGPT subscription. The CLI edits through Videro's MCP server on `127.0.0.1:19789/mcp`, the same address and tool contracts as the Mac.
+- An Anthropic or OpenAI API key. `videro-engine agent` streams the provider's response and runs VideroCore's tool loop; each tool call comes back to the app over the engine's stdin and runs through the same `call_tool` as the MCP server. Keys live in Windows Credential Manager (service `Videro`), are written by `agent_set_api_key`, and never return to the window: `agent_status` reports only their last four characters.
+- The model list follows the Mac's rule: models that can chat now, plus the Claude Code models, or every model when nothing is set up. The chosen model is saved per machine, and the reasoning effort per model.
+- Picking a subscription that isn't signed in opens a connect sheet. `agent_connect` installs Claude Code when it's missing (Anthropic's PowerShell installer on Windows), then runs the tool's own browser sign-in, reporting `agent-connect` progress; `agent_connect_cancel` stops it.
+- Agent settings (the gear button) hold the subscription sign-ins, the API keys and the MCP server status. `mountAgentSettings(container)` in `settings-agent.js` draws them into any container, for a Settings window to host; until there is one, the gear opens them in a sheet.
+- Chats are saved after each turn in the project's `chat` folder in the Mac's format, tool calls included, so either app reopens them. Switching tabs or starting a new chat stops a running turn, as on the Mac.
+- `VIDERO_AGENT_ENDPOINT` replaces the provider's address, for a local mock server.
 
 - The tools are the ones VideroCore shares with the Mac: reading the timeline and media library, splitting, removing, moving, ripple deleting, adding and inserting clips, clip properties and keyframes, markers, tracks, project settings, transcripts and word cuts, dead-air removal and cut checks, titles and captions, importing media, and undo. Their code, contracts and receipts are the Mac's; the engine runs them, and each edit is one undo step in the same history as manual edits.
 - Tools act on the timeline and playhead in front of the user. A tool that needs transcripts gets them from the cache in the app's cache folder, transcribing on device first when needed; without the speech model it asks the user to download it in the panel.
@@ -64,7 +72,7 @@ The Agent panel (the speech-bubble button) chats through the user's own Claude C
 - `remove_silence`, `check_cuts` and `remove_words` ask the app for audio analysis over the same pipe: `speechActivity` returns Silero VAD speech spans (512-sample cells at 16 kHz) and the Mac's normalized waveform peaks, and `loudness` returns the Mac's loudness envelope over a source span. Rust decodes each file once per size and modification time and caches the result; speech analysis uses the VAD model installed with the speech model and asks the user to download it when it's missing. The dead-air and cut-check rules are VideroCore's. The VAD model here is Silero v4 while the Mac runs v5, so speech spans, and the dead air found from them, can differ slightly.
 - import_media references a local file in place, or writes inline bytes into the project's `media` folder, after the engine asks the app to probe the file over the same pipe (the Import button's FFmpeg probe). Remote URLs, mattes, folders, Lottie and subtitle files are refused with a tool error, and imports are not undo steps, as with the Import button.
 - Mentions of templates send the Mac's mention context (VideroCore `MentionContext`) with the message, so Claude Code reads the template HTML at its `htmlPath`.
-- `videro-engine chat` runs one Claude Code turn with the Mac's launch arguments and stream parsing, so the app can stop Claude Code itself on Stop.
+- `videro-engine chat` and `videro-engine codex` run one Claude Code or Codex turn with the Mac's launch arguments and stream parsing, so the app can stop the CLI itself on Stop.
 - The MCP server listens on loopback only and refuses browser origins. If another app holds the port, chat refuses to start rather than reach that app. `VIDERO_MCP_PORT` moves the port for development beside the Mac app.
 
 ## Templates
@@ -108,7 +116,8 @@ VIDERO_PARAKEET_MODEL_DIR=<model folder> VIDERO_SPEECH_CLIP=<clip> cargo test --
 - Audio for speed-changed and nested clips.
 - Scale, rotation and keyframe editing in the inspector.
 - Export settings, HDR export, and export faster than about 6 frames per second at 1080p.
-- Agent tools not yet shared: color, effects, masks, speed ramps, export, multicam, sync, organizing media, and inspect_media and inspect_timeline images. Also API-key and Codex chats, skills, and chat history that survives a relaunch.
+- Agent tools not yet shared: color, effects, masks, speed ramps, export, multicam, sync, organizing media, beat detection, and inspect_media, inspect_timeline and capture_frame images.
+- In the agent panel: @mentions of media, clips and ranges (the engine's `mediaMentions`, `clipMentions` and `rangeMention` are ready), edit highlights, editing profiles, skills management, and reopening the tabs that were open at the last close.
 - add_captions from a subtitle file, a forced language, or censored profanity.
 - remove_words cuts are not yet nudged into quiet audio as on the Mac, so edges can land a frame or two differently.
 - Forcing a transcript language: the model detects it.
