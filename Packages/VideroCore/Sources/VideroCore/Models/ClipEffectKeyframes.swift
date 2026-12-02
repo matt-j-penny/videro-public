@@ -48,6 +48,17 @@ extension Clip {
         effects = stack.isEmpty ? nil : stack
     }
 
+    /// Sets blur at `frame`: a keyframe when blur is animated, otherwise the static radius, where 0 removes it.
+    public mutating func setBlur(_ radius: Double, at frame: Int) {
+        guard var track = blurKeyframeTrack, track.isActive else {
+            setStaticBlurRadius(radius)
+            return
+        }
+        guard contains(timelineFrame: frame) else { return }
+        track.upsert(Keyframe(frame: frame - startFrame, value: radius))
+        setBlurKeyframeTrack(track)
+    }
+
     public mutating func setBlurKeyframeTrack(_ track: KeyframeTrack<Double>?) {
         let track = track?.isActive == true ? track : nil
         var stack = effects ?? []

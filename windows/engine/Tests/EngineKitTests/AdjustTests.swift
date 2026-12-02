@@ -63,6 +63,25 @@ struct AdjustTests {
         #expect(f.engine.editState.undoActionName == nil)
     }
 
+    @Test func liveCurveDragAnswersWithTheLiveCurveShape() throws {
+        var f = try Fixture()
+        defer { f.remove() }
+        let live = f.adjust(["kind": "curve", "actionName": "Edit Curves", "channel": "master",
+                             "points": [["x": 0, "y": 0], ["x": 0.5, "y": 0.75], ["x": 1, "y": 1]]], live: true)
+        let samples = try #require(live.adjust?.looks?.first?.curveSamples["master"])
+        #expect(samples.count == ClipLookState.curveSampleCount)
+        #expect(abs(samples[samples.count / 2] - 0.75) < 1e-9)
+    }
+
+    @Test func blurSetsTheClipBlurAndZeroRemovesIt() throws {
+        var f = try Fixture()
+        defer { f.remove() }
+        _ = f.adjust(["kind": "blur", "actionName": "Change Blur", "value": 8])
+        #expect(f.look()?.effects.first?.values["radius"] == 8)
+        _ = f.adjust(["kind": "blur", "actionName": "Change Blur", "value": 0])
+        #expect(f.look()?.effects.isEmpty == true)
+    }
+
     @Test func outOfRangeValuesAreRefusedBeforeAnyChange() throws {
         var f = try Fixture()
         defer { f.remove() }

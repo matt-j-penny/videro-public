@@ -230,3 +230,24 @@
   color-scheme: light;
 }
 :root { color-scheme: dark; }
+
+/* Adjust inspector (AppTheme.Slider, Wheels, Curve). */
+:root {
+  --slider-track-height: 4px;
+  --slider-thumb-size: 10px;
+  --slider-temperature-gradient: linear-gradient(to right, rgb(82, 140, 235), rgb(242, 184, 82));
+  --slider-tint-gradient: linear-gradient(to right, rgb(107, 199, 115), rgb(209, 97, 184));
+  --slider-luma-gradient: linear-gradient(to right, rgb(13, 13, 13), rgb(242, 242, 242));
+  --wheel-pad-size: 96px;
+  --wheel-puck-size: 10px;
+  --wheel-crosshair: rgba(255, 255, 255, 0.08);
+  --curve-editor-height: 180px;
+  --curve-point-diameter: 9px;
+  --curve-point-hit: 30px;
+  --curve-red: rgb(255, 56, 46);
+  --curve-green: rgb(82, 209, 92);
+  --curve-blue: rgb(82, 143, 255);
+  --hue-spectrum-gradient: linear-gradient(to right, rgba(255, 59, 48, 0.35), rgba(242, 217, 51, 0.35), rgba(77, 217, 89, 0.35),
+    rgba(51, 204, 217, 0.35), rgba(64, 128, 242, 0.35), rgba(204, 89, 230, 0.35), rgba(255, 59, 48, 0.35));
+  --adjust-lut-name-width: 160px;
+}

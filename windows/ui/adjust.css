@@ -1,0 +1,43 @@
+/* Adjust inspector tab (AdjustTab, AdjustSlider, ColorWheelPad, CurveEditorView). */
+#clipInspector.adjusting > .group { display: none; }
+.inspector-tabs { border-bottom: var(--border-width-thin) solid var(--border-primary); }
+#adjustInspector { flex: 1; min-height: 0; overflow-y: auto; }
+#adjustInspector[hidden], #adjustInspector .row[hidden] { display: none; }
+
+.adjust-section .group-header { padding-right: var(--spacing-sm); }
+.adjust-section .chevron, .adjust-section-title { cursor: default; }
+.adjust-section-title { flex: 1; }
+.adjust-body { padding-left: var(--spacing-sm-md); }
+.adjust-body[hidden] { display: none; }
+.adjust-subgroup-title { font-size: var(--font-sm); font-weight: 500; color: var(--text-primary); }
+.adjust-row .row-label { padding-left: var(--spacing-sm-md); }
+.adjust-toggle { gap: var(--spacing-sm); }
+.adjust-check { margin: 0; accent-color: var(--accent-brand); }
+.adjust-field { width: var(--numeric-field-width); }
+.adjust-field input { width: 100%; }
+.adjust-hint { font-size: var(--font-xxs); color: var(--text-muted); }
+.adjust-lut-file { max-width: var(--adjust-lut-name-width); overflow: hidden; text-overflow: ellipsis; }
+
+.adjust-slider {
+  flex: 1; min-width: 0; height: var(--slider-thumb-size); margin: 0; appearance: none; background: none;
+  --slider-track: var(--background-prominent);
+}
+.adjust-slider::-webkit-slider-runnable-track { height: var(--slider-track-height); border-radius: var(--slider-track-height); background: var(--slider-track); }
+.adjust-slider::-webkit-slider-thumb {
+  appearance: none; width: var(--slider-thumb-size); height: var(--slider-thumb-size); border-radius: 50%;
+  margin-top: calc((var(--slider-track-height) - var(--slider-thumb-size)) / 2);
+  background: var(--accent-primary); border: var(--border-width-thin) solid var(--border-primary);
+}
+.adjust-gradient-temperature { --slider-track: var(--slider-temperature-gradient); }
+.adjust-gradient-tint { --slider-track: var(--slider-tint-gradient); }
+.adjust-gradient-luma { --slider-track: var(--slider-luma-gradient); }
+
+.adjust-wheels { display: flex; justify-content: center; gap: var(--spacing-md); }
+.adjust-wheel { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-sm); }
+.adjust-wheel-title { font-size: var(--font-sm); font-weight: 500; color: var(--text-secondary); }
+.adjust-wheel-pad { width: var(--wheel-pad-size); height: var(--wheel-pad-size); touch-action: none; }
+.adjust-wheel-master { display: flex; width: var(--wheel-pad-size); }
+
+.adjust-channels { align-self: start; }
+.adjust-curve { width: 100%; height: var(--curve-editor-height); touch-action: none; }
+.adjust-curve.hue { background: var(--hue-spectrum-gradient); }

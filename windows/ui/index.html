@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="editor.css">
+<link rel="stylesheet" href="adjust.css">
 <link rel="stylesheet" href="agent.css">
 <link rel="stylesheet" href="preferences.css">
 <link rel="stylesheet" href="home.css">
@@ -151,6 +152,10 @@
       <span class="inspector-duration" id="inspectorDuration"></span>
     </div>
     <div id="clipInspector" hidden>
+      <div class="panel-header title-tabs inspector-tabs" id="inspectorTabs" hidden>
+        <button class="title-tab active" data-tab="video">Video</button>
+        <button class="title-tab" data-tab="adjust">Adjust</button>
+      </div>
       <div class="group" id="transformGroup">
         <div class="group-header"><span class="chevron" data-icon="chevronDown"></span>Transform</div>
         <div class="group-body">
@@ -191,6 +196,7 @@
         </div>
       </div>
     </div>
+    <div id="adjustInspector" hidden></div>
     <div class="group" id="canvasGroup">
       <div class="group-header"><span class="chevron" data-icon="chevronDown"></span>Canvas</div>
       <div class="group-body">
@@ -338,6 +344,7 @@
 <script src="text.js"></script>
 <script src="compositor.js"></script>
 <script src="editor.js"></script>
+<script src="adjust.js"></script>
 <script src="markers.js"></script>
 <script src="agent-render.js"></script>
 <script src="settings-agent.js"></script>

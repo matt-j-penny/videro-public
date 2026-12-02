@@ -253,6 +253,7 @@ function showInspector(values) {
   for (const group of $('clipInspector').querySelectorAll('.group')) {
     group.hidden = [...group.querySelectorAll('.row')].every((row) => row.hidden);
   }
+  syncAdjust(clips);
 }
 
 async function commitInspectorField(id) {

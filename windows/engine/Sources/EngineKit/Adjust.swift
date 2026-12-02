@@ -4,7 +4,7 @@ import VideroCore
 /// One Adjust inspector edit, applied to every selected clip with VideroCore's writers.
 public struct LookChange: Decodable, Sendable {
     public enum Kind: String, Decodable, Sendable {
-        case param, params, curve, hueCurve, lut, lutIntensity, reset, sectionEnabled, invert
+        case param, params, curve, hueCurve, lut, lutIntensity, reset, sectionEnabled, invert, blur
         case blendMode, edgeRounding, edgeSoftness, cropInset, resetCrop
         case addMask, removeMask, updateMask, addMaskEffect, removeMaskEffect, maskEffectEnabled, maskEffectParam
     }
@@ -38,6 +38,42 @@ public struct ClipLookState: Encodable, Sendable {
     public var blendMode: BlendMode
     public var edgeRounding: Double
     public var edgeSoftness: Double
+    /// Param values at the frame by effect id then key; an effect the clip lacks is at its defaults.
+    public var values: [String: [String: Double]]
+    public var curve: GradeCurve
+    public var hueCurves: HueCurves
+    /// Each curve sampled at `curveSampleCount` even steps, by channel: master, red, green, blue, Hue, Sat, Luma.
+    public var curveSamples: [String: [Double]]
+    public var lutPath: String?
+    public var blurRadius: Double
+}
+
+extension ClipLookState {
+    static let curveSampleCount = 65
+
+    init(_ clip: Clip, frame: Int) {
+        let effects = clip.effects ?? []
+        let curve = effects.gradeCurve, hueCurves = HueCurves.read(from: effects)
+        let steps = (0..<Self.curveSampleCount).map { Double($0) / Double(Self.curveSampleCount - 1) }
+        var samples: [String: [Double]] = [:]
+        for channel in CurveChannel.allCases {
+            let points = switch channel { case .master: curve.master; case .red: curve.red; case .green: curve.green; case .blue: curve.blue }
+            samples[channel.rawValue] = steps.map { GradeCurve.eval(points, $0) }
+        }
+        for channel in HueCurves.Channel.allCases {
+            samples[channel.rawValue] = steps.map { HueCurves.eval(hueCurves.points(channel), $0) }
+        }
+        self.init(
+            clipId: clip.id, mediaType: clip.mediaType.rawValue, effects: effects, masks: clip.masks ?? [],
+            crop: clip.cropAt(frame: frame), cropAnimated: clip.cropTrack?.isActive == true,
+            blendMode: clip.blendMode ?? .normal, edgeRounding: clip.edgeRounding, edgeSoftness: clip.edgeSoftness,
+            values: Dictionary(uniqueKeysWithValues: effects.compactMap { effect in
+                EffectCatalog.spec(id: effect.type).map { (effect.type, $0.resolvedValues(effect, atOffset: frame - clip.startFrame)) }
+            }),
+            curve: curve, hueCurves: hueCurves, curveSamples: samples, lutPath: effects.lutPath,
+            blurRadius: clip.blurRadius(at: frame)
+        )
+    }
 }
 
 public struct AdjustSectionReply: Encodable, Sendable {
@@ -72,6 +108,9 @@ public struct AdjustReply: Encodable, Sendable {
     public var lutDimension: Int?
     public var lutData: String?
     public var maskId: String?
+    /// adjustLayout: the color wheel face, `wheelImageEdge`² RGBA8 base64.
+    public var wheelImage: String?
+    public var wheelImageEdge: Int?
 }
 
 extension AdjustReply {
@@ -102,7 +141,9 @@ extension Engine {
                     })
                 },
                 maskEffectIds: AdjustLayout.maskEffects.map(\.id),
-                curveTableWidth: CurveTables.width
+                curveTableWidth: CurveTables.width,
+                wheelImage: Self.wheelImage(edge: Self.wheelImageEdge),
+                wheelImageEdge: Self.wheelImageEdge
             )
         case "lut":
             guard let path = request.path, let lut = CubeLUT.load(path: path) else {
@@ -123,11 +164,7 @@ extension Engine {
                 let state = AdjustSectionState(effectIds: Set(ids), clips: clips)
                 sections[ids.joined(separator: ",")] = AdjustSectionReply(hasEffects: state.hasEffects, isEnabled: state.isEnabled)
             }
-            response.adjust = AdjustReply(looks: clips.map { clip in
-                ClipLookState(clipId: clip.id, mediaType: clip.mediaType.rawValue, effects: clip.effects ?? [], masks: clip.masks ?? [],
-                              crop: clip.cropAt(frame: frame), cropAnimated: clip.cropTrack?.isActive == true,
-                              blendMode: clip.blendMode ?? .normal, edgeRounding: clip.edgeRounding, edgeSoftness: clip.edgeSoftness)
-            }, sections: sections)
+            response.adjust = AdjustReply(looks: clips.map { ClipLookState($0, frame: frame) }, sections: sections)
         case "adjust":
             guard let timelineId = request.timelineId, let clipIds = request.clipIds, !clipIds.isEmpty,
                   let frame = request.frame, let change = request.change else {
@@ -141,6 +178,27 @@ extension Engine {
             throw EngineError(code: "unknown_command", message: "Unknown command \(request.command)")
         }
         return response
+    }
+
+    static let wheelImageEdge = 160
+
+    /// Neutral gray at the center fading to saturated hue at the rim, as the Mac's wheel pads draw it.
+    static func wheelImage(edge: Int) -> String {
+        let c = Double(edge) / 2
+        func byte(_ v: Double) -> UInt8 { UInt8(min(255, max(0, v * 255))) }
+        var px = [UInt8](repeating: 0, count: edge * edge * 4)
+        for j in 0..<edge {
+            for i in 0..<edge {
+                let vx = (Double(i) - c) / c, vy = (c - Double(j)) / c
+                let r = (vx * vx + vy * vy).squareRoot()
+                guard r <= 1.02 else { continue }
+                let (cr, cg, cb) = ColorWheels.displayColor(x: vx, y: vy)
+                let a = r <= 1 ? 1 : max(0, 1 - (r - 1) / 0.02)
+                let o = (j * edge + i) * 4
+                px[o] = byte(cr); px[o + 1] = byte(cg); px[o + 2] = byte(cb); px[o + 3] = byte(a)
+            }
+        }
+        return Data(px).base64EncodedString()
     }
 
     /// The clip a frame shows: its live look while a drag of the same committed clip is under way.
@@ -173,13 +231,17 @@ extension Engine {
         let write: (inout Clip) throws -> Void = { clip in try Self.apply(change, to: &clip, frame: frame, newMaskId: newMaskId) }
 
         if live {
+            var looks: [ClipLookState] = []
             for id in clipIds {
                 let base = timeline.clip(id: id)!
                 var changed = base
                 try write(&changed)
                 liveLooks[id] = LiveLook(base: base, live: changed)
+                looks.append(ClipLookState(changed, frame: frame))
             }
-            return EngineResponse(id: requestId, ok: true)
+            var response = EngineResponse(id: requestId, ok: true)
+            response.adjust = AdjustReply(looks: looks)
+            return response
         }
         for id in clipIds { liveLooks[id] = nil }
         var response = try edit(timelineId: timelineId, actionName: change.actionName, requestId: requestId) { timeline in
@@ -254,6 +316,8 @@ extension Engine {
             effects.setEnabled(Set(change.effectIds ?? []), change.enabled ?? true)
         case .invert:
             effects.setInvert(change.enabled ?? false)
+        case .blur:
+            clip.setBlur(try number(change.value, in: 0...100, "blur"), at: frame)
         case .blendMode:
             let mode = change.blendMode ?? .normal
             clip.blendMode = mode == .normal ? nil : mode

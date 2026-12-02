@@ -160,4 +160,14 @@ struct ColorEffectsTests {
         #expect(plan.subject == .clip(id: "c1", offset: 50, sourceFrame: 50))
         #expect(plan.reference == .media(id: "m1", seconds: 5))
     }
+
+    @Test func setBlurKeysAnAnimatedBlurAndOtherwiseSetsTheStaticRadius() {
+        var clip = Clip(id: "c1", mediaRef: "m1", startFrame: 10, durationFrames: 100)
+        clip.setBlur(5, at: 20)
+        #expect(clip.blurRadius(at: 20) == 5 && clip.blurKeyframeTrack == nil)
+        clip.setBlurKeyframeTrack(KeyframeTrack(keyframes: [Keyframe(frame: 0, value: 0), Keyframe(frame: 50, value: 10)]))
+        clip.setBlur(20, at: 30)
+        #expect(clip.blurRadius(at: 30) == 20)
+        #expect(clip.blurKeyframeTrack?.keyframes.map(\.frame) == [0, 20, 50])
+    }
 }
