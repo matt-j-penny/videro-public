@@ -12,6 +12,8 @@ public struct Engine {
     var lastTranscriptSession: TranscriptSession?
     /// The editor's Ripple Timeline Markers setting, which agent ripple edits follow.
     var ripplesMarkers = true
+    /// Adjust slider drags shown in the preview before they are committed.
+    var liveLooks: [String: LiveLook] = [:]
     /// Where callbacks such as text measurement go while a request is handled.
     let host: HostLink
 
@@ -126,6 +128,8 @@ public struct Engine {
                                     transcriptDirectory: URL(fileURLWithPath: transcriptDirectory, isDirectory: true),
                                     skillDirectories: (request.skillDirectories ?? []).map { URL(fileURLWithPath: $0, isDirectory: true) },
                                     requestId: request.id)
+            case "adjustLayout", "lut", "clipLooks", "adjust", "adjustCancel":
+                return try handleAdjustCommand(request)
             case "addMarker", "updateMarker", "moveMarker", "deleteMarkers", "markerRequests", "markerRequestProgress":
                 return try handleMarkerCommand(request)
             case "setRipplesMarkers":
@@ -716,7 +720,8 @@ public struct Engine {
             throw EngineError(code: "timeline_not_found", message: "No timeline \(timelineId)")
         }
         let entries = Dictionary(manifest.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let layers = timeline.visualClips(at: frame).map { clip -> FrameLayer in
+        let clips = timeline.visualClips(at: frame).map(liveClip)
+        var layers = clips.map { clip -> FrameLayer in
             let mediaType = clip.mediaType.rawValue
             let placement = Self.placement(of: clip, at: frame)
             if clip.mediaType == .text {
@@ -735,6 +740,11 @@ public struct Engine {
             let seconds = clip.mediaType == .image ? 0 : clip.sourceSeconds(atTimelineFrame: frame, fps: timeline.fps)
             return FrameLayer(clipId: clip.id, mediaType: mediaType, status: .ready, path: url.path,
                               sourceSeconds: seconds, placement: placement)
+        }
+        for (i, clip) in clips.enumerated() where layers[i].status == .ready {
+            layers[i].look = clip.look(at: frame)
+            layers[i].sourceWidth = entries[clip.mediaRef]?.sourceWidth
+            layers[i].sourceHeight = entries[clip.mediaRef]?.sourceHeight
         }
         return FrameLayers(
             timelineId: timelineId,

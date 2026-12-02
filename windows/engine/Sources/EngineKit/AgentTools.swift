@@ -203,6 +203,21 @@ extension Engine {
             return try commit(try LayoutTools.applyLayout(project, args), project: project, requestId: requestId)
         case .setSpeedRamp:
             return try commit(try SpeedRampTools.setSpeedRamp(project, args), project: project, requestId: requestId)
+        case .applyColor:
+            let projectId = lutProjectId
+            return try commit(try ColorTools.applyColor(project, args) { path in
+                do { return try LUTStore.store(path: path, projectId: projectId, supportDirectory: LUTStore.defaultSupportDirectory) }
+                catch let error as LUTStoreError { throw ToolError(error.errorDescription ?? "Invalid LUT.") }
+            }, project: project, requestId: requestId)
+        case .applyEffect:
+            return try commit(try ColorTools.applyEffect(project, args), project: project, requestId: requestId)
+        case .setMasks:
+            return try commit(try ColorTools.setMasks(project, args), project: project, requestId: requestId)
+        case .inspectColor:
+            let result = try inspectColor(project, args, requestId: requestId)
+            var response = reply(requestId, .ok(result.text))
+            response.toolResult?.images = result.images
+            return response
         default:
             return reply(requestId, .error("Unknown tool: \(tool.rawValue)"))
         }

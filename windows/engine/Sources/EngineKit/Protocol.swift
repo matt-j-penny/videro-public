@@ -62,6 +62,11 @@ public struct EngineRequest: Decodable, Sendable {
     /// applyVoiceNote: the transcript to add to `marker`, and the colour dictated markers take.
     public var voiceNote: String?
     public var colorHex: String?
+    /// adjust: the Adjust inspector edit, and whether it is a live drag step rather than the committed edit.
+    public var change: LookChange?
+    public var live: Bool?
+    /// clipLooks: the effect ids of each Adjust section to report on.
+    public var sections: [[String]]?
 }
 
 public enum ClipProperty: String, Decodable, Sendable {
@@ -137,6 +142,8 @@ public struct EngineResponse: Encodable, Sendable {
     public var markerRequests: MarkerRequests?
     /// markerRequestProgress: share of the run's markers no longer open.
     public var progress: Double?
+    /// Adjust inspector commands.
+    public var adjust: AdjustReply?
     /// applyTimelineSettings: the canvas made, or that a preview would make.
     public var canvas: CanvasSettings?
     /// copyClips and cutClips: the copied clips as clipboard JSON, which paste takes back.
@@ -266,6 +273,11 @@ public struct FrameLayer: Encodable, Sendable {
     public var placement: Placement
     /// Text layers: what to draw and how, at this frame.
     public var text: TextLayer?
+    /// Crop, effects, masks, edges and blend mode resolved at this frame.
+    public var look: LayerLook?
+    /// The media's pixel size, which spatial effect params are measured in.
+    public var sourceWidth: Int?
+    public var sourceHeight: Int?
 }
 
 public struct TextLayer: Encodable, Sendable {
@@ -349,6 +361,13 @@ public struct ClipPropertyValues: Encodable, Sendable {
 public struct AgentToolReply: Encodable, Sendable {
     public var text: String
     public var isError: Bool
+    /// Images the tool returns with its text, such as inspect_color's frames.
+    public var images: [AgentImage]?
+}
+
+public struct AgentImage: Encodable, Sendable {
+    public var base64: String
+    public var mediaType: String
 }
 
 /// A media file to transcribe and the cache file the transcript belongs in.
