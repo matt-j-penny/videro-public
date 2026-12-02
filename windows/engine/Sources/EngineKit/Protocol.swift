@@ -139,6 +139,10 @@ public struct EngineResponse: Encodable, Sendable {
     public var progress: Double?
     /// applyTimelineSettings: the canvas made, or that a preview would make.
     public var canvas: CanvasSettings?
+    /// copyClips and cutClips: the copied clips as clipboard JSON, which paste takes back.
+    public var clipboard: String?
+    /// slip previews: the source frames the clip would start and end on, for the two-up preview.
+    public var slipPreview: SlipPreview?
 
     static func failure(_ id: Int?, _ error: EngineError) -> EngineResponse {
         EngineResponse(id: id, ok: false, error: error.code, message: error.message)
@@ -153,6 +157,8 @@ public struct EngineError: Error, Sendable {
 public struct ProjectSummary: Encodable, Sendable {
     public var path: String
     public var activeTimelineId: String
+    /// Timelines with a tab open, in tab order.
+    public var openTimelineIds: [String] = []
     public var timelines: [TimelineSummary]
     public var media: [MediaSummary]
     public var editState: EditState
@@ -223,6 +229,18 @@ public struct ClipSummary: Encodable, Sendable {
     public var volumeDb: Double
     /// Clips that select, split and delete together with this one.
     public var linkedClipIds: [String]
+    /// The media id, or the nested timeline's id for a sequence clip.
+    public var mediaRef: String = ""
+    public var speed: Double = 1
+}
+
+/// The first and last source frames a slipped clip would show.
+public struct SlipPreview: Encodable, Sendable {
+    public var clipId: String
+    public var path: String?
+    public var inSeconds: Double?
+    public var outSeconds: Double?
+    public var deltaFrames: Int
 }
 
 /// Visual layers at one timeline frame, top first.

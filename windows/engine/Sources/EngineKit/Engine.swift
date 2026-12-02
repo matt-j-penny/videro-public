@@ -194,6 +194,7 @@ public struct Engine {
                 }
                 return EngineResponse(id: request.id, ok: true, timecodes: frames.map { formatTimecode(frame: $0, fps: fps) })
             default:
+                if let response = try timelineEditCommand(line: line, request: request) { return response }
                 throw EngineError(code: "unknown_command", message: "Unknown command \(request.command)")
             }
         } catch let error as EngineError {
@@ -242,9 +243,12 @@ public struct Engine {
     func projectSummary() -> ProjectSummary {
         let file = file!, url = projectURL!
         let active = file.activeTimelineId.flatMap { id in file.timelines.first { $0.id == id } } ?? file.timelines[0]
+        let ids = Set(file.timelines.map(\.id))
+        let open = (file.openTimelineIds ?? []).filter { ids.contains($0) }
         return ProjectSummary(
             path: url.path,
             activeTimelineId: active.id,
+            openTimelineIds: open.contains(active.id) ? open : open + [active.id],
             timelines: file.timelines.map(timelineSummary),
             media: manifest.entries.map { entry in
                 let path = entry.expectedURL(projectURL: url).map(\.path).flatMap {
@@ -284,7 +288,11 @@ public struct Engine {
                     syncLocked: track.syncLocked,
                     height: Double(track.displayHeight),
                     clips: track.clips.map { clip in
-                        Self.summary(of: clip, in: timeline, entry: entries[clip.mediaRef], projectURL: url)
+                        var summary = Self.summary(of: clip, in: timeline, entry: entries[clip.mediaRef], projectURL: url)
+                        if clip.sourceClipType == .sequence, let child = file?.timelines.first(where: { $0.id == clip.mediaRef }) {
+                            summary.name = child.name
+                        }
+                        return summary
                     }
                 )
             },
@@ -756,7 +764,9 @@ public struct Engine {
             mediaPath: path,
             sourceAspect: aspect,
             volumeDb: VolumeScale.dbFromLinear(clip.volume),
-            linkedClipIds: clip.linkGroupId == nil ? [] : timeline.linkedPartnerIds(of: clip.id)
+            linkedClipIds: clip.linkGroupId == nil ? [] : timeline.linkedPartnerIds(of: clip.id),
+            mediaRef: clip.mediaRef,
+            speed: clip.speed
         )
     }
 
