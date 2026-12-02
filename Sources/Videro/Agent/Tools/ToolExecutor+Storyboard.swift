@@ -5,7 +5,7 @@ extension ToolExecutor {
         let request: StoryboardWriteRequest = try decodeToolArgs(args, path: "write_storyboard")
         try Self.validateStoryboardKeys(args)
         let templateIds = Set(try await MotionTemplateCatalog.shared.load().templates.map(\.id))
-        let words = try await storyboardWords(editor)
+        let words = try await editor.storyboardTranscript().words
         let context = StoryboardContext(
             timelineId: editor.activeTimelineId,
             totalFrames: editor.timeline.totalFrames,
@@ -14,7 +14,7 @@ extension ToolExecutor {
         )
         let result = try StoryboardWriter.apply(request, to: editor.storyboard, context: context)
         editor.storyboard = result.board
-        editor.showStoryboard = true
+        if editor.storyboardSheet == nil { editor.storyboardSheet = .board }
         editor.onProjectCheckpointRequired?()
 
         var payload: [String: Any] = [
@@ -38,7 +38,7 @@ extension ToolExecutor {
         var currentWords: [StoryboardWord]?
         var transcriptError: String?
         if board.timelineId == editor.activeTimelineId {
-            do { currentWords = try await storyboardWords(editor) } catch {
+            do { currentWords = try await editor.storyboardTranscript().words } catch {
                 transcriptError = (error as? ToolError)?.message ?? error.localizedDescription
             }
         }
@@ -54,6 +54,7 @@ extension ToolExecutor {
                 "options": part.options.map { Self.storyboardOptionPayload($0, in: part) },
             ]
             if part.removed { row["removed"] = true }
+            if let direction = part.direction { row["direction"] = direction }
             if let currentWords,
                StoryboardWriter.line(in: part.startFrame..<part.endFrame, words: currentWords) != part.line {
                 row["timelineChanged"] = true
@@ -79,10 +80,25 @@ extension ToolExecutor {
             }
             return row
         }
+        let directions: [[String: Any]] = board.directions.map { direction in
+            var row: [String: Any] = [
+                "id": direction.id,
+                "startFrame": direction.startFrame,
+                "endFrame": direction.endFrame,
+                "line": direction.line,
+                "instruction": direction.instruction,
+            ]
+            if let template = direction.template { row["template"] = template }
+            if let part = board.part(answering: direction.id) { row["coveredBy"] = part.id }
+            if let currentWords, !StoryboardWriter.isCurrent(direction, words: currentWords) { row["stale"] = true }
+            return row
+        }
         var payload: [String: Any] = [
             "exists": true,
             "timelineId": board.timelineId,
             "onActiveTimeline": board.timelineId == editor.activeTimelineId,
+            "directionsOnly": board.directionsOnly,
+            "directions": directions,
             "parts": parts,
             "jobs": jobs,
             "accepted": board.liveParts.compactMap { part in
@@ -91,15 +107,6 @@ extension ToolExecutor {
         ]
         if let transcriptError { payload["transcriptError"] = transcriptError }
         return .ok(agentJSONString(payload) ?? "{}")
-    }
-
-    private func storyboardWords(_ editor: EditorViewModel) async throws -> [StoryboardWord] {
-        let session = TranscriptSession(language: nil, scope: .automatic, project: editor.agentProjectState)
-        let transcript = try await timelineTranscript(editor, session: session)
-        guard session.hasSameWordMapping(in: editor.agentProjectState) else {
-            throw ToolError("The timeline changed while its transcript was being read. Try again.")
-        }
-        return transcript.words.map { StoryboardWord(text: $0.text, startFrame: $0.startFrame, endFrame: $0.endFrame) }
     }
 
     private static func validateStoryboardKeys(_ args: [String: Any]) throws {

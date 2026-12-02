@@ -127,11 +127,147 @@ struct StoryboardWriterTests {
         #expect(board.pendingJobs.isEmpty)
     }
 
+    private let brief = Storyboard(timelineId: "t", directions: [
+        StoryboardDirection(id: "D1", startFrame: 20, endFrame: 38, line: "the thing:", instruction: "", template: "snatch-section-title"),
+    ])
+
+    private func directed(_ parts: [StoryboardWriteRequest.NewPart], to board: Storyboard? = nil, startOver: Bool? = nil) throws -> StoryboardWriteResult {
+        try StoryboardWriter.apply(StoryboardWriteRequest(startOver: startOver, parts: parts), to: board ?? brief, context: context())
+    }
+
+    private func part(_ start: Int = 10, _ end: Int = 40, direction: String? = "D1",
+                      template: String? = "snatch-section-title") -> StoryboardWriteRequest.NewPart {
+        .init(startFrame: start, endFrame: end, intent: "x", direction: direction, options: [draft(template: template)])
+    }
+
+    @Test func partAnsweringADirectionIsLinked() throws {
+        let board = try directed([part()]).board
+        #expect(board.part(answering: "D1")?.id == "B1")
+    }
+
+    @Test(arguments: [
+        ("no part for D1", [StoryboardWriteRequest.NewPart(startFrame: 10, endFrame: 40, intent: "x", direction: nil, options: [])]),
+        ("does not cover D1", [.init(startFrame: 25, endFrame: 40, intent: "x", direction: "D1", options: [])]),
+        ("wrong template", [.init(startFrame: 10, endFrame: 40, intent: "x", direction: "D1", options: [])]),
+        ("unknown direction", [.init(startFrame: 10, endFrame: 40, intent: "x", direction: "D9", options: [])]),
+        ("two parts for D1", [.init(startFrame: 10, endFrame: 40, intent: "x", direction: "D1", options: []),
+                              .init(startFrame: 0, endFrame: 50, intent: "x", direction: "D1", options: [])]),
+    ])
+    func directionRulesAreEnforced(_ name: String, _ shapes: [StoryboardWriteRequest.NewPart]) {
+        let parts = shapes.map { shape in
+            var part = shape
+            part.options = [draft(template: name == "wrong template" ? nil : "snatch-section-title")]
+            return part
+        }
+        #expect(throws: ToolError.self, "\(name)") { try directed(parts) }
+    }
+
+    @Test func staleDirectionCannotBeAnswered() {
+        var board = brief
+        board.directions[0].line = "the thing"
+        #expect(throws: ToolError.self) { try directed([part()], to: board) }
+    }
+
+    @Test func directionsOnlyRefusesPartsWithoutADirection() throws {
+        var board = brief
+        board.directionsOnly = true
+        #expect(throws: ToolError.self) { try directed([part(), part(50, 70, direction: nil, template: nil)], to: board) }
+        board.directionsOnly = false
+        #expect(try directed([part(), part(50, 70, direction: nil, template: nil)], to: board).board.parts.count == 2)
+    }
+
+    @Test func removingADirectionsPartIsRefused() throws {
+        let board = try directed([part()]).board
+        #expect(throws: ToolError.self) {
+            try StoryboardWriter.apply(StoryboardWriteRequest(removeParts: ["B1"]), to: board, context: context())
+        }
+    }
+
+    @Test func startingOverKeepsTheBriefOnlyOnItsTimeline() throws {
+        var board = try directed([part()]).board
+        board.directionsOnly = true
+        let restarted = try directed([part()], to: board, startOver: true).board
+        #expect(restarted.directions == brief.directions)
+        #expect(restarted.directionsOnly)
+        #expect(restarted.parts.map(\.id) == ["B1"])
+        board.timelineId = "other"
+        let moved = try directed([part(direction: nil, template: nil)], to: board, startOver: true).board
+        #expect(moved.directions.isEmpty)
+        #expect(!moved.directionsOnly)
+    }
+
     @Test func zoomCentresTheBoxWithoutShowingPastTheEdge() {
         let size = CGSize(width: 100, height: 100)
         #expect(StoryboardZoom(x: 0.25, y: 0.25, width: 0.5, height: 0.5).offset(in: size) == CGSize(width: -50, height: -50))
         #expect(StoryboardZoom(x: 0, y: 0, width: 0.5, height: 0.5).offset(in: size) == .zero)
         #expect(StoryboardZoom(x: 0.5, y: 0.5, width: 0.5, height: 0.5).offset(in: size) == CGSize(width: -100, height: -100))
+    }
+}
+
+@Suite("Storyboard brief")
+@MainActor
+struct StoryboardBriefTests {
+    private let words = ["So", "here's", "the", "thing:", "AI"].enumerated().map {
+        StoryboardWord(text: $0.element, startFrame: $0.offset * 10, endFrame: $0.offset * 10 + 8)
+    }
+
+    @Test(arguments: [
+        (NSRange(location: 0, length: 0), 0...0),
+        (NSRange(location: 2, length: 0), 0...0),
+        (NSRange(location: 5, length: 0), 1...1),
+        (NSRange(location: 1, length: 7), 0...1),
+        (NSRange(location: 4, length: 9), 1...2),
+        (NSRange(location: 4, length: 11), 1...3),
+    ])
+    func selectionSnapsToWholeWords(_ selection: NSRange, _ expected: ClosedRange<Int>) {
+        let text = TranscriptText(words: words)
+        #expect(text.string == "So here's the thing: AI")
+        #expect(TranscriptText.words(in: selection, wordRanges: text.wordRanges) == expected)
+    }
+
+    @Test func eachSentenceStartsOnANewLine() {
+        let sentences = ["Hi.", "Is", "it", "“done?”", "Yes!", "Go", "on…", "end"].enumerated().map {
+            StoryboardWord(text: $0.element, startFrame: $0.offset * 10, endFrame: $0.offset * 10 + 8)
+        }
+        let text = TranscriptText(words: sentences)
+        #expect(text.string == "Hi.\nIs it “done?”\nYes!\nGo on…\nend")
+        #expect(text.wordRanges.map { (text.string as NSString).substring(with: $0) } == sentences.map(\.text))
+    }
+
+    @Test func selectionOfOnlySpaceSelectsNoWord() {
+        #expect(TranscriptText.words(in: NSRange(location: 2, length: 1), wordRanges: TranscriptText(words: words).wordRanges) == nil)
+    }
+
+    @Test func directionTakesTheSpokenLineAndRefusesOverlaps() throws {
+        let editor = ToolHarness(timeline: Fixtures.timeline(tracks: [])).editor
+        #expect(editor.addStoryboardDirection(over: 20..<38, words: words, instruction: "  Big title ") == nil)
+        let direction = try #require(editor.storyboard?.directions.first)
+        #expect(direction.id == "D1")
+        #expect(direction.line == "the thing:")
+        #expect(direction.instruction == "Big title")
+        #expect(StoryboardBriefView.wordRange(of: direction, in: words) == 2...3)
+        #expect(editor.addStoryboardDirection(over: 30..<48, words: words, instruction: "x") != nil)
+        #expect(editor.addStoryboardDirection(over: 0..<8, words: words, instruction: " ") != nil)
+        #expect(editor.addStoryboardDirection(over: 9..<10, words: words, instruction: "x") != nil)
+        #expect(editor.storyboard?.directions.count == 1)
+    }
+
+    @Test func directionNeedsADescriptionOrATemplate() throws {
+        let editor = ToolHarness(timeline: Fixtures.timeline(tracks: [])).editor
+        #expect(editor.addStoryboardDirection(over: 0..<8, words: words, instruction: " ") != nil)
+        #expect(editor.addStoryboardDirection(over: 0..<8, words: words, instruction: " ", template: "lower-third") == nil)
+        let direction = try #require(editor.storyboard?.directions.first)
+        #expect(direction.template == "lower-third")
+        #expect(direction.instruction.isEmpty)
+    }
+
+    @Test func directionsCannotChangeOnceTheBoardHasParts() {
+        let editor = ToolHarness(timeline: Fixtures.timeline(tracks: [])).editor
+        editor.storyboard = Storyboard(timelineId: editor.activeTimelineId, parts: [
+            StoryboardPart(id: "B1", startFrame: 0, endFrame: 10, intent: "x", line: "So", options: []),
+        ])
+        #expect(editor.addStoryboardDirection(over: 20..<38, words: words, instruction: "x") != nil)
+        #expect(editor.storyboard?.directions.isEmpty == true)
     }
 }
 
@@ -161,7 +297,7 @@ struct MCPStoryboardTests {
                                       "options": .array([option])])]),
         ]))
         #expect((created["created"] as? [String: Any])?["options"] as? [String] == ["B1-1"])
-        #expect(harness.editor.showStoryboard)
+        #expect(harness.editor.storyboardSheet == .board)
 
         let badCue = try await client.callTool(name: "write_storyboard", arguments: [
             "options": .array([.object(["part": .string("B1"), "title": .string("x"), "overlay": .string(""),
@@ -184,6 +320,58 @@ struct MCPStoryboardTests {
         let after = try json(try await client.callTool(name: "get_storyboard"))
         #expect((after["jobs"] as? [Any])?.isEmpty == true)
         #expect(harness.editor.projectFileSnapshot().storyboard?.parts[0].options.map(\.round) == [1, 2])
+    }
+
+    @Test func directionsMustBeAnsweredThroughMCP() async throws {
+        let harness = ToolHarness(timeline: Fixtures.timeline(tracks: [
+            Fixtures.videoTrack(clips: [Fixtures.clip(id: "clip", start: 0, duration: 300)])
+        ]))
+        harness.editor.storyboard = Storyboard(timelineId: harness.editor.activeTimelineId, directions: [
+            StoryboardDirection(id: "D1", startFrame: 30, endFrame: 60, line: "", instruction: "Big number",
+                                template: "snatch-section-title"),
+        ])
+        let server = Server(name: "storyboard-test", version: "1.0.0", capabilities: .init(tools: .init(listChanged: false)))
+        await MCPService.registerTools(on: server, executor: harness.executor)
+        let transports = await InMemoryTransport.createConnectedPair()
+        let client = Client(name: "storyboard-test", version: "1.0.0")
+        try await server.start(transport: transports.server)
+        defer { Task { await server.stop(); await client.disconnect() } }
+        _ = try await client.connect(transport: transports.client)
+
+        let brief = try json(try await client.callTool(name: "get_storyboard"))
+        let listed = try #require((brief["directions"] as? [[String: Any]])?.first)
+        #expect(listed["instruction"] as? String == "Big number")
+        #expect(listed["coveredBy"] == nil)
+
+        func part(direction: String?, template: String) -> Value {
+            var fields: [String: Value] = [
+                "startFrame": .int(20), "endFrame": .int(70), "intent": .string("stat"),
+                "options": .array([.object(["title": .string("Stat"), "overlay": .string("<div>9</div>"),
+                                            "template": .string(template)])]),
+            ]
+            if let direction { fields["direction"] = .string(direction) }
+            return .object(fields)
+        }
+        for refused in [part(direction: nil, template: "snatch-section-title"), part(direction: "D1", template: "nope")] {
+            let result = try await client.callTool(name: "write_storyboard", arguments: ["parts": .array([refused])])
+            #expect(result.isError == true)
+        }
+        #expect(harness.editor.storyboard?.parts.isEmpty == true)
+
+        _ = try json(try await client.callTool(name: "write_storyboard", arguments: [
+            "parts": .array([part(direction: "D1", template: "snatch-section-title")]),
+        ]))
+        let answered = try json(try await client.callTool(name: "get_storyboard"))
+        #expect((answered["directions"] as? [[String: Any]])?.first?["coveredBy"] as? String == "B1")
+        #expect((answered["parts"] as? [[String: Any]])?.first?["direction"] as? String == "D1")
+
+        harness.editor.storyboard?.directionsOnly = true
+        let extra = try await client.callTool(name: "write_storyboard", arguments: [
+            "parts": .array([.object(["startFrame": .int(100), "endFrame": .int(150), "intent": .string("x"),
+                                      "options": .array([.object(["title": .string("x"), "overlay": .string("")])])])]),
+        ])
+        #expect(extra.isError == true)
+        #expect(harness.editor.projectFileSnapshot().storyboard?.parts.map(\.id) == ["B1"])
     }
 
     private func json(_ result: (content: [Tool.Content], isError: Bool?)) throws -> [String: Any] {

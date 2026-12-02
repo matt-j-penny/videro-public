@@ -124,6 +124,7 @@ def sync_registry(source: Path) -> None:
             item = json.loads(item_file.read_text())
             folder = ROOT / REGISTRY / kind / item["name"]
             shutil.copytree(item_file.parent, folder, ignore=IGNORED)
+            fetch_assets(item, folder)
             if kind == "blocks":
                 entry = next(f["path"] for f in item["files"] if f["type"] == "hyperframes:composition")
                 html = (folder / entry).read_text()
@@ -162,6 +163,16 @@ def sync_registry(source: Path) -> None:
     write_catalog(others + entries)
 
     render_thumbnails(entries)
+
+
+def fetch_assets(item: dict, folder: Path) -> None:
+    """Large registry assets ship as a url in registry-item.json instead of a file in the item folder."""
+    for file in item["files"]:
+        path = folder / file["path"]
+        if "url" in file and not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with urllib.request.urlopen(file["url"]) as response:
+                path.write_bytes(response.read())
 
 
 def bundle(jobs: list) -> None:

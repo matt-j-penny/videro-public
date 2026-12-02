@@ -149,7 +149,7 @@ final class EditorViewModel {
     var isScrubbing: Bool = false
     var toolMode: ToolMode = .pointer
     var showExportDialog: Bool = false
-    var showStoryboard: Bool = false
+    var storyboardSheet: StoryboardSheet?
     var storyboard: Storyboard?
     var agentActivity = AgentActivityHighlight()
     @ObservationIgnored var agentActivityClearTask: Task<Void, Never>?

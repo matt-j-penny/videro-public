@@ -464,8 +464,8 @@ class VideoProject: NSDocument {
                 ExportView()
                     .environment(editorViewModel)
             }
-            .sheet(isPresented: Bindable(editorViewModel).showStoryboard) { [editorViewModel] in
-                StoryboardView()
+            .sheet(item: Bindable(editorViewModel).storyboardSheet) { [editorViewModel] sheet in
+                StoryboardView(sheet: sheet)
                     .environment(editorViewModel)
             }
             .sheet(item: Bindable(editorViewModel).pendingSettingsMismatch) { [editorViewModel] mismatch in

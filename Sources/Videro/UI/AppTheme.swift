@@ -474,8 +474,6 @@ enum AppTheme {
         static let skillDetailMinHeight: CGFloat = 600
         static let skillToastWidth: CGFloat = 380
         static let skillMenuWidth: CGFloat = 168
-        static let templatePickerSize = CGSize(width: 600, height: 520)
-        static let templatePickerTileMinWidth: CGFloat = 170
         static let templateRowThumbnailWidth: CGFloat = 128
         static let skillToastDuration: Duration = .seconds(5)
     }
@@ -521,6 +519,8 @@ enum AppTheme {
     enum TemplatesPanel {
         static let tileMinWidth: CGFloat = 120
         static let previewLongSide: CGFloat = 420
+        static let pickerSize = CGSize(width: 600, height: 520)
+        static let pickerTileMinWidth: CGFloat = 170
     }
 
     enum GenerationPanel {
@@ -562,6 +562,8 @@ enum AppTheme {
         static let cardWidth: CGFloat = 300
         static let stillPixelWidth: CGFloat = 960
         static let noteMinLines = 2
+        static let briefSidebarWidth: CGFloat = 340
+        static let instructionMinLines = 3
     }
 
     enum Matte {

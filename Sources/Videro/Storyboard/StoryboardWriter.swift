@@ -12,8 +12,9 @@ struct StoryboardWriteRequest: DecodableToolArgs {
         var startFrame: Int
         var endFrame: Int
         var intent: String
+        var direction: String?
         var options: [Draft]
-        static let allowedKeys: Set<String> = ["startFrame", "endFrame", "intent", "options"]
+        static let allowedKeys: Set<String> = ["startFrame", "endFrame", "intent", "direction", "options"]
     }
 
     struct Draft: Decodable {
@@ -31,10 +32,16 @@ struct StoryboardWriteRequest: DecodableToolArgs {
     }
 }
 
-struct StoryboardWord: Sendable {
+struct StoryboardWord: Sendable, Equatable {
     let text: String
     let startFrame: Int
     let endFrame: Int
+}
+
+struct StoryboardTranscript {
+    let words: [StoryboardWord]
+    /// Files the words are missing from.
+    let skipped: [String]
 }
 
 struct StoryboardContext {
@@ -81,6 +88,11 @@ enum StoryboardWriter {
                 throw ToolError("There is no storyboard yet: start one with parts.")
             }
             board = Storyboard(timelineId: context.timelineId)
+            // The user's brief survives starting over on the same timeline.
+            if let existing, existing.timelineId == context.timelineId {
+                board.directionsOnly = existing.directionsOnly
+                board.directions = existing.directions
+            }
         }
         var result = StoryboardWriteResult(board: board)
 
@@ -128,6 +140,7 @@ enum StoryboardWriter {
                 endFrame: newPart.endFrame,
                 intent: newPart.intent,
                 line: line(in: newPart.startFrame..<newPart.endFrame, words: context.words),
+                direction: newPart.direction,
                 options: []
             )
             nextNumber += 1
@@ -135,6 +148,7 @@ enum StoryboardWriter {
                 part.options.append(try makeOption(draft, id: "\(part.id)-\(j + 1)", round: 1,
                                                    part: part, context: context, path: "\(path).options[\(j)]"))
             }
+            try checkDirection(of: part, on: board, context: context, path: path)
             if part.line.isEmpty { result.warnings.append("\(part.id) has no spoken words in its range.") }
             board.parts.append(part)
             result.createdParts.append(part.id)
@@ -143,8 +157,40 @@ enum StoryboardWriter {
         guard board.parts.count <= maxParts else {
             throw ToolError("A storyboard holds at most \(maxParts) parts.")
         }
+        let unanswered = board.directions.filter { board.part(answering: $0.id) == nil }.map(\.id)
+        guard unanswered.isEmpty else {
+            throw ToolError("Every direction needs a part: \(unanswered.joined(separator: ", ")) has none. Add a part with direction set for each, covering its frames (get_storyboard lists them).")
+        }
         result.board = board
         return result
+    }
+
+    private static func checkDirection(of part: StoryboardPart, on board: Storyboard, context: StoryboardContext, path: String) throws {
+        guard let id = part.direction else {
+            if board.directionsOnly {
+                throw ToolError("\(path).direction: the user asked for only their directions, so every new part must answer one.")
+            }
+            return
+        }
+        guard let direction = board.directions.first(where: { $0.id == id }) else {
+            throw ToolError("\(path).direction: no direction \(id).")
+        }
+        guard board.part(answering: id) == nil else {
+            throw ToolError("\(path).direction: \(id) already has a part. Revise that part's options instead.")
+        }
+        guard isCurrent(direction, words: context.words) else {
+            throw ToolError("\(path).direction: the words under \(id) changed since the user added it. Ask the user to update their direction.")
+        }
+        guard part.startFrame <= direction.startFrame, part.endFrame >= direction.endFrame else {
+            throw ToolError("\(path): must cover \(id)'s frames [\(direction.startFrame), \(direction.endFrame)).")
+        }
+        if let template = direction.template, let k = part.options.firstIndex(where: { $0.template != template }) {
+            throw ToolError("\(path).options[\(k)].template: \(id) asks for template \(template).")
+        }
+    }
+
+    static func isCurrent(_ direction: StoryboardDirection, words: [StoryboardWord]) -> Bool {
+        line(in: direction.startFrame..<direction.endFrame, words: words) == direction.line
     }
 
     static func line(in range: Range<Int>, words: [StoryboardWord]) -> String {

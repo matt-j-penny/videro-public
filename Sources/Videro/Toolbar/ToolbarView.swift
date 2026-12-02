@@ -45,7 +45,12 @@ struct ToolbarView: View {
                 agentButton(
                     "rectangle.split.3x3",
                     help: L10n.string("Storyboard"),
-                    action: { editor.showStoryboard = true }
+                    action: { editor.storyboardSheet = .board }
+                )
+                agentButton(
+                    "text.quote",
+                    help: L10n.string("Plan Storyboard from Transcript"),
+                    action: { editor.storyboardSheet = .brief }
                 )
             }
 

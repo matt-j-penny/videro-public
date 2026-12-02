@@ -3,14 +3,34 @@ import Foundation
 /// A review board for a timeline's motion graphics: one part per graphic, each with options the user accepts or comments on.
 public struct Storyboard: Codable, Sendable, Equatable {
     public var timelineId: String
+    /// Set when the user asked for a board of only their directions: every part must answer one.
+    public var directionsOnly = false
+    public var directions: [StoryboardDirection] = []
     public var parts: [StoryboardPart] = []
 
-    public init(timelineId: String, parts: [StoryboardPart] = []) {
+    public init(timelineId: String, directionsOnly: Bool = false, directions: [StoryboardDirection] = [], parts: [StoryboardPart] = []) {
         self.timelineId = timelineId
+        self.directionsOnly = directionsOnly
+        self.directions = directions
         self.parts = parts
     }
 
     public var liveParts: [StoryboardPart] { parts.filter { !$0.removed } }
+
+    public func part(answering directionId: String) -> StoryboardPart? {
+        liveParts.first { $0.direction == directionId }
+    }
+
+    public func direction(overlapping range: Range<Int>) -> StoryboardDirection? {
+        directions.first { $0.startFrame < range.upperBound && range.lowerBound < $0.endFrame }
+    }
+
+    public mutating func addDirection(startFrame: Int, endFrame: Int, line: String, instruction: String, template: String? = nil) {
+        let next = (directions.compactMap { Int($0.id.dropFirst()) }.max() ?? 0) + 1
+        directions.append(StoryboardDirection(id: "D\(next)", startFrame: startFrame, endFrame: endFrame,
+                                              line: line, instruction: instruction, template: template))
+        directions.sort { $0.startFrame < $1.startFrame }
+    }
 
     public func part(owning optionId: String) -> Int? {
         parts.firstIndex { $0.options.contains { $0.id == optionId } }
@@ -53,15 +73,18 @@ public struct StoryboardPart: Codable, Sendable, Equatable, Identifiable {
     /// The spoken words in the part when it was written; a different line now means the timeline changed.
     public var line: String
     public var removed = false
+    /// The user's direction this part answers.
+    public var direction: String?
     public var options: [StoryboardOption]
 
-    public init(id: String, startFrame: Int, endFrame: Int, intent: String, line: String, removed: Bool = false, options: [StoryboardOption]) {
+    public init(id: String, startFrame: Int, endFrame: Int, intent: String, line: String, removed: Bool = false, direction: String? = nil, options: [StoryboardOption]) {
         self.id = id
         self.startFrame = startFrame
         self.endFrame = endFrame
         self.intent = intent
         self.line = line
         self.removed = removed
+        self.direction = direction
         self.options = options
     }
 
@@ -69,6 +92,26 @@ public struct StoryboardPart: Codable, Sendable, Equatable, Identifiable {
 
     public func replacement(of optionId: String) -> StoryboardOption? {
         options.first { $0.replaces == optionId }
+    }
+}
+
+/// A passage of the transcript the user wants a graphic for: a template, a description, or both.
+public struct StoryboardDirection: Codable, Sendable, Equatable, Identifiable {
+    public var id: String
+    public var startFrame: Int
+    public var endFrame: Int
+    /// The spoken words when the direction was added; a different line now means the timeline changed.
+    public var line: String
+    public var instruction: String
+    public var template: String?
+
+    public init(id: String, startFrame: Int, endFrame: Int, line: String, instruction: String, template: String? = nil) {
+        self.id = id
+        self.startFrame = startFrame
+        self.endFrame = endFrame
+        self.line = line
+        self.instruction = instruction
+        self.template = template
     }
 }
 

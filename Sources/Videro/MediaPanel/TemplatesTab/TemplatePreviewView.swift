@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// Plays a bundled template page on a loop, scaled to fit.
+/// Plays a template page on a loop, scaled to fit, over a transparent background.
 struct TemplatePreviewView: NSViewRepresentable {
     let pageURL: URL
     let readAccessURL: URL
@@ -41,14 +41,22 @@ struct TemplatePreviewView: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.mediaTypesRequiringUserActionForPlayback = []
+        // The HyperFrames player creates this registry; some templates write to it without checking.
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: "window.__timelines = window.__timelines || {};", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        )
         configuration.userContentController.addUserScript(
             WKUserScript(source: Self.autoplay, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
         )
+        let handler = TemplateSchemeHandler(root: readAccessURL)
+        configuration.setURLSchemeHandler(handler, forURLScheme: TemplateSchemeHandler.scheme)
         let webView = passesClicksThrough
             ? ClickThroughWebView(frame: .zero, configuration: configuration)
             : WKWebView(frame: .zero, configuration: configuration)
+        // No public API turns off the white page backing; transparent overlays need the canvas behind them.
+        webView.setValue(false, forKey: "drawsBackground")
         webView.pageZoom = zoom
-        webView.loadFileURL(pageURL, allowingReadAccessTo: readAccessURL)
+        if let url = handler.url(for: pageURL) { webView.load(URLRequest(url: url)) }
         return webView
     }
 

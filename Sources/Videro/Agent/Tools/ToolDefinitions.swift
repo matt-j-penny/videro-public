@@ -658,7 +658,14 @@ enum ToolDefinitions {
             options adds options to existing parts, for revisions (replaces: the option being revised) and new \
             ideas (replaces plus fresh: true); they get the next round. removeParts retires parts without \
             deleting their history. Option ids are never renamed or reused. startOver: true discards the \
-            existing board and starts from parts; only use it when the user asks to start again.
+            existing board and starts from parts, keeping the user's directions; only use it when the user \
+            asks to start again.
+
+            Directions are passages the user marked in the Storyboard window, each with a template, an \
+            instruction, or both (get_storyboard lists them). After every write, each direction must have \
+            exactly one live part with direction set to its id, covering its frames, whose options use its \
+            template when it names one. When the board is directionsOnly, every new part must answer a \
+            direction.
 
             Each option is a static mockup drawn over the timeline frame at the part's midpoint: overlay is \
             HTML and CSS laid out at the timeline's canvas size in pixels (get_timeline width/height) with a \
@@ -687,6 +694,7 @@ enum ToolDefinitions {
                     ],
                     "options": [
                         "type": "array",
+                                "direction": ["type": "string", "description": "The user's direction id (D1, D2…) this part answers."],
                         "description": "New options for existing parts: revisions and new ideas.",
                         "items": storyboardOptionSchema(revision: true),
                     ],
@@ -703,8 +711,10 @@ enum ToolDefinitions {
             part. Job action 'revise' means follow the note exactly and change nothing else; earlierNotes were \
             already applied. Job action 'new_idea' means a completely different concept unlike previousIdeas. \
             Answer jobs with write_storyboard options. timelineChanged marks a part whose spoken words differ \
-            from when it was written. Call this when the user asks to apply their storyboard comments or to \
-            build from the storyboard.
+            from when it was written. directions are the user's marked passages (template, instruction, \
+            coveredBy: the part answering it, stale: its words changed); directionsOnly means the board holds \
+            only parts that answer directions. Call this before creating a storyboard, and when the user asks \
+            to apply their storyboard comments or to build from the storyboard.
             """,
             inputSchema: objectSchema()
         ),

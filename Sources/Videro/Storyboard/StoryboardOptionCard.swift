@@ -22,6 +22,13 @@ struct StoryboardOptionCard: View {
                     .foregroundStyle(AppTheme.Text.secondaryColor)
                     .lineLimit(2, reservesSpace: true)
             }
+            if let instruction = editor.storyboard?.directions.first(where: { $0.id == part.direction })?.instruction,
+               !instruction.isEmpty {
+                Text(L10n.string("Your direction: \(instruction)"))
+                    .font(.system(size: AppTheme.FontSize.xs))
+                    .foregroundStyle(AppTheme.Text.tertiaryColor)
+                    .lineLimit(2)
+            }
             StoryboardFrameView(image: still, failed: stillFailed, overlay: option.overlay, zoom: option.zoom, canvas: canvas)
             HStack(spacing: AppTheme.Spacing.xs) {
                 verdictButton(.accept, title: L10n.string("Accept"), symbol: "checkmark")
@@ -105,7 +112,7 @@ struct StoryboardOptionCard: View {
         }
     }
 
-    private static func time(_ frame: Int, fps: Int) -> String {
+    static func time(_ frame: Int, fps: Int) -> String {
         let seconds = frame / max(fps, 1)
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }

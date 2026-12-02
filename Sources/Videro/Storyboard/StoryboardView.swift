@@ -3,6 +3,7 @@ import SwiftUI
 /// The storyboard sheet: review the agent's planned graphics, or ask the agent to plan them.
 struct StoryboardView: View {
     @Environment(EditorViewModel.self) private var editor
+    let sheet: StoryboardSheet
     @State private var stills = StoryboardStills()
     @State private var coverSelection = false
 
@@ -14,11 +15,15 @@ struct StoryboardView: View {
             Divider()
             if let board, !parts.isEmpty {
                 partList(board: board, parts: parts)
+                Divider()
+                footer(jobs: board.pendingJobs.count)
+            } else if sheet == .brief || hasBrief(board) {
+                StoryboardBriefView()
             } else {
                 emptyState
+                Divider()
+                createFooter
             }
-            Divider()
-            footer(jobs: board?.pendingJobs.count ?? 0, hasBoard: !parts.isEmpty)
         }
         .frame(width: AppTheme.Storyboard.sheetWidth, height: AppTheme.Storyboard.sheetHeight)
         .onDisappear { stills.cancelAll() }
@@ -80,6 +85,10 @@ struct StoryboardView: View {
         }
     }
 
+    private func hasBrief(_ board: Storyboard?) -> Bool {
+        board.map { $0.timelineId == editor.activeTimelineId && !$0.directions.isEmpty } ?? false
+    }
+
     private var emptyState: some View {
         VStack(spacing: AppTheme.Spacing.lg) {
             Image(systemName: "rectangle.split.3x3")
@@ -104,25 +113,32 @@ struct StoryboardView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func footer(jobs: Int, hasBoard: Bool) -> some View {
+    private var createFooter: some View {
+        let agentBusy = editor.agentService.isStreaming || !editor.agentService.canStream
+        let cover: StoryboardCover = coverSelection && editor.validSelectedTimelineRange != nil ? .selection : .timeline
+        return HStack(spacing: AppTheme.Spacing.md) {
+            Spacer(minLength: AppTheme.Spacing.zero)
+            Button(L10n.string("Close")) { editor.storyboardSheet = nil }
+                .keyboardShortcut(.cancelAction)
+            Button(L10n.string("Create Storyboard")) { editor.requestStoryboard(cover: cover) }
+                .keyboardShortcut(.defaultAction)
+                .disabled(agentBusy || editor.timeline.totalFrames == 0)
+        }
+        .padding(.horizontal, AppTheme.Spacing.xl)
+        .padding(.vertical, AppTheme.Spacing.md)
+    }
+
+    private func footer(jobs: Int) -> some View {
         let agentBusy = editor.agentService.isStreaming || !editor.agentService.canStream
         return HStack(spacing: AppTheme.Spacing.md) {
             Spacer(minLength: AppTheme.Spacing.zero)
-            Button(L10n.string("Close")) { editor.showStoryboard = false }
+            Button(L10n.string("Close")) { editor.storyboardSheet = nil }
                 .keyboardShortcut(.cancelAction)
-            if hasBoard {
-                Button(jobs == 0 ? L10n.string("Apply Comments") : L10n.string("Apply Comments (\(jobs))")) {
-                    editor.applyStoryboardComments()
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(jobs == 0 || agentBusy)
-            } else {
-                Button(L10n.string("Create Storyboard")) {
-                    editor.requestStoryboard(coveringSelection: coverSelection)
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(agentBusy || editor.timeline.totalFrames == 0)
+            Button(jobs == 0 ? L10n.string("Apply Comments") : L10n.string("Apply Comments (\(jobs))")) {
+                editor.applyStoryboardComments()
             }
+            .keyboardShortcut(.defaultAction)
+            .disabled(jobs == 0 || agentBusy)
         }
         .padding(.horizontal, AppTheme.Spacing.xl)
         .padding(.vertical, AppTheme.Spacing.md)

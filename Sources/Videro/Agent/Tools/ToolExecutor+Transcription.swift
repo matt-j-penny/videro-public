@@ -17,7 +17,7 @@ extension ToolExecutor {
         let scope = try TranscriptTools.getTranscriptSession(project, args, language: nil).scope
         let locale = try await Self.parseLocale(args, path: "get_transcript")
         let session = TranscriptSession(language: locale?.identifier, scope: scope, project: project)
-        let transcripts = try await transcripts(for: session, editor: editor)
+        let transcripts = try await editor.transcriptSet(for: session)
         let json = try TranscriptTools.getTranscript(editor.agentProjectState, args, session: session, transcripts: transcripts)
         lastTranscriptSession = session
         return .ok(json)
@@ -27,46 +27,8 @@ extension ToolExecutor {
         _ editor: EditorViewModel,
         session: TranscriptSession
     ) async throws -> TimelineTranscript {
-        let transcripts = try await transcripts(for: session, editor: editor)
+        let transcripts = try await editor.transcriptSet(for: session)
         return TranscriptTools.timelineTranscript(editor.agentProjectState, session: session, transcripts: transcripts)
-    }
-
-    /// Source transcripts for every media file the session reads, transcribing what isn't cached yet.
-    private func transcripts(for session: TranscriptSession, editor: EditorViewModel) async throws -> TranscriptSet {
-        let assetsById = Dictionary(editor.mediaAssets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let sources = session.mediaRefs(in: editor.agentProjectState).compactMap { ref in
-            assetsById[ref].map { (ref: ref, url: $0.url, isVideo: $0.type == .video) }
-        }
-        let preferredLocale = session.language.map(Locale.init(identifier:))
-        let outcomes = await withTaskGroup(of: (String, URL, Result<TranscriptionResult, Error>).self) { group in
-            for source in sources {
-                group.addTask {
-                    do {
-                        return (source.ref, source.url, .success(try await TranscriptCache.shared.transcript(
-                            for: source.url,
-                            isVideo: source.isVideo,
-                            range: nil,
-                            preferredLocale: preferredLocale
-                        )))
-                    } catch {
-                        return (source.ref, source.url, .failure(error))
-                    }
-                }
-            }
-            var collected: [(String, URL, Result<TranscriptionResult, Error>)] = []
-            for await outcome in group { collected.append(outcome) }
-            return collected
-        }
-        try Task.checkCancellation()
-
-        var set = TranscriptSet(results: [:], skipped: [])
-        for (ref, url, outcome) in outcomes {
-            switch outcome {
-            case .success(let transcript): set.results[ref] = transcript
-            case .failure(let error): set.skipped.append(["file": url.lastPathComponent, "reason": error.localizedDescription])
-            }
-        }
-        return set
     }
 
     static func timelineMappingMeta(clip: Clip, fps: Int) -> [String: Any] {

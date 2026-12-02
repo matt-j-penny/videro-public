@@ -236,7 +236,7 @@ struct TemplateThumbnail: View {
         GeometryReader { proxy in
             ZStack {
                 AppTheme.Background.previewCanvasColor
-                if let image {
+                if let image, !isPlaying {
                     Image(decorative: image, scale: 1)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
@@ -319,6 +319,7 @@ private struct TemplatePreviewCard: View {
                 zoom: zoom
             )
             .frame(width: width, height: CGFloat(template.technical.height) * zoom)
+            .background(AppTheme.Background.previewCanvasColor)
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.sm))
 
             Text(verbatim: template.name)
