@@ -21,6 +21,9 @@ public struct EngineRequest: Decodable, Sendable {
     /// Trim and move: snap the dragged edges to clip edges, markers and the playhead.
     public var snap: SnapRequest?
     public var fps: Int?
+    /// applyTimelineSettings: the canvas size.
+    public var width: Int?
+    public var height: Int?
     public var frames: [Int]?
     public var clips: [ClipFrames]?
     public var items: [ImportItem]?

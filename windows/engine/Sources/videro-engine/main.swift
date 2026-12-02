@@ -41,6 +41,11 @@ if CommandLine.arguments.dropFirst().first == "agent" {
     exit(0)
 }
 
+if CommandLine.arguments.dropFirst().first == "home" {
+    write(Home.handle(line: readLine(strippingNewline: true) ?? ""))
+    exit(0)
+}
+
 var engine = Engine(host: .standardIO)
 while let line = readLine(strippingNewline: true) {
     guard !line.isEmpty else { continue }
