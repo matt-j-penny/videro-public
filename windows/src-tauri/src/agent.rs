@@ -193,7 +193,12 @@ fn call_tool<R: Runtime>(app: &AppHandle<R>, name: &str, arguments: &Value) -> (
         if response["ok"] != true {
             return (response["message"].as_str().unwrap_or("The tool failed.").to_string(), true);
         }
-        if response["changed"] == true {
+        // A tool that brings another timeline to the front: the next call targets it, as the editor will.
+        let switched = response["timelineId"].as_str().filter(|id| *id != timeline_id);
+        if let Some(id) = switched {
+            *app.state::<AgentView>().0.lock().unwrap() = Some((id.to_string(), 0));
+        }
+        if response["changed"] == true || switched.is_some() {
             let _ = app.emit("agent-edit", &response);
         }
         let result = &response["toolResult"];

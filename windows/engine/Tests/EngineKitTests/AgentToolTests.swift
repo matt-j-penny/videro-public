@@ -34,9 +34,9 @@ struct AgentToolTests {
             String(decoding: try! JSONSerialization.data(withJSONObject: fields), as: UTF8.self)
         }
 
-        mutating func call(_ tool: String, _ arguments: [String: Any] = [:]) -> EngineResponse {
+        mutating func call(_ tool: String, _ arguments: [String: Any] = [:], on timeline: String? = nil) -> EngineResponse {
             engine.handle(line: Self.line([
-                "id": 2, "command": "callTool", "tool": tool, "timelineId": timelineId, "frame": 0,
+                "id": 2, "command": "callTool", "tool": tool, "timelineId": timeline ?? timelineId, "frame": 0,
                 "arguments": Self.line(arguments), "transcriptDirectory": transcripts.path,
             ]))
         }
@@ -256,5 +256,51 @@ struct AgentToolTests {
         let bad = fixture.call("set_project_settings", ["fps": 0])
         #expect(bad.toolResult?.text == "fps must be between 1 and 120 (got 0)")
         #expect(bad.editState?.undoActionName == nil)
+    }
+
+    @Test func createTimelineBringsTheCopyToTheFrontAndUndoBringsTheOriginalBack() throws {
+        var fixture = try Fixture()
+        defer { fixture.remove() }
+        let created = fixture.call("create_timeline", ["from": fixture.timelineId, "name": "Tight"])
+        #expect(created.toolResult?.isError == false, "\(created.toolResult?.text ?? "")")
+        #expect(created.changed == true && created.editState?.undoActionName == "Duplicate Timeline (Agent)")
+        let copyId = try #require(created.timelineId)
+        #expect(copyId != fixture.timelineId)
+        #expect(created.project?.activeTimelineId == copyId)
+        let copy = try #require(created.project?.timelines.first { $0.id == copyId })
+        #expect(copy.name == "Tight" && copy.tracks[0].clips.count == 1 && copy.tracks[0].clips[0].id != "talk")
+
+        let back = fixture.call("set_active_timeline", ["timelineId": fixture.timelineId], on: copyId)
+        #expect(back.toolResult?.isError == false && back.changed == false)
+        #expect(back.timelineId == fixture.timelineId && back.project?.activeTimelineId == fixture.timelineId)
+        #expect(back.editState?.undoActionName == "Duplicate Timeline (Agent)")
+
+        _ = fixture.call("set_active_timeline", ["timelineId": copyId])
+        let undo = fixture.call("undo", on: copyId)
+        #expect(undo.project?.timelines.count == 1)
+        #expect(undo.timelineId == fixture.timelineId && undo.project?.activeTimelineId == fixture.timelineId)
+    }
+
+    @Test func userTabSwitchesAreSavedWithoutAnUndoStep() throws {
+        var fixture = try Fixture()
+        defer { fixture.remove() }
+        let created = try #require(fixture.call("create_timeline").timelineId)
+        let switched = fixture.engine.handle(line: Fixture.line(["id": 3, "command": "activateTimeline", "timelineId": fixture.timelineId]))
+        #expect(switched.ok)
+        #expect(fixture.engine.projectSummary().activeTimelineId == fixture.timelineId)
+        #expect(fixture.engine.editState.undoActionName == "Create Timeline (Agent)")
+        let missing = fixture.engine.handle(line: Fixture.line(["id": 4, "command": "activateTimeline", "timelineId": "nope"]))
+        #expect(!missing.ok && fixture.engine.projectSummary().activeTimelineId == fixture.timelineId)
+        #expect(created != fixture.timelineId)
+    }
+
+    @Test(arguments: ["manage_clip_links", "swap_clip_media", "copy_clip_settings", "apply_layout", "set_speed_ramp"])
+    func sharedTimelineToolsRunInTheEngine(tool: String) throws {
+        var fixture = try Fixture()
+        defer { fixture.remove() }
+        let response = fixture.call(tool)
+        #expect(response.toolResult?.isError == true)
+        #expect(response.toolResult?.text.hasPrefix("Unknown tool") == false, "\(response.toolResult?.text ?? "")")
+        #expect(response.editState?.undoActionName == nil)
     }
 }

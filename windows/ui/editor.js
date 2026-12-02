@@ -301,7 +301,9 @@ for (const id of Object.keys(INSPECTOR_FIELDS)) {
 
 // MARK: Timeline selection
 
-function selectTimeline(id) {
+// Brings timeline `id` to the front. `tellEngine` is false when the engine already moved it there.
+function selectTimeline(id, tellEngine = true) {
+  if (tellEngine) engine({ command: 'activateTimeline', timelineId: id }).catch(() => {});
   stop();
   resetMarkers(true);
   timeline = project.timelines.find((t) => t.id === id);
@@ -1171,13 +1173,14 @@ function applyEdit(response) {
   if (mediaChanged) renderMedia();
   if (!timeline) return;
   updateEditState(response.editState);
-  if (!response.changed) return;
-  editGeneration++;
+  if (response.changed) editGeneration++;
   const targetId = response.timelineId ?? timeline.id;
-  if (targetId !== timeline.id) { selectTimeline(targetId); return; }
+  if (targetId !== timeline.id) { selectTimeline(targetId, false); return; }
+  if (!response.changed) return;
   const wasEmpty = timeline.durationFrames === 0;
   const previousFps = timeline.fps;
   timeline = project.timelines.find((t) => t.id === targetId);
+  renderTimelineTabs();
   // A frame-rate change rescales every frame; keep the playhead on the same moment.
   if (timeline.fps !== previousFps) frame = Math.round(frame * timeline.fps / previousFps);
   const ids = new Set(timeline.tracks.flatMap((t) => t.clips.map((c) => c.id)));

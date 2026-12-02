@@ -180,9 +180,41 @@ extension Engine {
             case .unchanged(let receipt): return reply(requestId, .ok(receipt))
             case .edited(let edit): return try commit(edit, project: project, requestId: requestId)
             }
+        case .createTimeline:
+            let creation = try TimelineTools.createTimeline(project, args)
+            // Recorded on the timeline in front, so undo brings it back to the front.
+            _ = try editProject(timelineId: project.timeline.id, actionName: creation.actionName, requestId: requestId) {
+                $0.append(creation.timeline)
+            }
+            if let source = creation.sourceTimelineId, let state = file?.viewStates?[source] {
+                file!.viewStates![creation.timeline.id] = state
+            }
+            return switchedTo(creation.timeline.id, reply: creation.reply, changed: true, requestId: requestId)
+        case .setActiveTimeline:
+            let target = try TimelineTools.setActiveTimeline(project, args)
+            return switchedTo(target.timelineId, reply: target.reply, changed: false, requestId: requestId)
+        case .manageClipLinks:
+            return try commit(try LinkTools.manageClipLinks(project, args), project: project, requestId: requestId)
+        case .swapClipMedia:
+            return try commit(try ClipSourceTools.swapClipMedia(project, args), project: project, requestId: requestId)
+        case .copyClipSettings:
+            return try commit(try ClipSourceTools.copyClipSettings(project, args, measure: measurer(requestId)), project: project, requestId: requestId)
+        case .applyLayout:
+            return try commit(try LayoutTools.applyLayout(project, args), project: project, requestId: requestId)
+        case .setSpeedRamp:
+            return try commit(try SpeedRampTools.setSpeedRamp(project, args), project: project, requestId: requestId)
         default:
             return reply(requestId, .error("Unknown tool: \(tool.rawValue)"))
         }
+    }
+
+    /// Brings timeline `id` to the front and names it in the response, so the editor and the next tool call follow.
+    private mutating func switchedTo(_ id: String, reply text: String, changed: Bool, requestId: Int) -> EngineResponse {
+        activateTimeline(id)
+        var response = EngineResponse(id: requestId, ok: true, changed: changed, project: projectSummary(), editState: editState)
+        response.timelineId = id
+        response.toolResult = AgentToolReply(text: text, isError: false)
+        return response
     }
 
     /// Text measurement by the host app, which owns the fonts its preview draws with.

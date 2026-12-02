@@ -144,6 +144,13 @@ public struct Engine {
                 var response = EngineResponse(id: request.id, ok: true)
                 response.frames = texts.map { parseTimecode($0, fps: fps) }
                 return response
+            case "activateTimeline":
+                guard let timelineId = request.timelineId else {
+                    throw EngineError(code: "invalid_request", message: "activateTimeline requires timelineId")
+                }
+                _ = try timeline(timelineId)
+                activateTimeline(timelineId)
+                return EngineResponse(id: request.id, ok: true)
             case "undo":
                 return try restore(history.undo().map { ($0.before, $0.timelineId, $0.actionName) }, requestId: request.id)
             case "redo":
@@ -549,6 +556,7 @@ public struct Engine {
             return EngineResponse(id: requestId, ok: true, changed: false, project: projectSummary(), editState: editState)
         }
         file!.timelines = snapshot.timelines
+        activateTimeline(snapshot.timelineId)
         edited = true
         var response = EngineResponse(id: requestId, ok: true, changed: true, project: projectSummary(), editState: editState)
         response.timelineId = snapshot.timelineId
