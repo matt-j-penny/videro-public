@@ -237,7 +237,7 @@ struct AgentInputBox<LeadingTools: View>: View {
     }
 
     private func pickMention(_ asset: MediaAsset) {
-        let displayName = AgentService.disambiguatedMentionName(for: asset, existing: mentions)
+        let displayName = AgentMention.mediaDisplayName(assetName: asset.name, assetId: asset.id, existing: mentions)
         if let lastAt = draft.lastIndex(of: "@") {
             let prefix = draft[..<lastAt]
             draft = String(prefix) + "@\(displayName) "

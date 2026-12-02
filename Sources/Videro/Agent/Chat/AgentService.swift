@@ -158,13 +158,12 @@ final class AgentService {
 
     var draft: String = ""
     var mentions: [AgentMention] = []
-    private static let clipMentionLabelMaxLength = 24
 
     func attachMention(for asset: MediaAsset) {
         editor?.agentPanelVisible = true
         pruneDetachedMentions()
         guard !mentions.contains(where: { $0.mediaRef == asset.id && !$0.referencesTimelineContext }) else { return }
-        let displayName = Self.disambiguatedMentionName(for: asset, existing: mentions)
+        let displayName = AgentMention.mediaDisplayName(assetName: asset.name, assetId: asset.id, existing: mentions)
         appendMentionToken(displayName)
         mentions.append(AgentMention(displayName: displayName, mediaRef: asset.id, type: asset.type))
     }
@@ -176,8 +175,8 @@ final class AgentService {
 
         let existingClipIds = Set(mentions.compactMap(\.clipId))
         for ref in Self.clipMentionReferences(for: clipIds, editor: editor) where !existingClipIds.contains(ref.clip.id) {
-            let displayName = Self.disambiguatedClipMentionName(
-                for: ref.clip,
+            let displayName = AgentMention.clipDisplayName(
+                clip: ref.clip,
                 label: ref.label,
                 trackLabel: ref.trackLabel,
                 fps: editor.timeline.fps,
@@ -201,7 +200,7 @@ final class AgentService {
         let timelineRange = AgentTimelineRangeMention(range: range, fps: editor.timeline.fps)
         guard !mentions.contains(where: { $0.timelineRange == timelineRange }) else { return }
 
-        let displayName = Self.disambiguatedTimelineRangeMentionName(for: timelineRange, existing: mentions)
+        let displayName = AgentMention.rangeDisplayName(timelineRange, existing: mentions)
         appendMentionToken(displayName)
         mentions.append(AgentMention(displayName: displayName, timelineRange: timelineRange))
     }
@@ -226,55 +225,6 @@ final class AgentService {
     private func appendMentionToken(_ displayName: String) {
         let needsSpace = !draft.isEmpty && !draft.hasSuffix(" ") && !draft.hasSuffix("\n")
         draft += (needsSpace ? " " : "") + "@\(displayName) "
-    }
-
-    static func disambiguatedMentionName(for asset: MediaAsset, existing: [AgentMention]) -> String {
-        let base = asset.mentionDisplayName
-        if !existing.contains(where: { $0.displayName == base && $0.mediaRef != asset.id }) {
-            return base
-        }
-        let short = String(asset.id.prefix(6))
-        return "\(base)#\(short)"
-    }
-
-    static func disambiguatedClipMentionName(
-        for clip: Clip,
-        label: String,
-        trackLabel: String,
-        fps: Int,
-        existing: [AgentMention]
-    ) -> String {
-        let shortLabel = compactClipMentionLabel(label)
-        let base = AgentMention.makeDisplayName(
-            from: "\(shortLabel)-\(trackLabel)-\(formatTimecode(frame: clip.startFrame, fps: fps))"
-        )
-        let fallback = "Clip-\(String(clip.id.prefix(6)))"
-        let candidate = base.isEmpty ? fallback : base
-        if !existing.contains(where: { $0.displayName == candidate && $0.clipId != clip.id }) {
-            return candidate
-        }
-        let short = String(clip.id.prefix(6))
-        return "\(candidate)#\(short)"
-    }
-
-    private static func compactClipMentionLabel(_ label: String) -> String {
-        let display = AgentMention.makeDisplayName(from: label)
-        guard display.count > clipMentionLabelMaxLength else { return display }
-        let end = display.index(display.startIndex, offsetBy: clipMentionLabelMaxLength)
-        return String(display[..<end]).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-    }
-
-    static func disambiguatedTimelineRangeMentionName(
-        for range: AgentTimelineRangeMention,
-        existing: [AgentMention]
-    ) -> String {
-        let base = AgentMention.makeDisplayName(from: "Range-\(range.startTimecode)-\(range.endTimecode)")
-        let fallback = "Range-\(range.startFrame)-\(range.endFrame)"
-        let candidate = base.isEmpty ? fallback : base
-        if !existing.contains(where: { $0.displayName == candidate && $0.timelineRange != range }) {
-            return candidate
-        }
-        return "\(candidate)#\(range.startFrame)-\(range.endFrame)"
     }
 
     private struct ClipMentionReference {
@@ -393,7 +343,7 @@ final class AgentService {
             streamError = .upstream("Chat session unavailable.")
             return
         }
-        let referencedMentions = AgentMentionContext.referencedMentions(mentions, in: trimmed)
+        let referencedMentions = MentionContext.referencedMentions(mentions, in: trimmed)
         let contextHint = referencedMentions.isEmpty
             ? nil
             : AgentMentionContext.hint(referencedMentions, editor: editor)

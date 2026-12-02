@@ -221,7 +221,7 @@ struct AgentMentionTests {
             )
         )
 
-        let referenced = AgentMentionContext.referencedMentions(
+        let referenced = MentionContext.referencedMentions(
             [assetMention, rangeMention],
             in: "Use @Range-00:00:01:00-00:00:03:00 only"
         )

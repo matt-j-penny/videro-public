@@ -334,7 +334,7 @@ fn main() {
             probe_media, export_media_frame, export_start, export_frame, export_finish, export_cancel,
             transcription_model_status, transcription_model_install, transcription_model_cancel, transcribe_media,
             transcribe_media_cancel, transcribe_voice_note, templates_catalog, agent::agent_view, agent::agent_status,
-            agent::agent_send, agent::agent_cancel
+            agent::agent_send, agent::agent_cancel, agent::agent_set_api_key, agent::agent_sign_in
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Videro");

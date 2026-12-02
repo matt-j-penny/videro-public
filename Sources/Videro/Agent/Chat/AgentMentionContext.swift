@@ -7,20 +7,9 @@ enum AgentMentionContext {
         var failures: [String: String] = [:]  // mediaRef -> reason
     }
 
-    static func referencedMentions(_ mentions: [AgentMention], in text: String) -> [AgentMention] {
-        mentions.filter { MentionContext.isReferenced($0.displayName, in: text) }
-    }
-
     @MainActor
     static func hint(_ mentions: [AgentMention], editor: EditorViewModel?) -> String {
-        MentionContext.hint(
-            entries: mentionEntries(mentions, editor: editor),
-            notes: MentionContext.notes(
-                referencesClips: mentions.contains { $0.referencesTimelineClips },
-                referencesRanges: mentions.contains { $0.referencesTimelineRange },
-                referencesTemplates: mentions.contains { $0.motionTemplate != nil }
-            )
-        )
+        MentionContext.hint(mentions, timeline: editor?.timeline) { editor?.clipDisplayLabel(for: $0) ?? $0.id }
     }
 
     /// Which mentioned images were actually attached this request
@@ -38,57 +27,7 @@ enum AgentMentionContext {
 
     @MainActor
     static func mentionEntries(_ mentions: [AgentMention], editor: EditorViewModel?) -> [[String: Any]] {
-        mentions.map { mention in
-            if let template = mention.motionTemplate {
-                return MentionContext.entry(for: template)
-            }
-            var entry: [String: Any] = [
-                "mention": "@\(mention.displayName)",
-            ]
-            if let timelineRange = mention.timelineRange {
-                entry["kind"] = "timelineRange"
-                entry["timelineRange"] = timelineRange.summary
-                return entry
-            }
-
-            entry["kind"] = mention.clipId == nil ? "mediaAsset" : "timelineClip"
-            if let mediaRef = mention.mediaRef {
-                entry["mediaRef"] = mediaRef
-            }
-            if let type = mention.type { entry["type"] = type.rawValue }
-            if let clipId = mention.clipId {
-                entry["clipId"] = clipId
-                entry["clip"] = clipSummary(for: clipId, editor: editor)
-            }
-            return entry
-        }
-    }
-
-    @MainActor
-    private static func clipSummary(for clipId: String, editor: EditorViewModel?) -> [String: Any] {
-        guard let editor else {
-            return ["clipId": clipId, "error": "editor unavailable"]
-        }
-        guard let loc = editor.findClip(id: clipId) else {
-            return ["clipId": clipId, "error": "clip not found"]
-        }
-        let track = editor.timeline.tracks[loc.trackIndex]
-        let clip = track.clips[loc.clipIndex]
-        return [
-            "clipId": clip.id,
-            "mediaRef": clip.mediaRef,
-            "mediaType": clip.mediaType.rawValue,
-            "sourceClipType": clip.sourceClipType.rawValue,
-            "label": editor.clipDisplayLabel(for: clip),
-            "trackIndex": loc.trackIndex,
-            "trackType": track.type.rawValue,
-            "startFrame": clip.startFrame,
-            "endFrame": clip.endFrame,
-            "durationFrames": clip.durationFrames,
-            "trimStartFrame": clip.trimStartFrame,
-            "trimEndFrame": clip.trimEndFrame,
-            "speed": clip.speed,
-        ]
+        MentionContext.entries(mentions, timeline: editor?.timeline) { editor?.clipDisplayLabel(for: $0) ?? $0.id }
     }
 }
 

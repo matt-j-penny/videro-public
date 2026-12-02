@@ -1,6 +1,6 @@
 import Foundation
 
-public struct AgentMention: Identifiable, Hashable, Codable {
+public struct AgentMention: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public let displayName: String
     public let mediaRef: String?
@@ -59,7 +59,7 @@ public struct AgentMention: Identifiable, Hashable, Codable {
     }
 }
 
-public struct AgentTimelineRangeMention: Hashable, Codable {
+public struct AgentTimelineRangeMention: Hashable, Codable, Sendable {
     public let startFrame: Int
     public let endFrame: Int
     public let durationFrames: Int
@@ -95,8 +95,8 @@ public struct AgentTimelineRangeMention: Hashable, Codable {
     }
 }
 
-public struct AgentMessage: Identifiable, Codable {
-    public enum Role: String, Codable { case user, assistant, system }
+public struct AgentMessage: Identifiable, Codable, Sendable {
+    public enum Role: String, Codable, Sendable { case user, assistant, system }
     public let id: UUID
     public let role: Role
     public var blocks: [AgentContentBlock]

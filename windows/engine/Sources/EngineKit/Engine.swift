@@ -106,6 +106,12 @@ public struct Engine {
                 }
                 try deleteChat(id: chatId)
                 return EngineResponse(id: request.id, ok: true)
+            case "mediaMentions", "clipMentions", "rangeMention", "mentionHint":
+                return try handleMentionCommand(request)
+            case "agentModels":
+                var response = EngineResponse(id: request.id, ok: true)
+                response.agentModels = AgentModelInfo.all
+                return response
             case "listTools":
                 var response = EngineResponse(id: request.id, ok: true)
                 response.toolsJSON = agentJSONString(SharedToolDefinitions.all.map(\.listing))

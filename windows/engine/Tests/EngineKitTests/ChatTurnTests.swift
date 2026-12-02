@@ -41,19 +41,11 @@ struct ChatTurnTests {
         #expect(system.contains("Videro for Windows"))
     }
 
-    @Test func referencedTemplatesSendTheSharedMentionContext() throws {
+    @Test func theMentionContextGoesAheadOfTheMessage() throws {
         var turn = request(resumeId: "s1")
-        turn.text = "Use @lower-third for the intro"
-        turn.templateMentions = [
-            AgentMotionTemplateMention(id: "lower-third", name: "Lower Third", htmlPath: "/T/lower-third.html"),
-            AgentMotionTemplateMention(id: "removed", name: "Removed", htmlPath: "/T/removed.html"),
-        ]
+        turn.contextHint = "Referenced assets and timeline context in this message: []."
         let blocks = try content(ChatTurn.input(turn))
-        let expected = MentionContext.hint(
-            entries: [MentionContext.entry(for: turn.templateMentions![0])],
-            notes: MentionContext.notes(referencesClips: false, referencesRanges: false, referencesTemplates: true)
-        )
-        #expect(blocks.map { $0["text"] as? String } == [expected, "Use @lower-third for the intro"])
+        #expect(blocks.map { $0["text"] as? String } == [turn.contextHint, "Cut the ums"])
     }
 
     #if !os(Windows)

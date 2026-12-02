@@ -39,9 +39,11 @@ public struct EngineRequest: Decodable, Sendable {
     public var transcriptDirectory: String?
     /// callTool and chat: folders of SKILL.md playbooks, the user's first so theirs win.
     public var skillDirectories: [String]?
+    /// Mention commands: the draft's mentions so far, which new ones are named apart from.
+    public var mentions: [AgentMention]?
     /// appendChat and deleteChat: the chat, and the messages to add.
     public var chatId: String?
-    public var messages: [ChatSummary.Message]?
+    public var messages: [AgentMessage]?
     /// updateMarker: the marker's new values, keyed by its id.
     public var marker: TimelineMarker?
     public var markerId: String?
@@ -108,6 +110,12 @@ public struct EngineResponse: Encodable, Sendable {
     public var toolsJSON: String?
     /// listTools: what the MCP server tells clients when they connect.
     public var instructions: String?
+    /// Mention commands: the new mentions, or for mentionHint those the text still references.
+    public var mentions: [AgentMention]?
+    /// mentionHint: the context block sent ahead of the message.
+    public var hint: String?
+    /// agentModels: the models the agent panel offers.
+    public var agentModels: [AgentModelInfo]?
     /// listChats: the project's saved chats, newest first.
     public var chats: [ChatSummary]?
     /// callTool: what the tool returned for the agent.

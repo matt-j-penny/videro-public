@@ -12,12 +12,14 @@ public struct ChatTurnRequest: Decodable, Sendable {
     public var workingDirectory: String
     public var mcpURL: String
     public var modelAlias: String
+    /// Claude Code's `--effort`, as the Mac passes it.
+    public var effort: String?
     public var resumeId: String?
     public var history: [Message]
     public var text: String
     public var skillDirectories: [String]
-    /// Templates attached to the draft; only those whose @token is still in the text are sent.
-    public var templateMentions: [AgentMotionTemplateMention]?
+    /// The mention context block for the message's @tokens, from the engine's mentionHint.
+    public var contextHint: String?
 }
 
 /// Lines a chat turn reports back, one JSON object each.
@@ -74,12 +76,7 @@ public enum ChatTurn {
         if request.resumeId == nil, let history = ClaudeCode.historyBlock(request.history.map { ($0.role == "user", $0.text) }) {
             content.append(history)
         }
-        let templates = (request.templateMentions ?? []).filter { MentionContext.isReferenced($0.displayName, in: request.text) }
-        if !templates.isEmpty {
-            let hint = MentionContext.hint(
-                entries: templates.map(MentionContext.entry(for:)),
-                notes: MentionContext.notes(referencesClips: false, referencesRanges: false, referencesTemplates: true)
-            )
+        if let hint = request.contextHint, !hint.isEmpty {
             content.append(["type": "text", "text": hint])
         }
         content.append(["type": "text", "text": request.text])
@@ -91,7 +88,7 @@ public enum ChatTurn {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: request.claudePath)
         process.arguments = ClaudeCode.arguments(
-            system: system(skillDirectories: request.skillDirectories.map { URL(fileURLWithPath: $0, isDirectory: true) }), modelAlias: request.modelAlias, effort: nil, resumeID: request.resumeId, mcpURL: request.mcpURL
+            system: system(skillDirectories: request.skillDirectories.map { URL(fileURLWithPath: $0, isDirectory: true) }), modelAlias: request.modelAlias, effort: request.effort, resumeID: request.resumeId, mcpURL: request.mcpURL
         )
         process.currentDirectoryURL = URL(fileURLWithPath: request.workingDirectory, isDirectory: true)
         process.environment = ClaudeCode.environment(ProcessInfo.processInfo.environment)
