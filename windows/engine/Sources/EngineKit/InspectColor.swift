@@ -13,6 +13,8 @@ struct RenderLookCallback: Encodable {
     var sourceHeight: Int?
     var look: LayerLook?
     var gridEdge = ColorScopes.gridEdge
+    /// The look's LUTs by path, since the engine can't answer `lut` while it waits on this callback.
+    var luts: [String: AdjustReply] = [:]
 }
 
 struct RenderLookReply: Decodable {
@@ -37,7 +39,7 @@ extension Engine {
     }
 
     private func measure(_ subject: ColorTools.InspectSubject, project: AgentProjectState, requestId: Int) throws -> (AgentImage, Scopes) {
-        let callback: RenderLookCallback
+        var callback: RenderLookCallback
         switch subject {
         case .clip(let clipId, let offset, let sourceFrame):
             guard let clip = project.timeline.clip(id: clipId) else { throw ToolError("Clip not found: \(clipId)") }
@@ -51,6 +53,9 @@ extension Engine {
             callback = RenderLookCallback(id: requestId, path: path, mediaType: clip.mediaType.rawValue,
                                           sourceSeconds: clip.mediaType == .image ? 0 : sourceFrame / Double(max(1, project.timeline.fps)),
                                           sourceWidth: entry.sourceWidth, sourceHeight: entry.sourceHeight, look: look)
+            for path in Set(look.effects.compactMap(\.lutPath)) {
+                if let lut = CubeLUT.load(path: path) { callback.luts[path] = AdjustReply(lut) }
+            }
         case .media(let mediaRef, let seconds):
             let entry = try mediaEntry(mediaRef, label: "Media")
             guard let path = file(of: entry) else { throw ToolError("Could not resolve a URL for \(mediaRef).") }

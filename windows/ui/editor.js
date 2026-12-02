@@ -355,6 +355,7 @@ async function renderFrame(target) {
     Promise.all(result.layers.map((layer) =>
       layerImage(layer, decodeWidth, decodeHeight).catch((error) => { failures.push(error); return null; }))),
     loadTextFonts(result.layers, decodeHeight),
+    LookGL.get()?.prepare(result.layers),
   ]);
   if (!timeline || result.timelineId !== timeline.id) return;
 
@@ -381,7 +382,18 @@ function loadTextFonts(layers, canvasHeight) {
 }
 
 /// Draws a frame's layers bottom-up on a `W`×`H` canvas; preview and export share it. Closes the images.
+/// Looks (grade, effects, masks, crop, blend) need WebGL2; without it layers draw plain.
 function compositeLayers(ctx, W, H, layers, images) {
+  const compositor = LookGL.get();
+  if (compositor) {
+    ctx.drawImage(compositor.render(W, H, layers, images, (text, layer) => {
+      const p = layer.placement;
+      placeLayer(text, p, W, H);
+      drawTextLayer(text, layer.text, p.width * W, p.height * H, H);
+      text.resetTransform();
+    }), 0, 0);
+    return;
+  }
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
   for (let i = layers.length - 1; i >= 0; i--) {
@@ -389,9 +401,7 @@ function compositeLayers(ctx, W, H, layers, images) {
     const w = p.width * W, h = p.height * H;
     ctx.save();
     ctx.globalAlpha = p.opacity;
-    ctx.translate((p.x + p.width / 2) * W, (p.y + p.height / 2) * H);
-    ctx.rotate(p.rotationDegrees * Math.PI / 180);
-    ctx.scale(p.flipHorizontal ? -1 : 1, p.flipVertical ? -1 : 1);
+    placeLayer(ctx, p, W, H);
     if (layer.text) {
       drawTextLayer(ctx, layer.text, w, h, H);
     } else if (images[i]) {
@@ -404,6 +414,13 @@ function compositeLayers(ctx, W, H, layers, images) {
     }
     ctx.restore();
   }
+}
+
+/// Moves the origin to the placement's center, rotated and flipped like the layer.
+function placeLayer(ctx, p, W, H) {
+  ctx.translate((p.x + p.width / 2) * W, (p.y + p.height / 2) * H);
+  ctx.rotate(p.rotationDegrees * Math.PI / 180);
+  ctx.scale(p.flipHorizontal ? -1 : 1, p.flipVertical ? -1 : 1);
 }
 
 async function requestFrame(target) {
@@ -1267,7 +1284,7 @@ async function exportTimeline() {
       const result = (await engine({ command: 'frame', timelineId: source.id, frame: f })).frame;
       const missing = result.layers.find((layer) => !layer.text && layer.status !== 'ready');
       if (missing) throw new Error(`The clip at ${result.timecode} is ${missing.status}, so it can't be exported`);
-      await loadTextFonts(result.layers, H);
+      await Promise.all([loadTextFonts(result.layers, H), LookGL.get()?.prepare(result.layers)]);
       const images = await Promise.all(result.layers.map((layer) => layerImage(layer, W, H, 'export_media_frame')));
       compositeLayers(ctx, W, H, result.layers, images);
       await invoke('export_frame', new Uint8Array(ctx.getImageData(0, 0, W, H).data.buffer));

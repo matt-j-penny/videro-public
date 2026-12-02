@@ -13,6 +13,8 @@ public struct LayerLook: Codable, Sendable, Equatable {
     /// Spatial params (blur radii, grain size, mask feather) are in source pixels; for text they are pixels
     /// on a canvas this many pixels tall instead.
     public var spatialReferenceHeight: Double?
+    /// Frames since the clip started, which animated effects such as grain follow.
+    public var frameOffset: Int
 }
 
 /// One effect pass with its params resolved for the frame, plus anything precomputed it needs.
@@ -84,7 +86,8 @@ extension Clip {
             }
             effects += (self.effects ?? []).filter { $0.type != Effect.gaussianBlurType }.compactMap { LookEffect.resolve($0, atOffset: offset) }
             return LayerLook(crop: Crop(), effects: effects, masks: [], edgeRounding: 0, edgeSoftness: 0,
-                             blendMode: blendMode ?? .normal, spatialReferenceHeight: TextLayout.referenceCanvasHeight)
+                             blendMode: blendMode ?? .normal, spatialReferenceHeight: TextLayout.referenceCanvasHeight,
+                             frameOffset: offset)
         }
         let masks = (self.masks ?? []).filter { !$0.isInert }.map { mask in
             LookMask(shape: mask.seed.type, geometry: mask.seed.geometry, feather: mask.feather, expansion: mask.expansion,
@@ -98,7 +101,8 @@ extension Clip {
             edgeRounding: edgeRounding.isFinite ? min(1, max(0, edgeRounding)) : 0,
             edgeSoftness: edgeSoftness.isFinite ? min(1, max(0, edgeSoftness)) : 0,
             blendMode: blendMode ?? .normal,
-            spatialReferenceHeight: nil
+            spatialReferenceHeight: nil,
+            frameOffset: offset
         )
     }
 }

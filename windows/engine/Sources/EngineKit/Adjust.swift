@@ -74,6 +74,13 @@ public struct AdjustReply: Encodable, Sendable {
     public var maskId: String?
 }
 
+extension AdjustReply {
+    init(_ lut: CubeLUT) {
+        lutDimension = lut.dimension
+        lutData = lut.rgba.withUnsafeBufferPointer { Data(buffer: $0) }.base64EncodedString()
+    }
+}
+
 /// A live (uncommitted) look for a clip while a slider drags; ignored once the committed clip changes.
 struct LiveLook {
     var base: Clip
@@ -101,8 +108,7 @@ extension Engine {
             guard let path = request.path, let lut = CubeLUT.load(path: path) else {
                 throw EngineError(code: "lut_unreadable", message: "Not a readable .cube 3D LUT")
             }
-            let data = lut.rgba.withUnsafeBufferPointer { Data(buffer: $0) }
-            response.adjust = AdjustReply(lutDimension: lut.dimension, lutData: data.base64EncodedString())
+            response.adjust = AdjustReply(lut)
         case "clipLooks":
             guard let timelineId = request.timelineId, let clipIds = request.clipIds, let frame = request.frame else {
                 throw EngineError(code: "invalid_request", message: "clipLooks requires timelineId, clipIds and frame")

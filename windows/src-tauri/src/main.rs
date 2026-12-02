@@ -7,6 +7,7 @@ mod decoder;
 mod engine;
 mod export;
 mod home;
+mod look_render;
 mod profiles_skills;
 mod samples;
 mod settings;
@@ -333,6 +334,7 @@ fn main() {
         .manage(export::Exports::default())
         .manage(transcribe::Transcriber::default())
         .manage(agent::AgentView::default())
+        .manage(look_render::LookRenders::default())
         .manage(agent::Chats::default())
         .manage(agent::Connector::default())
         .setup(|app| {
@@ -343,8 +345,10 @@ fn main() {
             let analysis = audio_analysis::AudioAnalysis::new(vad_model, move || {
                 let _ = notify.emit("agent-needs-speech-model", ());
             });
+            let looks = app.handle().clone();
             app.manage(engine::Engine::new(Box::new(move |callback| match callback["callback"].as_str() {
                 Some("probeMedia") => probe_reply(callback),
+                Some("renderLook") => looks.state::<look_render::LookRenders>().answer(&looks, callback),
                 Some("speechActivity" | "loudness") => analysis.answer(callback),
                 _ => fonts.answer(callback),
             })));
@@ -357,7 +361,7 @@ fn main() {
             transcription_model_status, transcription_model_install, transcription_model_cancel, transcribe_media,
             transcribe_media_cancel, transcribe_voice_note, templates_catalog, agent::agent_view, agent::agent_status,
             agent::agent_send, agent::agent_cancel, agent::agent_set_api_key, agent::agent_connect, agent::agent_connect_cancel,
-            agent::agent_open_link,
+            agent::agent_open_link, look_render::render_look_reply,
             transcription_model_remove, mcp_endpoint, home::home_catalog, home::home_projects, home::home_register_project,
             home::home_remove_projects, home::home_delete_projects, home::home_reveal, home::home_thumbnail,
             home::home_write_thumbnail, home::home_default_folder, home::open_external, home::samples_list, home::sample_open,
