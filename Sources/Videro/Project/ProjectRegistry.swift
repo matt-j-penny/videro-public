@@ -1,12 +1,6 @@
 import Foundation
 
-struct ProjectEntry: Codable, Identifiable, Sendable {
-    let id: UUID
-    var url: URL
-    var createdDate: Date
-    var lastOpenedDate: Date
-
-    var name: String { url.deletingPathExtension().lastPathComponent }
+extension ProjectEntry {
     var isAccessible: Bool { FileManager.default.fileExists(atPath: url.path) }
 }
 
@@ -22,14 +16,9 @@ final class ProjectRegistry {
 
     private(set) var entries: [ProjectEntry] = []
 
-    var sortedEntries: [ProjectEntry] {
-        entries.sorted { $0.lastOpenedDate > $1.lastOpenedDate }
-    }
+    var sortedEntries: [ProjectEntry] { entries.sortedByLastOpened }
 
-    func id(for url: URL) -> UUID? {
-        let resolved = url.standardizedFileURL
-        return entries.first { $0.url.standardizedFileURL == resolved }?.id
-    }
+    func id(for url: URL) -> UUID? { entries.id(for: url) }
 
     private let fileURL: URL
     private let disk = ProjectRegistryDisk()
@@ -49,21 +38,11 @@ final class ProjectRegistry {
     // MARK: - Mutations
 
     func register(_ url: URL) {
-        let resolved = url.standardizedFileURL
-        mutate { entries in
-            if let index = entries.firstIndex(where: { $0.url.standardizedFileURL == resolved }) {
-                entries[index].lastOpenedDate = Date()
-            } else {
-                entries.append(ProjectEntry(id: UUID(), url: resolved, createdDate: Date(), lastOpenedDate: Date()))
-            }
-        }
+        mutate { $0.register(url) }
     }
 
     func remove(_ url: URL) {
-        let resolved = url.standardizedFileURL
-        mutate { entries in
-            entries.removeAll { $0.url.standardizedFileURL == resolved }
-        }
+        mutate { $0.remove(url) }
     }
 
     func delete(_ entries: [ProjectEntry]) async -> ProjectDeletionResult {
@@ -79,14 +58,7 @@ final class ProjectRegistry {
     }
 
     func updateURL(from oldURL: URL, to newURL: URL) {
-        let resolvedOld = oldURL.standardizedFileURL
-        let resolvedNew = newURL.standardizedFileURL
-        mutate { entries in
-            if let index = entries.firstIndex(where: { $0.url.standardizedFileURL == resolvedOld }) {
-                entries[index].url = resolvedNew
-                entries[index].lastOpenedDate = Date()
-            }
-        }
+        mutate { $0.updateURL(from: oldURL, to: newURL) }
     }
 
     // MARK: - Persistence
@@ -127,13 +99,12 @@ final class ProjectRegistry {
     }
 
     fileprivate nonisolated static func loadEntries(from fileURL: URL) -> [ProjectEntry] {
-        guard let data = try? Data(contentsOf: fileURL),
-              let decoded = try? JSONDecoder().decode([ProjectEntry].self, from: data) else { return [] }
-        return decoded
+        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+        return .decodeRegistry(data)
     }
 
     fileprivate nonisolated static func saveEntries(_ entries: [ProjectEntry], to fileURL: URL) {
-        guard let data = try? JSONEncoder().encode(entries) else { return }
+        guard let data = try? entries.encodedRegistry() else { return }
         try? data.write(to: fileURL, options: .atomic)
     }
 }

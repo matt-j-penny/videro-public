@@ -44,7 +44,7 @@ extension ToolExecutor {
             maximumLength: Skill.Limits.maximumInstructionsLength,
             singleLine: false
         )
-        let id = SkillStore.suggestedID(for: name)
+        let id = Skill.suggestedID(for: name)
 
         if let existing = skillStore.skills.first(where: { $0.id == id }) {
             guard existing.name == name,

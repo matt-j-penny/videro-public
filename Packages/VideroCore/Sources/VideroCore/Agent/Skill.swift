@@ -32,6 +32,22 @@ extension Skill {
                           community: SkillFrontmatter.parse(text).fields["community"])
         return (skill, parsed.body)
     }
+
+    /// A folder name for a new skill called `name`: lowercase words joined by hyphens.
+    public static func suggestedID(for name: String) -> String {
+        let words = name.lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+        let candidate = String(words.joined(separator: "-").prefix(64))
+            .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+        return candidate.isEmpty ? "new-skill" : candidate
+    }
+
+    /// Whether `id` is a single safe folder name under the skills folder.
+    public static func isValidID(_ id: String) -> Bool {
+        guard !id.isEmpty, id != ".", id != ".." else { return false }
+        return !id.contains("/") && !id.contains("\\") && !id.contains(":")
+    }
 }
 
 /// read_skill: lists skills, or returns one skill's instructions.

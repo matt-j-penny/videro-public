@@ -315,16 +315,10 @@ final class SkillStore {
         for id: String,
         directory: URL = SkillStore.directory
     ) -> URL? {
-        guard isValidSkillId(id) else { return nil }
+        guard Skill.isValidID(id) else { return nil }
         let dir = directory.appendingPathComponent(id, isDirectory: true).standardizedFileURL
         guard isUnderSkillsRoot(dir, directory: directory) else { return nil }
         return dir
-    }
-
-    nonisolated private static func isValidSkillId(_ id: String) -> Bool {
-        guard !id.isEmpty, id != ".", id != ".." else { return false }
-        guard !id.contains("/"), !id.contains("\\") else { return false }
-        return true
     }
 
     nonisolated private static func isUnderSkillsRoot(_ url: URL, directory: URL) -> Bool {
@@ -515,22 +509,13 @@ final class SkillStore {
         return id
     }
 
-    nonisolated static func suggestedID(for name: String) -> String {
-        let words = name.lowercased()
-            .components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .filter { !$0.isEmpty }
-        let candidate = String(words.joined(separator: "-").prefix(64))
-            .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-        return candidate.isEmpty ? "new-skill" : candidate
-    }
-
     nonisolated private static func createSkillFile(
         raw: String,
         preferredID: String?,
         directory: URL
     ) throws -> String {
         let fm = FileManager.default
-        let validatedPreferredID = preferredID.flatMap { isValidSkillId($0) ? $0 : nil }
+        let validatedPreferredID = preferredID.flatMap { Skill.isValidID($0) ? $0 : nil }
         let baseID = validatedPreferredID ?? "new-skill"
         var id = baseID
         if validatedPreferredID != nil {

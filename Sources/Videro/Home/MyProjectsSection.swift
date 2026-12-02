@@ -167,9 +167,7 @@ struct MyProjectsSection: View {
     }
 
     private var filteredEntries: [ProjectEntry] {
-        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return ProjectRegistry.shared.sortedEntries }
-        return ProjectRegistry.shared.sortedEntries.filter { $0.name.localizedStandardContains(query) }
+        ProjectRegistry.shared.entries.matching(searchQuery)
     }
 
     private var deletionTitle: String {

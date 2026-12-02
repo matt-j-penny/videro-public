@@ -3,39 +3,16 @@ import Foundation
 import Observation
 import SwiftUI
 
-enum TimelineClipColor: String, CaseIterable, Identifiable, Sendable {
-    case video
-    case audio
-    case image
-    case text
-    case animation
-    case sequence
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .video: L10n.key("Video")
-        case .audio: L10n.key("Audio")
-        case .image: L10n.key("Image")
-        case .text: L10n.key("Text")
-        case .animation: L10n.key("Animation")
-        case .sequence: L10n.key("Sequence")
-        }
-    }
-
+extension TimelineClipColor {
     var defaultColor: NSColor {
-        switch self {
-        case .video: NSColor(red: 0x70/255.0, green: 0x38/255.0, blue: 0xDB/255.0, alpha: 1)
-        case .audio: NSColor(red: 0x2E/255.0, green: 0x77/255.0, blue: 0x65/255.0, alpha: 1)
-        case .image: NSColor(red: 0x71/255.0, green: 0x54/255.0, blue: 0x86/255.0, alpha: 1)
-        case .text: NSColor(red: 0x71/255.0, green: 0x54/255.0, blue: 0x86/255.0, alpha: 1)
-        case .animation: NSColor(red: 0xA0/255.0, green: 0x78/255.0, blue: 0x22/255.0, alpha: 1)
-        case .sequence: NSColor(red: 0xB9/255.0, green: 0xB2/255.0, blue: 0x9A/255.0, alpha: 1)
-        }
+        let value = Int(defaultHex.dropFirst(), radix: 16) ?? 0
+        return NSColor(
+            red: CGFloat((value >> 16) & 0xFF) / 255,
+            green: CGFloat((value >> 8) & 0xFF) / 255,
+            blue: CGFloat(value & 0xFF) / 255,
+            alpha: 1
+        )
     }
-
-    var defaultsKey: String { "timelineClipColor.\(rawValue)" }
 
     func storedColor(in defaults: UserDefaults) -> NSColor {
         guard let components = defaults.array(forKey: defaultsKey) as? [NSNumber],

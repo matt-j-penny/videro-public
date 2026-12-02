@@ -38,8 +38,8 @@ struct SkillFrontmatterTests {
     }
 
     @Test func suggestedSkillIDIsStableAndFilesystemSafe() {
-        #expect(SkillStore.suggestedID(for: "  Interview Cleanup & Pacing  ") == "interview-cleanup-pacing")
-        #expect(SkillStore.suggestedID(for: "///") == "new-skill")
+        #expect(Skill.suggestedID(for: "  Interview Cleanup & Pacing  ") == "interview-cleanup-pacing")
+        #expect(Skill.suggestedID(for: "///") == "new-skill")
     }
 
     @Test @MainActor func newSkillTemplateIsValidBeforeItIsSaved() {

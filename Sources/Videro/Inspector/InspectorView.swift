@@ -275,7 +275,7 @@ struct InspectorView: View {
 
     @ViewBuilder
     private var fpsMenuItems: some View {
-        ForEach([24, 25, 30, 50, 60], id: \.self) { fps in
+        ForEach(TimelineSettings.frameRatePresets, id: \.self) { fps in
             Button {
                 editor.applyTimelineSettings(fps: fps, width: editor.timeline.width, height: editor.timeline.height)
             } label: {

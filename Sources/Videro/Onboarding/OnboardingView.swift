@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum OnboardingCompletion {
-    static let defaultsKey = "onboarding.completed"
+    static let defaultsKey = OnboardingStep.completedKey
 
     static func isCompleted(in defaults: UserDefaults = .standard) -> Bool {
         defaults.bool(forKey: defaultsKey)
@@ -21,35 +21,7 @@ enum OnboardingCompletion {
     }
 }
 
-enum OnboardingStep: Int, CaseIterable, Identifiable {
-    case agent
-    case tools
-    case deepgram
-    case transcriptionModel
-    case soundEffects
-
-    var id: Int { rawValue }
-
-    var label: String {
-        switch self {
-        case .agent: L10n.key("AI Agent")
-        case .tools: L10n.key("Agent Tools")
-        case .deepgram: L10n.key("Deepgram")
-        case .transcriptionModel: L10n.key("On-Device Model")
-        case .soundEffects: L10n.key("Sound Effects")
-        }
-    }
-
-    var summary: String {
-        switch self {
-        case .agent: L10n.key("Connect Claude or ChatGPT to edit with Videro's agent on your subscription.")
-        case .tools: L10n.key("What your agent can reach when it edits in Videro.")
-        case .deepgram: L10n.key("Add a Deepgram key for accurate transcripts, rough cuts and captions.")
-        case .transcriptionModel: L10n.key("Download the speech model to dictate markers on this Mac.")
-        case .soundEffects: L10n.key("A library of sound effects for you and the agent to place in your edits.")
-        }
-    }
-
+extension OnboardingStep {
     var systemImage: String {
         switch self {
         case .agent: "paperplane"

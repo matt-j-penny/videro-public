@@ -73,10 +73,10 @@ enum Project {
     static let legacyFileExtension = "vidiot"
     static let legacyTypeIdentifier = "com.vidiot.project"
     static let palmierTypeIdentifier = "io.palmier.project"
-    static let registryFilename = "project-registry.json"
+    static let registryFilename = ProjectEntry.registryFilename
     static let typeIdentifier = "com.videro.project"
     static let defaultProjectName = "Untitled Project"
-    static let thumbnailFilename = "thumbnail.jpg"
+    static let thumbnailFilename = ProjectEntry.thumbnailFilename
     static let mediaDirectoryName = ProjectPackage.mediaDirectoryName
 
     static var storageDirectory: URL {

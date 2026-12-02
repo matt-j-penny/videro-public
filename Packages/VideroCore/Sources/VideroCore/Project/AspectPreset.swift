@@ -1,9 +1,10 @@
 import Foundation
 
-enum AspectPreset: CaseIterable {
+/// The canvas shapes offered for a timeline, at their standard resolutions.
+public enum AspectPreset: CaseIterable, Sendable {
     case sixteenNine, nineByFourteen, nineSixteen, oneOne, fourThree, twoPointFourOne
 
-    var label: String {
+    public var label: String {
         switch self {
         case .sixteenNine: "16:9"
         case .nineByFourteen: "9:14"
@@ -14,7 +15,7 @@ enum AspectPreset: CaseIterable {
         }
     }
 
-    var width: Int {
+    public var width: Int {
         switch self {
         case .sixteenNine: 1920
         case .nineByFourteen: 1080
@@ -25,7 +26,7 @@ enum AspectPreset: CaseIterable {
         }
     }
 
-    var height: Int {
+    public var height: Int {
         switch self {
         case .sixteenNine: 1080
         case .nineByFourteen: 1680
@@ -36,7 +37,12 @@ enum AspectPreset: CaseIterable {
         }
     }
 
-    func matches(width: Int, height: Int) -> Bool {
+    public func matches(width: Int, height: Int) -> Bool {
         width == self.width && height == self.height
     }
+}
+
+extension TimelineSettings {
+    /// The frame rates the project settings menu offers.
+    public static let frameRatePresets = [24, 25, 30, 50, 60]
 }
