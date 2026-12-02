@@ -99,6 +99,11 @@ extension Engine {
             return try deleteTimeline(try need(r.targetId, "targetId"), requestId: id)
         case "closeTimelineTab", "closeOtherTimelineTabs":
             return try closeTabs(keeping: request.command == "closeOtherTimelineTabs", targetId: try need(r.targetId, "targetId"), requestId: id)
+        case "openAllTimelineTabs":
+            guard file != nil else { throw EngineError(code: "no_project", message: "Open a project first") }
+            let open = projectSummary().openTimelineIds
+            file!.openTimelineIds = open + file!.timelines.map(\.id).filter { !open.contains($0) }
+            return EngineResponse(id: id, ok: true, changed: false, project: projectSummary(), editState: editState)
         case "nestClips":
             return try nestClips(timelineId: try need(r.timelineId, "timelineId"), clipIds: Set(try need(r.clipIds, "clipIds")), requestId: id)
         case "nestTimeline":

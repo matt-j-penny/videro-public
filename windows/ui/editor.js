@@ -249,6 +249,7 @@ function showInspector(values) {
     if (document.activeElement !== input) input.value = input.dataset.shown;
     input.closest('.number-field').classList.toggle('animated', own.some((v) => v.animated.includes(field.property)));
   }
+  showSpeedField(clips);
   for (const group of $('clipInspector').querySelectorAll('.group')) {
     group.hidden = [...group.querySelectorAll('.row')].every((row) => row.hidden);
   }
@@ -287,6 +288,7 @@ function selectTimeline(id, tellEngine = true) {
   if (tellEngine) engine({ command: 'activateTimeline', timelineId: id }).catch(() => {});
   stop();
   resetMarkers(true);
+  resetTimelineEditing();
   timeline = project.timelines.find((t) => t.id === id);
   frame = 0; scrollX = 0; selection = new Set();
   $('previewTab').textContent = timeline.name;
@@ -307,11 +309,13 @@ function selectTimeline(id, tellEngine = true) {
 }
 
 function renderTimelineTabs() {
-  $('timelineTabs').replaceChildren(...project.timelines.map((t) => {
+  const open = project.openTimelineIds?.length ? project.openTimelineIds : project.timelines.map((t) => t.id);
+  $('timelineTabs').replaceChildren(...open.map((id) => project.timelines.find((t) => t.id === id)).filter(Boolean).map((t) => {
     const tab = document.createElement('button');
     tab.className = `tab${t.id === timeline.id ? ' active' : ''}`;
     tab.textContent = t.name;
     tab.onclick = () => { if (t.id !== timeline.id) selectTimeline(t.id); };
+    decorateTimelineTab(tab, t);
     return tab;
   }));
 }
@@ -631,6 +635,7 @@ function drawClips(rows, height) {
       drawClip(ctx, clip, clip.startFrame * pxPerFrame - scrollX, top + CLIP_INSET, clip.durationFrames * pxPerFrame, h - CLIP_INSET * 2, width);
     }
   });
+  drawEditingOverlays(ctx, rows, width, height);
 }
 
 function drawClip(ctx, clip, x, y, w, h, viewportWidth) {
@@ -839,6 +844,7 @@ function drawRuler() {
     else missing.push(f);
   }
   if (missing.length) fetchTimecodes(missing);
+  drawRangeOnRuler(ctx);
   drawMarkers(ctx);
   drawRulerPlayhead(ctx);
 }
@@ -943,7 +949,7 @@ function scrubWith(element, onDown, claims = () => false) {
   element.addEventListener('lostpointercapture', () => { scrubbing = false; element.classList.remove('dragging'); });
 }
 
-scrubWith($('ruler'), (e) => requestFrame(frameAtClientX(e.clientX)), (e) => beginMarkerPointer(e));
+scrubWith($('ruler'), (e) => requestFrame(frameAtClientX(e.clientX)), (e) => beginMarkerPointer(e) || beginRangePointer(e));
 scrubWith($('scrubBar'), (e) => {
   const rect = $('scrubBar').getBoundingClientRect();
   const t = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
@@ -960,23 +966,21 @@ $('clips').addEventListener('pointerdown', (e) => {
     if (hit) split([hit.clip.id], frameAtClientX(e.clientX));
     return;
   }
-  if (!hit) {
-    if (!e.shiftKey) selection = new Set();
-    drawTimeline();
-    return;
-  }
-  const group = [hit.clip.id, ...hit.clip.linkedClipIds];
-  if (e.shiftKey) {
+  if (beginEditingPointer(e, hit)) return;
+  // Alt (Option on the Mac) acts on the clip alone and duplicates instead of trimming.
+  const group = e.altKey ? [hit.clip.id] : [hit.clip.id, ...hit.clip.linkedClipIds];
+  const edge = e.altKey ? null : trimEdgeAt(hit.localX, hit.width);
+  if (e.shiftKey && !edge) {
     const adding = !selection.has(hit.clip.id);
     for (const id of group) adding ? selection.add(id) : selection.delete(id);
     drawTimeline();
     return;
   }
   if (!selection.has(hit.clip.id)) selection = new Set(group);
-  const edge = trimEdgeAt(hit.localX, hit.width);
   stop();
   drag = {
     kind: edge ? 'trim' : 'move', edge, leadId: hit.clip.id, clipIds: [...selection],
+    ripple: Boolean(edge) && e.shiftKey, duplicate: !edge && e.altKey, newTrackAt: null,
     startX: e.clientX, startRow: hit.trackIndex, deltaFrames: 0, trackDelta: 0, active: false,
   };
   $('clips').setPointerCapture(e.pointerId);
@@ -985,28 +989,35 @@ $('clips').addEventListener('pointerdown', (e) => {
 
 $('clips').addEventListener('pointermove', (e) => {
   if (!timeline) return;
+  if (moveEditingPointer(e)) return;
   if (!drag) {
     const hit = tool === 'select' ? clipHit(e.clientX, e.clientY) : null;
-    $('clips').style.cursor = hit && trimEdgeAt(hit.localX, hit.width) ? 'ew-resize' : '';
+    $('clips').style.cursor = hit && !e.altKey && trimEdgeAt(hit.localX, hit.width) ? 'ew-resize' : '';
     return;
   }
   const dx = e.clientX - drag.startX;
-  const trackDelta = drag.kind === 'move' ? rowAtClientY(e.clientY) - drag.startRow : 0;
-  if (!drag.active && Math.abs(dx) < DRAG_THRESHOLD && trackDelta === 0) return;
+  const target = drag.kind === 'move' ? dropTargetAt(e.clientY) : null;
+  const newTrackAt = target?.newTrackAt ?? null;
+  const trackDelta = target && newTrackAt == null ? target.trackIndex - drag.startRow : 0;
+  if (!drag.active && Math.abs(dx) < DRAG_THRESHOLD && trackDelta === 0 && newTrackAt == null) return;
   drag.active = true;
   const deltaFrames = Math.round(dx / pxPerFrame);
-  if (deltaFrames === drag.deltaFrames && trackDelta === drag.trackDelta) return;
+  if (deltaFrames === drag.deltaFrames && trackDelta === drag.trackDelta && newTrackAt === drag.newTrackAt) return;
   drag.deltaFrames = deltaFrames;
   drag.trackDelta = trackDelta;
+  drag.newTrackAt = newTrackAt;
   requestPreview();
 });
 
-$('clips').addEventListener('pointerup', () => {
+$('clips').addEventListener('pointerup', (e) => {
+  if (endEditingPointer(e)) return;
   const finished = drag;
   drag = null;
   previewTimeline = null;
-  if (finished?.active && ((finished.appliedDelta ?? finished.deltaFrames) !== 0 || finished.trackDelta !== 0)) {
-    runEdit(dragRequest(finished, false));
+  if (finished?.active && ((finished.appliedDelta ?? finished.deltaFrames) !== 0 || finished.trackDelta !== 0 || finished.newTrackAt != null)) {
+    runEdit(dragRequest(finished, false)).then((response) => {
+      if (finished.duplicate && response?.clipIds?.length) { selection = new Set(response.clipIds); drawTimeline(); }
+    });
   } else {
     drawTimeline();
   }
@@ -1026,9 +1037,12 @@ function dragRequest(d, preview) {
   const snap = preview
     ? { pixelsPerFrame: pxPerFrame, playheadFrame: frame, snappedTo: d.snap?.snappedTo ?? null, probeOffset: d.snap?.probeOffset ?? 0 }
     : undefined;
-  return d.kind === 'trim'
-    ? { command: 'trim', clipId: d.leadId, edge: d.edge, deltaFrames, preview, snap }
-    : { command: 'move', clipIds: d.clipIds, leadClipId: d.leadId, deltaFrames, trackDelta: d.trackDelta, preview, snap };
+  if (d.kind === 'trim') return { command: d.ripple ? 'rippleTrim' : 'trim', clipId: d.leadId, edge: d.edge, deltaFrames, preview, snap };
+  if (d.duplicate || d.newTrackAt != null) {
+    return { command: 'moveClips', clipIds: d.clipIds, leadClipId: d.leadId, deltaFrames, trackDelta: d.trackDelta,
+             newTrackAt: d.newTrackAt ?? undefined, duplicate: d.duplicate, preview, snap };
+  }
+  return { command: 'move', clipIds: d.clipIds, leadClipId: d.leadId, deltaFrames, trackDelta: d.trackDelta, preview, snap };
 }
 
 async function requestPreview() {
@@ -1099,6 +1113,7 @@ document.addEventListener('keydown', (e) => {
   if (!timeline || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
   if (e.key === 'Escape' && cancelDrag()) { e.preventDefault(); return; }
   if (handleMarkerKey(e)) return;
+  if (handleEditingKey(e)) return;
   const command = e.metaKey || e.ctrlKey;
   const key = e.key.toLowerCase();
   if (command && key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -1106,8 +1121,6 @@ document.addEventListener('keydown', (e) => {
   if (command && key === 's') { e.preventDefault(); save(); return; }
   if (command && key === 'k') { e.preventDefault(); splitAtPlayhead(); return; }
   if (!command && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); deleteSelection(); return; }
-  if (!command && key === 'a') { setTool('select'); return; }
-  if (!command && key === 'b') { setTool('razor'); return; }
   const last = Math.max(0, timeline.durationFrames - 1);
   const step = e.shiftKey ? 10 : 1;
   const move = (f) => { e.preventDefault(); stop(); requestFrame(f); keepPlayheadVisible(); };
@@ -1132,7 +1145,9 @@ function setTool(name) {
   tool = name;
   $('toolSelect').classList.toggle('active', name === 'select');
   $('toolRazor').classList.toggle('active', name === 'razor');
+  $('toolTrim').classList.toggle('active', name === 'trim');
   $('clips').classList.toggle('razor', name === 'razor');
+  $('clips').classList.toggle('trim-tool', name === 'trim');
 }
 
 function updateEditState(state) {

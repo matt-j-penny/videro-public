@@ -1,0 +1,14 @@
+/* Timeline editing: context menus, inline renames and drag cursors. */
+
+.context-menu { position: fixed; top: 0; left: 0; z-index: 30; }
+.menu-item:disabled { color: var(--text-muted); }
+.menu-item:disabled:hover { background: none; }
+.menu-separator { height: 1px; margin: var(--spacing-xs) var(--spacing-sm); background: var(--border-primary); }
+
+.inline-rename { position: fixed; z-index: 25; height: var(--field-min-height); }
+
+
+#clips.trim-tool { cursor: ew-resize; }
+#clips.slipping, #trackHeaders.reordering { cursor: grabbing; }
+#trackHeaders.resizing { cursor: ns-resize; }
+.tab[draggable="true"] { cursor: default; }

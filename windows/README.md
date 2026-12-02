@@ -31,13 +31,21 @@ cd windows && npm install && npx tauri dev --release
 
 | Action | Keys |
 |---|---|
-| Select a clip and its linked clips | Click; Shift-click to add |
-| Move clips (with their linked clips) | Drag a clip; drag up or down to change track |
-| Trim | Drag a clip's left or right edge |
-| Cancel a drag | Escape |
+| Select a clip and its linked clips | Click; Shift-click to add or remove; Ctrl-click for the clip alone; drag in empty space for a marquee |
+| Select all / select forward | Ctrl+A / A on the track, Shift+A on all tracks |
+| Move clips (with their linked clips) | Drag a clip; drag up or down to change track, or between tracks, above the top one or below the last to drop on a new track |
+| Duplicate clips | Alt-drag |
+| Trim / ripple trim | Drag a clip's left or right edge / Shift-drag it |
+| Pointer / razor / trim tool | V / C / T (razor: click a clip to split it there) |
+| Slip / roll (trim tool) | Drag a clip's body / drag the cut between two touching clips |
+| Trim start / end to playhead | Q or [ / W or ] |
+| Cancel a drag; clear selection and range | Escape |
 | Split selected clips at the playhead | Ctrl+K |
-| Razor / select tool | B / A (razor: click a clip to split it there) |
-| Delete selected clips | Delete or Backspace |
+| Delete / ripple delete selected clips | Delete or Backspace / Shift+Backspace (Shift+Backspace on a clicked gap closes it) |
+| Copy / cut / paste | Ctrl+C / Ctrl+X / Ctrl+V (pastes at the playhead; the right-click Paste lands under the pointer) |
+| Mark range in / out | I / O, or Shift-drag on the ruler; drag a range edge to adjust it |
+| Lift / ripple delete the range | Backspace / Shift+Backspace |
+| Next / previous timeline tab | Tab / Shift+Tab |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y |
 | Save | Ctrl+S |
 | Add a marker at the playhead and open its editor | M, or the flag button |
@@ -47,6 +55,8 @@ cd windows && npm install && npx tauri dev --release
 | Delete selected markers | Delete or Backspace |
 
 The flag button's menu holds Ripple Timeline Markers, which agent ripple edits follow. The wand button sends open markers with comments to the agent in a new chat and fills in as the agent sets each one to review.
+
+Track headers: click the eye or speaker to hide or mute, the link to toggle sync lock; drag the grip to reorder (video stays above audio), drag a row's bottom edge to resize, double-click the name to rename; right-click for Add Video/Audio Track, Delete Track and Select All Clips on Track. Timeline tabs: + makes a new timeline; double-click renames; right-click for Duplicate, Close Tab, Close Other Tabs, nesting that timeline into the one in front at the playhead, and Delete Timeline; drag a tab onto the tracks to nest it there; the … menu shows or closes all tabs. Right-click clips for Select Forward, Cut, Copy, Paste, Link, Unlink, Create Nested Timeline, Open Timeline (or double-click a nested clip), Ripple Delete and Delete. Speed is in the inspector's Playback group (0.25×–4×, later clips ripple). Roll at a cut is a Windows addition; the Mac has no roll yet, and on the Mac a range has no lift or ripple delete.
 
 Select clips to edit their position, opacity and volume in the inspector; type a value and press Enter (Escape reverts). Animated properties, shown in orange, get a keyframe at the playhead, as on the Mac.
 

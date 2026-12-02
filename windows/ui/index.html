@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="agent.css">
 <link rel="stylesheet" href="preferences.css">
 <link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="timeline-editing.css">
 </head>
 <body>
 
@@ -173,6 +174,14 @@
           </div>
         </div>
       </div>
+      <div class="group" id="playbackGroup">
+        <div class="group-header"><span class="chevron" data-icon="chevronDown"></span>Playback</div>
+        <div class="group-body">
+          <div class="row"><span class="row-label">Speed</span>
+            <label class="number-field"><input id="propSpeed" inputmode="decimal" spellcheck="false"><span>x</span></label>
+          </div>
+        </div>
+      </div>
       <div class="group" id="levelsGroup">
         <div class="group-header"><span class="chevron" data-icon="chevronDown"></span>Levels</div>
         <div class="group-body">
@@ -195,9 +204,9 @@
 
   <section class="card" id="timelineCard">
     <div class="timeline-tabs">
-      <button class="icon-button dim" disabled data-icon="ellipsis"></button>
+      <button class="icon-button dim" id="timelineTabsMenu" data-icon="ellipsis" title="More"></button>
       <div class="tab-strip" id="timelineTabs"></div>
-      <button class="icon-button small dim" disabled data-icon="plus"></button>
+      <button class="icon-button small dim" id="newTimelineButton" data-icon="plus" title="New timeline"></button>
     </div>
     <div class="toolbar">
       <button class="tool active" data-icon="filmStack" title="Timeline tabs"></button>
@@ -205,13 +214,13 @@
       <button class="tool" id="undoButton" disabled data-icon="undo" title="Undo"></button>
       <button class="tool" id="redoButton" disabled data-icon="redo" title="Redo"></button>
       <i class="separator"></i>
-      <button class="tool active" id="toolSelect" data-icon="pointer" title="Select (A)"></button>
-      <button class="tool" id="toolRazor" data-icon="scissors" title="Razor (B)"></button>
-      <button class="tool" disabled data-icon="arrowsLeftRight"></button>
+      <button class="tool active" id="toolSelect" data-icon="pointer" title="Pointer (V)"></button>
+      <button class="tool" id="toolRazor" data-icon="scissors" title="Razor (C)"></button>
+      <button class="tool" id="toolTrim" data-icon="arrowsLeftRight" title="Trim (T)"></button>
       <i class="separator"></i>
-      <button class="tool" disabled data-icon="split"></button>
-      <button class="tool glyph mono" disabled>[</button>
-      <button class="tool glyph mono" disabled>]</button>
+      <button class="tool" id="splitButton" data-icon="split" title="Split at Playhead (Ctrl+K)"></button>
+      <button class="tool glyph mono" id="trimStartButton" title="Trim Start to Playhead (Q)">[</button>
+      <button class="tool glyph mono" id="trimEndButton" title="Trim End to Playhead (W)">]</button>
       <i class="separator"></i>
       <button class="tool glyph serif" disabled>T</button>
       <div class="tool-group" id="markerTool" title="Add Marker (M)">
@@ -331,6 +340,7 @@
 <script src="markers.js"></script>
 <script src="agent-render.js"></script>
 <script src="settings-agent.js"></script>
+<script src="timeline-editing.js"></script>
 <script src="agent.js"></script>
 <script src="templates.js"></script>
 <script src="project-settings.js"></script>

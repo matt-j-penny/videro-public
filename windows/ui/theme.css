@@ -95,6 +95,21 @@
   /* VoiceMarkerSettings.defaultHoldDelaySeconds */
   --marker-voice-hold-delay: 300ms;
 
+  /* Timeline editing: TimelineView range, gap, marquee and new-track drop styling (AppTheme.Opacity hint/soft/prominent). */
+  --timeline-range-fill: rgba(255, 255, 255, 0.06);
+  --timeline-range-ruler-fill: rgba(255, 255, 255, 0.10);
+  --timeline-range-edge: rgba(242, 153, 51, 0.80);
+  --timeline-gap-fill: rgba(255, 255, 255, 0.12);
+  --timeline-gap-stroke: rgba(255, 255, 255, 0.90);
+  --timeline-marquee-fill: rgba(255, 255, 255, 0.10);
+  --timeline-marquee-stroke: rgba(255, 255, 255, 0.60);
+  --timeline-insert-line: #ffd60a;
+  --timeline-insert-line-width: 2px;
+  /* Layout.insertThreshold and TrackSize.resizeHandleZone */
+  --timeline-insert-threshold: 10px;
+  --timeline-resize-zone: 6px;
+  --slip-two-up-background: rgba(0, 0, 0, 0.55);
+
   --panel-header-height: 30px;
   --toolbar-height: 36px;
   --panel-gap: 9px;
