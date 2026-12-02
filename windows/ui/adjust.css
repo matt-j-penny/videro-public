@@ -41,3 +41,16 @@
 .adjust-channels { align-self: start; }
 .adjust-curve { width: 100%; height: var(--curve-editor-height); touch-action: none; }
 .adjust-curve.hue { background: var(--hue-spectrum-gradient); }
+
+/* Video tab look rows (crop, blend, edges, masks). */
+.adjust-select { appearance: none; font: inherit; cursor: default; }
+.adjust-grow { flex: 1; }
+.adjust-crop .adjust-field { flex: 1; width: auto; min-width: 0; }
+.adjust-mask-strip { flex-wrap: wrap; gap: var(--spacing-xs); }
+.adjust-capsule {
+  min-height: var(--field-min-height); padding: 0 var(--spacing-sm-md); border: 0; border-radius: var(--field-min-height);
+  background: var(--capsule-fill); color: var(--text-primary); font: inherit; font-size: var(--font-sm); appearance: none;
+}
+.adjust-capsule:hover { background: var(--capsule-fill-hover); }
+.adjust-capsule.active { background: var(--accent-brand); }
+.adjust-capsule.disabled { opacity: var(--opacity-medium); }

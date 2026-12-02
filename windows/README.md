@@ -85,6 +85,14 @@ The Agent panel (the speech-bubble button) is the Mac's: chat tabs, history, sta
 - `videro-engine chat` and `videro-engine codex` run one Claude Code or Codex turn with the Mac's launch arguments and stream parsing, so the app can stop the CLI itself on Stop.
 - The MCP server listens on loopback only and refuses browser origins. If another app holds the port, chat refuses to start rather than reach that app. `VIDERO_MCP_PORT` moves the port for development beside the Mac app.
 
+## Color, effects and masks
+
+- Frames carry each layer's look, resolved by VideroCore (`Clip.look(at:)`): crop, the enabled effects in stored order with keyframes evaluated, masks, edge rounding and softness, and blend mode. `compositor.js` renders it with WebGL2 in the preview and export in the Mac's order (crop, effects, masks, edges, transform, opacity and blend), with the Mac's Metal kernels and Core Image's filter math ported to GLSL on Rec. 709 values. Without WebGL2 layers draw without their looks.
+- LUTs are parsed and stored by VideroCore (`CubeLUT`, `LUTStore`) and sampled tetrahedrally as on the Mac; curve and hue-curve tables, wheel coefficients and the white-balance matrix come from VideroCore too.
+- Temperature and tint use a Bradford adaptation that matches Core Image's matrix to within about 0.03; vibrance and noise reduction approximate Core Image's filters, whose exact curves aren't published.
+- The inspector's Adjust tab has the Mac's Basic Correction, Curves, Color Wheels, Hue Curves, LUTs and Effects sections, and the Video tab adds crop insets, blend mode, edge softness and rounding, and masks. Drags preview through the engine's live `adjust` and each release is one undo step through VideroCore's writers.
+- apply_color, apply_effect, set_masks and inspect_color are VideroCore's tools. inspect_color asks the editor window to render the frame with the clip's look (`render-look`) and measures it with VideroCore's scopes.
+
 ## Home, Settings and Help
 
 - The home screen lists the project registry (`project-registry.json` in the app data folder, VideroCore's registry rules) as cards with each package's `thumbnail.jpg` and when it was added: search, Select and Delete (to the Recycle Bin), and a right-click menu with Open, Show in File Explorer, Remove from Recents and Delete Project. Saving writes the preview frame as the package's `thumbnail.jpg`. New Project saves into `Documents\Videro`; Ctrl+N, Ctrl+O, Ctrl+I and Ctrl+E work as on the Mac.
@@ -134,11 +142,12 @@ VIDERO_PARAKEET_MODEL_DIR=<model folder> VIDERO_SPEECH_CLIP=<clip> cargo test --
 
 - Ripple trim, slip, duplicate-on-drag and moving to a new track.
 - Trimming or moving multicam clips.
-- Nested timelines, Lottie and subtitles in the preview; effects, crop, masks, blend modes and text animation.
+- Nested timelines, Lottie and subtitles in the preview; text animation.
+- On-canvas crop and mask handles, crop aspect presets, chroma key color sampling, and the histograms behind the curve editors.
 - Audio for speed-changed and nested clips.
 - Scale, rotation and keyframe editing in the inspector.
 - Export settings, HDR export, and export faster than about 6 frames per second at 1080p.
-- Agent tools not yet shared: color, effects, masks, speed ramps, export, multicam, sync, organizing media, beat detection, and inspect_media, inspect_timeline and capture_frame images.
+- Agent tools not yet shared: speed ramps, export, multicam, sync, organizing media, beat detection, and inspect_media, inspect_timeline and capture_frame images.
 - In the agent panel: @mentions of media, clips and ranges (the engine's `mediaMentions`, `clipMentions` and `rangeMention` are ready), edit highlights, editing profiles, skills management, and reopening the tabs that were open at the last close.
 - add_captions from a subtitle file, a forced language, or censored profanity.
 - remove_words cuts are not yet nudged into quiet audio as on the Mac, so edges can land a frame or two differently.

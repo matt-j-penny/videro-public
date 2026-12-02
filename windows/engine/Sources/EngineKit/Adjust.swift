@@ -111,6 +111,14 @@ public struct AdjustReply: Encodable, Sendable {
     /// adjustLayout: the color wheel face, `wheelImageEdge`² RGBA8 base64.
     public var wheelImage: String?
     public var wheelImageEdge: Int?
+    public var blendModes: [NamedValue]?
+    public var maskShapes: [NamedValue]?
+    public var maskFields: [EffectSpecReply.Param]?
+}
+
+public struct NamedValue: Encodable, Sendable {
+    public var id: String
+    public var displayName: String
 }
 
 extension AdjustReply {
@@ -143,7 +151,10 @@ extension Engine {
                 maskEffectIds: AdjustLayout.maskEffects.map(\.id),
                 curveTableWidth: CurveTables.width,
                 wheelImage: Self.wheelImage(edge: Self.wheelImageEdge),
-                wheelImageEdge: Self.wheelImageEdge
+                wheelImageEdge: Self.wheelImageEdge,
+                blendModes: BlendMode.allCases.map { NamedValue(id: $0.rawValue, displayName: $0.displayName) },
+                maskShapes: ClipMask.Shape.allCases.map { NamedValue(id: $0.rawValue, displayName: $0.displayName) },
+                maskFields: Self.maskFields
             )
         case "lut":
             guard let path = request.path, let lut = CubeLUT.load(path: path) else {
@@ -359,6 +370,17 @@ extension Engine {
         }
     }
 
+    /// The numeric mask fields `updateMask` takes, with the ranges it accepts, as the Mac's MasksSection shows them.
+    static let maskFields: [EffectSpecReply.Param] = [
+        .init(key: "centerX", label: "X", min: 0, max: 1, defaultValue: 0.5, unit: ""),
+        .init(key: "centerY", label: "Y", min: 0, max: 1, defaultValue: 0.5, unit: ""),
+        .init(key: "width", label: "Width", min: 0.01, max: 2, defaultValue: 0.5, unit: ""),
+        .init(key: "height", label: "Height", min: 0.01, max: 2, defaultValue: 0.5, unit: ""),
+        .init(key: "rotation", label: "Rotation", min: -180, max: 180, defaultValue: 0, unit: "°"),
+        .init(key: "feather", label: "Feather", min: ClipMask.featherRange.lowerBound, max: ClipMask.featherRange.upperBound, defaultValue: 0, unit: ""),
+        .init(key: "expansion", label: "Expand", min: ClipMask.expansionRange.lowerBound, max: ClipMask.expansionRange.upperBound, defaultValue: 0, unit: ""),
+    ]
+
     private static func updateMask(_ mask: inout ClipMask, _ change: LookChange) throws {
         switch change.kind {
         case .updateMask:
@@ -367,14 +389,20 @@ extension Engine {
                 case "enabled": mask.enabled = value != 0
                 case "inverted": mask.inverted = value != 0
                 case "cutOut": mask.removesBackground = value != 0
-                case "centerX": mask.seed.geometry.centerX = try number(value, in: 0...1, key)
-                case "centerY": mask.seed.geometry.centerY = try number(value, in: 0...1, key)
-                case "width": mask.seed.geometry.width = try number(value, in: 0.01...2, key)
-                case "height": mask.seed.geometry.height = try number(value, in: 0.01...2, key)
-                case "rotation": mask.seed.geometry.rotation = try number(value, in: -180...180, key)
-                case "feather": mask.feather = try number(value, in: ClipMask.featherRange, key)
-                case "expansion": mask.expansion = try number(value, in: ClipMask.expansionRange, key)
-                default: throw EngineError(code: "invalid_value", message: "Unknown mask field \(key)")
+                default:
+                    guard let field = maskFields.first(where: { $0.key == key }) else {
+                        throw EngineError(code: "invalid_value", message: "Unknown mask field \(key)")
+                    }
+                    let value = try number(value, in: field.min...field.max, key)
+                    switch key {
+                    case "centerX": mask.seed.geometry.centerX = value
+                    case "centerY": mask.seed.geometry.centerY = value
+                    case "width": mask.seed.geometry.width = value
+                    case "height": mask.seed.geometry.height = value
+                    case "rotation": mask.seed.geometry.rotation = value
+                    case "feather": mask.feather = value
+                    default: mask.expansion = value
+                    }
                 }
             }
         case .addMaskEffect:

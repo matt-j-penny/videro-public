@@ -20,15 +20,19 @@ function liveAdjust(change) {
   }).catch((error) => toast(error.message, true));
 }
 
+/// Commits `change` as one undo step; resolves to the engine's response, or null when it failed.
 function commitAdjust(change) {
   const seq = ++liveSeq, clipIds = adjustUI.clipIds;
-  adjustQueue = adjustQueue.then(async () => {
+  const done = adjustQueue.then(async () => {
     const response = await runEdit({ command: 'adjust', clipIds, frame, change });
-    if (response) return;
+    if (response) return response;
     await engine({ command: 'adjustCancel', clipIds }).catch(() => {});
     if (seq === liveSeq) refreshAdjust();
     requestFrame(frame);
+    return null;
   });
+  adjustQueue = done;
+  return done;
 }
 
 /// Drops a drag's live look when the pointer is taken away before it commits.
@@ -47,6 +51,8 @@ async function loadAdjustLayout() {
   adjustUI.layout = layout;
   for (const spec of layout.effects) adjustUI.specs[spec.id] = spec;
   buildAdjustTab();
+  buildVideoLook();
+  showVideoLook();
 }
 
 // MARK: Tab
@@ -59,7 +65,8 @@ function syncAdjust(clips) {
   $('clipInspector').classList.toggle('adjusting', showing);
   $('adjustInspector').hidden = !showing;
   adjustUI.clipIds = visual.map((c) => c.id);
-  if (showing) refreshAdjust();
+  showVideoLook();
+  if (visual.length) refreshAdjust();
 }
 
 for (const tab of $('inspectorTabs').children) {
@@ -182,7 +189,8 @@ function buildSubgroup(body, group) {
   }
 }
 
-/// A slider and its number field. `read(looks)` gives each clip's value; `send(value, live)` edits.
+/// A slider and, unless `withField` is false, its number field. `read(looks)` gives each clip's value;
+/// `send(value, live)` edits.
 function buildSlider(row, spec, gradientClass, read, send, withField = true) {
   const slider = element('input', `adjust-slider ${gradientClass}`);
   slider.type = 'range';
@@ -191,35 +199,39 @@ function buildSlider(row, spec, gradientClass, read, send, withField = true) {
   slider.addEventListener('change', () => { delete slider.dataset.dragging; send(Number(slider.value), false); });
   slider.addEventListener('dblclick', () => send(spec.defaultValue, false));
   row.append(slider);
-  const digits = spec.max - spec.min <= 20 ? 2 : 0;
-  let field = null;
-  if (withField) {
-    const label = element('label', 'number-field adjust-field');
-    field = element('input');
-    field.spellcheck = false;
-    label.append(field);
-    if (spec.unit) label.append(element('span', null, spec.unit));
-    row.append(label);
-    field.addEventListener('focus', () => field.select());
-    field.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') field.blur();
-      if (e.key === 'Escape') { field.value = field.dataset.shown; field.blur(); }
-    });
-    field.addEventListener('change', () => {
-      const typed = Number(field.value.trim());
-      if (field.value.trim() === '' || !Number.isFinite(typed)) { field.value = field.dataset.shown; return; }
-      send(Math.min(spec.max, Math.max(spec.min, typed)), false);
-    });
-  }
+  const field = withField ? buildNumberField(row, spec, send) : null;
   adjustUI.updaters.push((looks) => {
     const values = read(looks);
     if (!values.length) return;
     if (!slider.dataset.dragging) slider.value = values[0];
-    if (!field) return;
-    const shown = values.map((v) => v.toFixed(digits));
-    field.dataset.shown = shown.every((v) => v === shown[0]) ? shown[0] : '—';
-    if (document.activeElement !== field) field.value = field.dataset.shown;
+    field?.(values);
   });
+}
+
+/// A number field showing values times `spec.scale`; returns its update, which takes each clip's value.
+function buildNumberField(row, spec, send) {
+  const scale = spec.scale ?? 1, digits = (spec.max - spec.min) * scale <= 20 ? 2 : 0;
+  const label = element('label', 'number-field adjust-field');
+  const field = element('input');
+  field.spellcheck = false;
+  label.append(field);
+  if (spec.unit) label.append(element('span', null, spec.unit));
+  row.append(label);
+  field.addEventListener('focus', () => field.select());
+  field.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') field.blur();
+    if (e.key === 'Escape') { field.value = field.dataset.shown; field.blur(); }
+  });
+  field.addEventListener('change', () => {
+    const typed = Number(field.value.trim());
+    if (field.value.trim() === '' || !Number.isFinite(typed)) { field.value = field.dataset.shown; return; }
+    send(Math.min(spec.max, Math.max(spec.min, typed / scale)), false);
+  });
+  return (values) => {
+    const shown = values.map((v) => (v * scale).toFixed(digits));
+    field.dataset.shown = shown.every((v) => v === shown[0]) ? (shown[0] ?? '') : '—';
+    if (document.activeElement !== field) field.value = field.dataset.shown;
+  };
 }
 
 function buildInvert(body) {

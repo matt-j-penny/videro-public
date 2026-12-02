@@ -82,6 +82,19 @@ struct AdjustTests {
         #expect(f.look()?.effects.isEmpty == true)
     }
 
+    @Test func maskFieldsAreValidatedByTheRangesTheLayoutReports() throws {
+        var f = try Fixture()
+        defer { f.remove() }
+        let added = f.adjust(["kind": "addMask", "actionName": "Add Mask", "shape": "ellipse"])
+        let maskId = try #require(added.adjust?.maskId)
+        let width = try #require(Engine.maskFields.first { $0.key == "width" })
+        let refused = f.adjust(["kind": "updateMask", "actionName": "Change Mask", "maskId": maskId, "values": ["width": width.max + 1]])
+        #expect(refused.error == "invalid_value")
+        let changed = f.adjust(["kind": "updateMask", "actionName": "Change Mask", "maskId": maskId, "values": ["width": width.max, "cutOut": 1]])
+        #expect(changed.changed == true)
+        #expect(f.look()?.masks.first?.geometry.width == width.max)
+    }
+
     @Test func outOfRangeValuesAreRefusedBeforeAnyChange() throws {
         var f = try Fixture()
         defer { f.remove() }
