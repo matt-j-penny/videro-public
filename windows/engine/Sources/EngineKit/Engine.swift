@@ -187,10 +187,7 @@ public struct Engine {
                 }
                 return EngineResponse(id: request.id, ok: true, audioPlan: try audioPlan(timelineId: timelineId))
             case "applyTimelineSettings":
-                guard let timelineId = request.timelineId, let fps = request.fps, let width = request.width, let height = request.height else {
-                    throw EngineError(code: "invalid_request", message: "applyTimelineSettings requires timelineId, fps, width and height")
-                }
-                return try applyTimelineSettings(timelineId: timelineId, fps: fps, width: width, height: height, requestId: request.id)
+                return try applyTimelineSettings(request)
             case "timecodes":
                 guard let fps = request.fps, fps > 0, let frames = request.frames, frames.count <= 10_000 else {
                     throw EngineError(code: "invalid_request", message: "timecodes requires fps > 0 and at most 10000 frames")

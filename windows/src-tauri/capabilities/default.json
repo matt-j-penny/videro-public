@@ -1,5 +1,8 @@
 {
   "identifier": "default",
-  "windows": ["main"],
-  "permissions": ["core:default", "core:window:allow-destroy", "dialog:allow-open", "dialog:allow-ask", "dialog:allow-save"]
+  "windows": ["main", "settings", "help", "onboarding"],
+  "permissions": [
+    "core:default", "core:window:allow-destroy", "core:window:allow-close", "dialog:allow-open", "dialog:allow-ask", "dialog:allow-save",
+    "dialog:allow-message", "notification:default"
+  ]
 }

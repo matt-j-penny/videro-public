@@ -20,7 +20,10 @@ ureq = "2.12"
 rustybuzz = "0.20.1"
 fontdb = "0.24.0"
 percent-encoding = "2"
-keyring = { version = "3", features = ["apple-native", "windows-native"] }
+tauri-plugin-opener = "2"
+tauri-plugin-notification = "2"
+keyring = { version = "3", features = ["windows-native", "apple-native"] }
+trash = "5"
 
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }

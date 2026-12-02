@@ -6,7 +6,10 @@ mod audio_analysis;
 mod decoder;
 mod engine;
 mod export;
+mod home;
+mod profiles_skills;
 mod samples;
+mod settings;
 mod templates;
 mod text_measure;
 mod transcribe;
@@ -224,6 +227,21 @@ fn transcription_model_cancel(transcriber: State<'_, transcribe::Transcriber>) {
     transcriber.cancel_install();
 }
 
+#[tauri::command(async)]
+fn transcription_model_remove(app: AppHandle, transcriber: State<'_, transcribe::Transcriber>) -> Result<transcribe::ModelStatus, String> {
+    let dir = transcription_model_dir(&app)?;
+    transcriber.remove(&dir)?;
+    let status = transcriber.status(&dir);
+    let _ = app.emit("transcription-model-progress", &status);
+    Ok(status)
+}
+
+/// The MCP server's address, for the Help window's connection instructions.
+#[tauri::command]
+fn mcp_endpoint() -> String {
+    format!("http://127.0.0.1:{}/mcp", agent::mcp_port())
+}
+
 /// Writes the transcript JSON to `out_path`. Without a range the whole file is transcribed.
 #[tauri::command]
 async fn transcribe_media(
@@ -294,6 +312,9 @@ fn main() {
     ffmpeg::init().expect("failed to initialize ffmpeg");
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
+        .manage(settings::Settings::default())
         .register_asynchronous_uri_scheme_protocol(templates::SCHEME, |ctx, request, responder| {
             let app = ctx.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
@@ -336,7 +357,15 @@ fn main() {
             transcription_model_status, transcription_model_install, transcription_model_cancel, transcribe_media,
             transcribe_media_cancel, transcribe_voice_note, templates_catalog, agent::agent_view, agent::agent_status,
             agent::agent_send, agent::agent_cancel, agent::agent_set_api_key, agent::agent_connect, agent::agent_connect_cancel,
-            agent::agent_open_link
+            agent::agent_open_link,
+            transcription_model_remove, mcp_endpoint, home::home_catalog, home::home_projects, home::home_register_project,
+            home::home_remove_projects, home::home_delete_projects, home::home_reveal, home::home_thumbnail,
+            home::home_write_thumbnail, home::home_default_folder, home::open_external, home::samples_list, home::sample_open,
+            settings::settings_get, settings::settings_set, settings::open_window, settings::onboarding_needed, settings::deepgram_key_status,
+            settings::deepgram_key_save, settings::deepgram_key_remove, settings::storage_usage, settings::storage_clear_cache,
+            profiles_skills::profiles_list, profiles_skills::profile_save, profiles_skills::profile_duplicate,
+            profiles_skills::profile_delete, profiles_skills::profile_import_sound_effects, profiles_skills::skills_list,
+            profiles_skills::skill_save, profiles_skills::skill_delete, profiles_skills::skills_open_folder
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Videro");

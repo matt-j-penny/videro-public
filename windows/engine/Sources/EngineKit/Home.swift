@@ -154,6 +154,8 @@ public struct HomeCatalog: Encodable, Sendable {
     public var registryFilename: String
     public var thumbnailFilename: String
     public var skillLimits: [String: Int]
+    public var cutHandleRange: [Int]
+    public var minimumPauseRange: [Double]
 
     static let current = HomeCatalog(
         aspectPresets: AspectPreset.allCases.map { Aspect(label: $0.label, width: $0.width, height: $0.height) },
@@ -188,7 +190,9 @@ public struct HomeCatalog: Encodable, Sendable {
             "name": Skill.Limits.maximumNameLength,
             "description": Skill.Limits.maximumDescriptionLength,
             "instructions": Skill.Limits.maximumInstructionsLength,
-        ]
+        ],
+        cutHandleRange: [CutHandles.range.lowerBound, CutHandles.range.upperBound],
+        minimumPauseRange: [SilenceRemovalSettings.minimumPauseRange.lowerBound, SilenceRemovalSettings.minimumPauseRange.upperBound]
     )
 }
 

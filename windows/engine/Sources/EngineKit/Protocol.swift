@@ -21,9 +21,11 @@ public struct EngineRequest: Decodable, Sendable {
     /// Trim and move: snap the dragged edges to clip edges, markers and the playhead.
     public var snap: SnapRequest?
     public var fps: Int?
-    /// applyTimelineSettings: the canvas size.
+    /// applyTimelineSettings: a canvas size, a quality preset label, or an aspect ratio such as "3:2".
     public var width: Int?
     public var height: Int?
+    public var quality: String?
+    public var aspectRatio: String?
     public var frames: [Int]?
     public var clips: [ClipFrames]?
     public var items: [ImportItem]?
@@ -135,6 +137,8 @@ public struct EngineResponse: Encodable, Sendable {
     public var markerRequests: MarkerRequests?
     /// markerRequestProgress: share of the run's markers no longer open.
     public var progress: Double?
+    /// applyTimelineSettings: the canvas made, or that a preview would make.
+    public var canvas: CanvasSettings?
 
     static func failure(_ id: Int?, _ error: EngineError) -> EngineResponse {
         EngineResponse(id: id, ok: false, error: error.code, message: error.message)

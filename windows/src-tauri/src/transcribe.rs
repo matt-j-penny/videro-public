@@ -182,6 +182,56 @@ impl Transcriber {
             cancel.store(true, Ordering::Relaxed);
         }
     }
+
+    /// Deletes the installed model once no transcription holds it; refused while it downloads.
+    pub fn remove(&self, dir: &Path) -> Result<(), String> {
+        if matches!(*self.install.lock().unwrap(), Install::Running { .. }) {
+            return Err("install_in_progress".into());
+        }
+        self.cancel_transcriptions();
+        let mut recognizer = self.recognizer.lock().unwrap();
+        *recognizer = None;
+        *self.install.lock().unwrap() = Install::Idle;
+        match fs::remove_dir_all(dir) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(format!("remove_failed: {e}")),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// The file's first audio stream as 16 kHz mono 16-bit WAV, the upload Deepgram gets as on the Mac.
+pub fn wav_16k_mono(media: &str) -> Result<Vec<u8>, String> {
+    let mut reader = crate::audio::SegmentReader::open(media, 0.0, Some(SAMPLE_RATE as u32)).map_err(|error| match error {
+        ffmpeg::Error::StreamNotFound => format!("no_audio: {media} has no audio track"),
+        error => format!("unreadable_media: {media}: {error}"),
+    })?;
+    let mut pcm = Vec::new();
+    loop {
+        let samples = reader.read(SAMPLE_RATE as usize);
+        for (left, right) in &samples {
+            let mono = ((left + right) * 0.5).clamp(-1.0, 1.0);
+            pcm.extend_from_slice(&((mono * 32767.0).round() as i16).to_le_bytes());
+        }
+        if samples.len() < SAMPLE_RATE as usize {
+            break;
+        }
+    }
+    let rate = SAMPLE_RATE as u32;
+    let mut wav = Vec::with_capacity(44 + pcm.len());
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + pcm.len() as u32).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&rate.to_le_bytes());
+    wav.extend_from_slice(&(rate * 2).to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&(pcm.len() as u32).to_le_bytes());
+    wav.extend_from_slice(&pcm);
+    Ok(wav)
 }
 
 fn is_installed(dir: &Path) -> bool {
@@ -652,6 +702,38 @@ mod tests {
         let recognizer = transcriber.recognizer.lock().unwrap();
         let cancelled = transcribe(recognizer.as_ref().unwrap(), &dir.join(VAD_FILE), &clip, None, &AtomicBool::new(true));
         assert_eq!(cancelled.unwrap_err(), "cancelled");
+    }
+
+    #[test]
+    fn deepgram_uploads_are_16k_mono_wav_of_the_whole_file() {
+        ffmpeg::init().unwrap();
+        let dir = temp_dir("videro-wav");
+        let clip = dir.join("tone.m4a");
+        let made = std::process::Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1.5", "-ac", "2"])
+            .arg(&clip)
+            .status()
+            .expect("ffmpeg CLI is needed");
+        assert!(made.success());
+        let wav = wav_16k_mono(clip.to_str().unwrap()).unwrap();
+        let missing = wav_16k_mono(dir.join("none.m4a").to_str().unwrap());
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(&wav[..4], b"RIFF");
+        assert_eq!(u32::from_le_bytes(wav[24..28].try_into().unwrap()), 16_000);
+        assert_eq!(u16::from_le_bytes(wav[22..24].try_into().unwrap()), 1);
+        let seconds = (wav.len() - 44) as f64 / 32_000.0;
+        assert!((seconds - 1.5).abs() < 0.1, "{seconds}");
+        assert!(missing.unwrap_err().starts_with("unreadable_media"));
+    }
+
+    #[test]
+    fn removing_the_model_deletes_its_folder_and_tolerates_a_missing_one() {
+        let dir = temp_dir("videro-remove-model");
+        fs::write(dir.join("tokens.txt"), "x").unwrap();
+        let transcriber = Transcriber::default();
+        transcriber.remove(&dir).unwrap();
+        assert!(!dir.exists());
+        transcriber.remove(&dir).unwrap();
     }
 }
 

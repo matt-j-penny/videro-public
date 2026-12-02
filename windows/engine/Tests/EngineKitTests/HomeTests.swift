@@ -21,6 +21,21 @@ struct ProjectSettingsCommandTests {
                                                 "fps": 0, "width": 1080, "height": 1920]))
         #expect(refused.error == "invalid_request")
     }
+
+    @Test func qualityAndAspectKeepTheShortEdgeRulesAndPreviewsChangeNothing() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("settings-\(UUID().uuidString).videro")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var engine = Engine()
+        let line = { (fields: [String: Any]) in String(decoding: try! JSONSerialization.data(withJSONObject: fields), as: UTF8.self) }
+        let id = try #require(engine.handle(line: line(["id": 1, "command": "newProject", "path": url.path])).project?.timelines.first?.id)
+        let preview = engine.handle(line: line(["id": 2, "command": "applyTimelineSettings", "timelineId": id, "aspectRatio": "3:2", "preview": true]))
+        #expect(preview.canvas.map { [$0.width, $0.height] } == [1620, 1080] && preview.canvas?.aspectRatioLabel == "3:2")
+        #expect(preview.editState?.undoActionName == nil)
+        let fourK = engine.handle(line: line(["id": 3, "command": "applyTimelineSettings", "timelineId": id, "quality": "4K"]))
+        #expect(fourK.canvas.map { [$0.width, $0.height] } == [3840, 2160])
+        let bad = engine.handle(line: line(["id": 4, "command": "applyTimelineSettings", "timelineId": id, "aspectRatio": "wide"]))
+        #expect(bad.error == "invalid_aspect_ratio")
+    }
 }
 
 @Suite("Home and Settings requests")

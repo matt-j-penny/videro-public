@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Videro's MCP port, the same as the Mac app's; VIDERO_MCP_PORT moves it for development beside the Mac app.
-fn mcp_port() -> u16 {
+pub fn mcp_port() -> u16 {
     std::env::var("VIDERO_MCP_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(19789)
 }
 
@@ -232,7 +232,9 @@ pub fn call_tool<R: Runtime>(app: &AppHandle<R>, name: &str, arguments: &Value) 
 fn transcribe_jobs<R: Runtime>(app: &AppHandle<R>, jobs: &Value) -> Result<(), String> {
     let model = transcribe::model_dir(&app.path().app_data_dir().map_err(|e| e.to_string())?);
     let transcriber = app.state::<transcribe::Transcriber>();
-    if !matches!(transcriber.status(&model), transcribe::ModelStatus::Installed) {
+    let deepgram = crate::settings::deepgram_key();
+    let installed = matches!(transcriber.status(&model), transcribe::ModelStatus::Installed);
+    if deepgram.is_none() && !installed {
         let _ = app.emit("agent-needs-speech-model", ());
         return Err("Transcription needs Videro's on-device speech model, which isn't downloaded. Ask the user to download it from the Agent panel, then try again.".into());
     }
@@ -240,6 +242,17 @@ fn transcribe_jobs<R: Runtime>(app: &AppHandle<R>, jobs: &Value) -> Result<(), S
         let (Some(path), Some(out)) = (job["path"].as_str(), job["outPath"].as_str()) else { continue };
         let name = PathBuf::from(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let _ = app.emit("agent-transcribing", &name);
+        // Deepgram when a key is stored; on-device when it isn't or Deepgram fails, as on the Mac.
+        let via_deepgram = deepgram.as_deref().map(|key| crate::settings::deepgram_transcribe(key, path, &PathBuf::from(out)));
+        match via_deepgram {
+            Some(Ok(())) => continue,
+            Some(Err(e)) => eprintln!("deepgram failed for {name}, using on-device: {e}"),
+            None => {}
+        }
+        if !installed {
+            let _ = app.emit("agent-needs-speech-model", ());
+            return Err(format!("Deepgram couldn't transcribe {name}, and the on-device speech model isn't downloaded."));
+        }
         let transcript = transcriber.transcribe(&model, path, None).map_err(|e| format!("Couldn't transcribe {name}: {e}"))?;
         transcribe::write_transcript(&transcript, &PathBuf::from(out))?;
     }
