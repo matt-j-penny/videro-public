@@ -479,6 +479,9 @@ listen('agent-chat', ({ payload }) => {
 
 listen('agent-edit', ({ payload }) => applyEdit(payload));
 
+// A key or sign-in changed in the Settings window or the agent sheet.
+listen('agent-setup-changed', () => refreshAgentStatus());
+
 listen('agent-transcribing', ({ payload }) => {
   $('agentStatus').hidden = !payload;
   $('agentStatus').textContent = payload ? `Transcribing ${payload}…` : '';
@@ -558,7 +561,7 @@ $('agentModel').onchange = (e) => {
   e.target.value = agent.model;
   if (!picked) return;
   if ((picked.provider === 'claudeCode' || picked.provider === 'codex') && !isSignedIn(picked.provider)) {
-    openSubscriptionConnectSheet(picked.provider, () => selectModel(picked.id));
+    openSubscriptionConnectSheet(picked.provider, async () => { await refreshAgentStatus(); selectModel(picked.id); });
   } else {
     selectModel(picked.id);
   }
@@ -625,7 +628,7 @@ function handleAgentClick(e) {
     selectModel(target.dataset.useModel);
   } else if (target.dataset.connect) {
     const provider = target.dataset.connect;
-    connectSubscription(provider, () => selectModel(SUBSCRIPTION_MODELS[provider]));
+    connectSubscription(provider, async () => { await refreshAgentStatus(); selectModel(SUBSCRIPTION_MODELS[provider]); });
   } else if (target.dataset.connectCancel !== undefined) {
     invoke('agent_connect_cancel');
   } else if (target.dataset.link) {

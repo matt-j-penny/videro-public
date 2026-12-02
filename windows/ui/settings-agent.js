@@ -33,8 +33,31 @@ const API_KEY_COPY = {
   openAI: { title: 'OpenAI API Key', getKey: 'Get OpenAI API key', placeholder: 'sk-…', consoleURL: 'https://platform.openai.com/api-keys' },
 };
 
+// Runs in the editor window and in the Settings window, so it reads the agent setup itself.
+const agentSetup = { status: null, failure: null };
+const agentInvoke = window.__TAURI__.core.invoke;
+
+/// Reads the subscriptions, keys and MCP state, redraws the settings, and tells every window it changed.
+async function refreshAgentSetup() {
+  try {
+    agentSetup.status = await agentInvoke('agent_status');
+    agentSetup.failure = null;
+  } catch (error) {
+    agentSetup.failure = `Couldn’t read the agent setup: ${error.message ?? error}`;
+  }
+  renderAgentSettings();
+}
+
+/// After a key or sign-in changes, the agent panel in the editor window refreshes its model list.
+function announceAgentSetupChange() {
+  window.__TAURI__.event.emit('agent-setup-changed');
+}
+
 function openAgentLink(url) {
-  invoke('agent_open_link', { url }).catch((error) => toast(String(error), true));
+  agentInvoke('agent_open_link', { url }).catch((error) => {
+    agentSetup.failure = String(error);
+    renderAgentSettings();
+  });
 }
 
 // MARK: Subscription connector, shared by the panel, the settings and the connect sheet
@@ -64,7 +87,7 @@ async function connectSubscription(provider, onConnected) {
   notifyConnectChange();
   let failure = null, connected = false;
   try {
-    connected = await invoke('agent_connect', { provider });
+    connected = await agentInvoke('agent_connect', { provider });
     if (!connected) failure = 'signIn';
   } catch (error) {
     const text = String(error);
@@ -72,7 +95,8 @@ async function connectSubscription(provider, onConnected) {
     else if (text !== 'cancelled') failure = 'signIn';
   }
   Object.assign(connector, { provider: null, step: null, failure: failure && { provider, kind: failure } });
-  await refreshAgentStatus();
+  await refreshAgentSetup();
+  announceAgentSetupChange();
   if (connected) onConnected?.();
   notifyConnectChange();
 }
@@ -107,7 +131,7 @@ function openSubscriptionConnectSheet(provider, onConnected) {
 }
 
 function closeConnectSheet() {
-  if (connector.provider) invoke('agent_connect_cancel');
+  if (connector.provider) agentInvoke('agent_connect_cancel');
   connectSheetDone = null;
   $('subscriptionConnectSheet').hidden = true;
 }
@@ -133,7 +157,7 @@ $('subscriptionConnectBody').onclick = (e) => {
       done?.();
     });
   } else if (button.dataset.connectCancel !== undefined) {
-    invoke('agent_connect_cancel');
+    agentInvoke('agent_connect_cancel');
   } else if (button.dataset.link) {
     openAgentLink(button.dataset.link);
   }
@@ -151,7 +175,7 @@ function maskedKey(hint) {
 
 function apiKeyRowHTML(provider, view) {
   const copy = API_KEY_COPY[provider];
-  const hint = agent.status?.apiKeys?.[provider];
+  const hint = agentSetup.status?.apiKeys?.[provider];
   const hasKey = typeof hint === 'string';
   const draft = view.drafts[provider].trim();
   const trailing = view.saving.has(provider) ? '<span class="agent-tool-spinner"></span>'
@@ -173,7 +197,7 @@ function apiKeyRowHTML(provider, view) {
 
 function subscriptionRowHTML(provider) {
   const copy = CONNECT_COPY[provider];
-  const connected = Boolean(agent.status?.signedIn?.[provider]);
+  const connected = Boolean(agentSetup.status?.signedIn?.[provider]);
   return `<div class="settings-row">
     <span class="settings-row-title">${copy.rowTitle}</span>
     <div class="settings-status"><i class="status-dot${connected ? ' on' : ''}"></i><span>${connected ? copy.ready : copy.missing}</span></div>
@@ -183,8 +207,8 @@ function subscriptionRowHTML(provider) {
 
 function renderAgentSettingsView(view) {
   const focused = view.container.querySelector('.api-key-field:focus')?.dataset.keyInput;
-  const mcp = agent.status?.mcp;
-  view.container.innerHTML = `<div class="settings-section">
+  const mcp = agentSetup.status?.mcp;
+  view.container.innerHTML = `${agentSetup.failure ? `<div class="settings-failure">${escapeHTML(agentSetup.failure)}</div>` : ''}<div class="settings-section">
       <div class="settings-section-title">AI Chat</div>
       ${subscriptionRowHTML('claudeCode')}
       ${subscriptionRowHTML('codex')}
@@ -214,14 +238,14 @@ async function storeAPIKey(view, provider, key) {
   view.failures[provider] = null;
   renderAgentSettingsView(view);
   try {
-    await invoke('agent_set_api_key', { provider, key });
+    await agentInvoke('agent_set_api_key', { provider, key });
     view.drafts[provider] = '';
   } catch (error) {
     view.failures[provider] = String(error).replace(/^keystore_unavailable: /, 'Couldn’t reach the credential store: ');
   }
   view.saving.delete(provider);
-  await refreshAgentStatus();
-  renderAgentSettingsView(view);
+  await refreshAgentSetup();
+  announceAgentSetupChange();
 }
 
 /// Draws the agent settings into `container` and keeps them current; returns a function that unmounts them.
@@ -246,12 +270,12 @@ function mountAgentSettings(container) {
     else if (button.dataset.remove) storeAPIKey(view, button.dataset.remove, null);
     else if (button.dataset.link) openAgentLink(button.dataset.link);
     else if (button.dataset.connect) connectSubscription(button.dataset.connect);
-    else if (button.dataset.connectCancel !== undefined) invoke('agent_connect_cancel');
+    else if (button.dataset.connectCancel !== undefined) agentInvoke('agent_connect_cancel');
   });
   const render = () => renderAgentSettingsView(view);
   connectListeners.add(render);
   render();
-  refreshAgentStatus();
+  refreshAgentSetup();
   return () => {
     agentSettingsViews.delete(view);
     connectListeners.delete(render);

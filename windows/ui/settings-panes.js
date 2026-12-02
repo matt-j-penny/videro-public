@@ -113,15 +113,9 @@ export function appearancePane(body) {
 
 // MARK: Agent
 
-/// The Agent pane is its own module (API keys and model routes); it mounts here when the build has it.
-export async function agentPane(body) {
-  try {
-    const module = await import('./settings-agent.js');
-    return await module.mountAgentSettings(body);
-  } catch (error) {
-    console.error('agent settings', error);
-    body.append(section('Agent', note('Agent settings aren’t available in this build. The Agent panel chats through your own Claude Code.')));
-  }
+/// The Agent pane (subscriptions, API keys, MCP) is shared with the editor window's agent sheet: settings-agent.js.
+export function agentPane(body) {
+  return window.mountAgentSettings(body);
 }
 
 // MARK: Transcription
