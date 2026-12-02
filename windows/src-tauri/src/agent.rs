@@ -310,31 +310,117 @@ pub fn agent_set_api_key(provider: String, key: Option<String>) -> Result<(), St
     }
 }
 
-#[tauri::command(async)]
-pub fn agent_status() -> Value {
-    json!({
-        "claudeInstalled": cli_path("claude").is_some(),
-        "codexInstalled": cli_path("codex").is_some(),
-        "apiKeys": {"anthropic": api_key("anthropic").is_some(), "openAI": api_key("openAI").is_some()},
+/// Whether a subscription tool is installed and signed in: `claude auth status` and `codex login status` exit non-zero when signed out.
+fn signed_in(tool: &str) -> bool {
+    let status: &[&str] = if tool == "claude" { &["auth", "status"] } else { &["login", "status"] };
+    cli_path(tool).is_some_and(|path| {
+        quiet(&path).args(status).stdin(Stdio::null()).status().is_ok_and(|s| s.success())
     })
 }
 
-/// Signs a subscription tool in through its own browser flow, as the Mac's Connect button does; resolves when its status says so.
+fn quiet(program: &std::path::Path) -> Command {
+    let mut cmd = Command::new(program);
+    cmd.stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd
+}
+
+/// The last four characters of a stored key for the settings field's mask, or "" for a key too short to hint at.
+fn key_hint(provider: &str) -> Option<String> {
+    api_key(provider).map(|key| {
+        let chars: Vec<char> = key.chars().collect();
+        if chars.len() > 4 { chars[chars.len() - 4..].iter().collect() } else { String::new() }
+    })
+}
+
 #[tauri::command(async)]
-pub fn agent_sign_in(provider: String) -> Result<bool, String> {
-    let (tool, login, status): (&str, &[&str], &[&str]) = match provider.as_str() {
-        "claudeCode" => ("claude", &["auth", "login", "--claudeai"], &["auth", "status"]),
-        "codex" => ("codex", &["login"], &["login", "status"]),
+pub fn agent_status() -> Value {
+    json!({
+        "signedIn": {"claudeCode": signed_in("claude"), "codex": signed_in("codex")},
+        "installed": {"claudeCode": cli_path("claude").is_some(), "codex": cli_path("codex").is_some()},
+        "apiKeys": {"anthropic": key_hint("anthropic"), "openAI": key_hint("openAI")},
+        "mcp": {"listening": MCP_LISTENING.load(Ordering::Relaxed), "port": mcp_port()},
+    })
+}
+
+/// Opens a web page from the agent settings, such as a provider's API key console, in the default browser.
+#[tauri::command]
+pub fn agent_open_link(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") {
+        return Err(format!("invalid_link: {url}"));
+    }
+    let mut cmd = if cfg!(windows) { Command::new("rundll32") } else { Command::new("open") };
+    if cfg!(windows) {
+        cmd.arg("url.dll,FileProtocolHandler");
+    }
+    cmd.arg(&url).spawn().map(drop).map_err(|e| format!("open_failed: {e}"))
+}
+
+/// The install or sign-in step a Connect button is running, so Cancel can stop it.
+#[derive(Default)]
+pub struct Connector(Mutex<Option<(String, u32)>>);
+
+/// Connects a subscription as the Mac's Connect button does: installs Claude Code when it's missing, then signs in
+/// through the tool's own browser flow. Resolves true once the tool's status says it is signed in.
+#[tauri::command(async)]
+pub fn agent_connect(app: AppHandle, connector: State<'_, Connector>, provider: String) -> Result<bool, String> {
+    let (tool, login): (&str, &[&str]) = match provider.as_str() {
+        "claudeCode" => ("claude", &["auth", "login", "--claudeai"]),
+        "codex" => ("codex", &["login"]),
         _ => return Err(format!("unknown_provider: {provider}")),
     };
-    let path = cli_path(tool).ok_or(format!("{tool}_not_installed"))?;
+    if connector.0.lock().unwrap().is_some() {
+        return Err("connect_busy".into());
+    }
+    let run = |step: &str, mut cmd: Command| -> Result<bool, String> {
+        let child = cmd.spawn().map_err(|e| format!("{step}_failed: {e}"))?;
+        *connector.0.lock().unwrap() = Some((step.to_string(), child.id()));
+        let _ = app.emit("agent-connect", json!({"provider": provider, "state": step}));
+        let mut child = child;
+        let ok = child.wait().is_ok_and(|s| s.success());
+        let cancelled = connector.0.lock().unwrap().take().is_none();
+        if cancelled { Err("cancelled".into()) } else { Ok(ok) }
+    };
+    if cli_path(tool).is_none() {
+        if tool != "claude" {
+            return Err("install_failed: Codex isn't installed".into());
+        }
+        let install = if cfg!(windows) {
+            let mut cmd = quiet(std::path::Path::new("powershell"));
+            cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"]);
+            cmd
+        } else {
+            let mut cmd = quiet(std::path::Path::new("/bin/bash"));
+            cmd.args(["-c", "set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash"]);
+            cmd
+        };
+        if !run("installing", install)? || cli_path(tool).is_none() {
+            return Err("install_failed: Claude Code didn't install".into());
+        }
+    }
+    let path = cli_path(tool).ok_or("install_failed")?;
     // `claude auth login` quits at once on a closed stdin; an open pipe keeps it waiting for the browser.
-    let mut child = Command::new(&path).args(login).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null())
-        .spawn().map_err(|e| format!("sign_in_failed: {e}"))?;
-    let _ = child.wait();
-    let signed_in = Command::new(&path).args(status).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
-        .status().map(|s| s.success()).unwrap_or(false);
-    Ok(signed_in)
+    let mut login_cmd = quiet(&path);
+    login_cmd.args(login).stdin(Stdio::piped());
+    run("signingIn", login_cmd)?;
+    // The login command's exit code isn't proof; the tool's own status is.
+    Ok(signed_in(tool))
+}
+
+/// Stops the install or sign-in a Connect button started.
+#[tauri::command]
+pub fn agent_connect_cancel(connector: State<'_, Connector>) {
+    if let Some((_, pid)) = connector.0.lock().unwrap().take() {
+        if cfg!(windows) {
+            let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).status();
+        } else {
+            let _ = Command::new("kill").arg(pid.to_string()).status();
+        }
+    }
 }
 
 /// An earlier message, as text, for a chat the CLI has no session for.
