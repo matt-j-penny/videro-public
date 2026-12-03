@@ -52,6 +52,10 @@ const ICON_PATHS = {
   trash: '<path d="M2.8 4.4h10.4M6.2 4.4V2.8h3.6v1.6M4.2 4.4l.6 9h6.4l.6-9" fill="none"/>',
   xmark: '<path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6" fill="none"/>',
   arrowDown: '<path d="M8 3v9.5M4 8.7l4 4 4-4" fill="none"/>',
+  diamondFill: '<path d="M8 3.2 12.8 8 8 12.8 3.2 8z" class="f"/>',
+  textAlignLeft: '<path d="M2.5 4h11M2.5 7h7M2.5 10h11M2.5 13h7" fill="none"/>',
+  textAlignCenter: '<path d="M2.5 4h11M4.5 7h7M2.5 10h11M4.5 13h7" fill="none"/>',
+  textAlignRight: '<path d="M2.5 4h11M6.5 7h7M2.5 10h11M6.5 13h7" fill="none"/>',
   sparkles: '<path d="M6.5 2.2 7.6 5.4l3.2 1.1-3.2 1.1-1.1 3.2-1.1-3.2-3.2-1.1 3.2-1.1zM11.8 9.4l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z" class="f"/>',
 };
 

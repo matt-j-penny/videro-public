@@ -12,6 +12,7 @@ function showVideoLook() {
 
 function lookGroup(title, after) {
   const group = element('div', 'group');
+  group.dataset.tab = 'video';
   group.append(element('div', 'group-header', title));
   const body = element('div', 'group-body');
   group.append(body);

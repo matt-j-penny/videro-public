@@ -180,6 +180,7 @@
   --download-blur: 4px;
   --numeric-field-width: 64px;
   --color-swatch-width: 64px;
+  --font-menu-max-height: 360px;
   --row-min-height: 36px;
   --fill-subtle: rgba(255, 255, 255, 0.04);
   --fill-faint: rgba(255, 255, 255, 0.08);

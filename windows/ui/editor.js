@@ -214,9 +214,10 @@ const INSPECTOR_FIELDS = {
   propScale: { property: 'scale', key: 'scale', param: 'value', range: 'scale', scale: () => 100, digits: 0 },
   propRotation: { property: 'rotation', key: 'rotation', param: 'value', range: 'rotation', scale: () => 1, digits: 0 },
   propOpacity: { property: 'opacity', key: 'opacity', param: 'value', range: 'opacity', scale: () => 100, digits: 0 },
-  propVolume: { property: 'volume', key: 'volumeDb', param: 'value', range: 'volumeDb', scale: () => 1, digits: 1 },
 };
 let inspectorKey = '', inspectorValues = [], propertyRanges = {}, editGeneration = 0;
+// The tab last picked; a selection without it shows its first tab, as on the Mac.
+let inspectorTab = 'video', inspectorTargets = new Set();
 
 function syncInspector() {
   if (!timeline || playing) return;
@@ -240,8 +241,27 @@ function showInspector(values) {
   $('canvasGroup').hidden = values.length > 0;
   $('inspectorTitle').textContent = values.length === 0 ? 'Project Settings'
     : clips.length === 1 ? clips[0].name : `${clips.length} Clips`;
+  const texts = clips.filter((c) => c.mediaType === 'text');
+  const audio = clips.filter((c) => c.mediaType === 'audio');
+  const visual = clips.filter((c) => c.mediaType !== 'text' && c.mediaType !== 'audio');
+  const tabs = [
+    ...(texts.length && !visual.length && !audio.length ? ['text'] : []),
+    ...(visual.length ? ['video', 'adjust'] : []),
+    ...(audio.length ? ['audio'] : []),
+  ];
+  const tab = tabs.includes(inspectorTab) ? inspectorTab : tabs[0];
+  $('inspectorTabs').hidden = tabs.length < 2;
+  for (const button of $('inspectorTabs').children) {
+    button.hidden = !tabs.includes(button.dataset.tab);
+    button.classList.toggle('active', button.dataset.tab === tab);
+  }
+  $('clipInspector').dataset.tab = tab;
+  $('adjustInspector').hidden = tab !== 'adjust';
+  $('textInspector').hidden = tab !== 'text';
+  inspectorTargets = new Set(visual.map((c) => c.id));
+  const valuesOf = (list) => values.filter((v) => list.some((c) => c.id === v.clipId));
   for (const [id, field] of Object.entries(INSPECTOR_FIELDS)) {
-    const own = values.filter((v) => v[field.key] != null);
+    const own = values.filter((v) => inspectorTargets.has(v.clipId) && v[field.key] != null);
     const input = $(id);
     input.closest('.row').hidden = own.length === 0;
     const shown = own.map((v) => (v[field.key] * field.scale()).toFixed(field.digits));
@@ -249,11 +269,21 @@ function showInspector(values) {
     if (document.activeElement !== input) input.value = input.dataset.shown;
     input.closest('.number-field').classList.toggle('animated', own.some((v) => v.animated.includes(field.property)));
   }
-  showSpeedField(clips);
+  $('playbackGroup').dataset.tab = visual.length ? 'video' : 'audio';
+  showSpeedField(visual.length ? [...visual, ...audio] : audio);
+  syncAudioInspector(valuesOf(audio));
   for (const group of $('clipInspector').querySelectorAll('.group')) {
     group.hidden = [...group.querySelectorAll('.row')].every((row) => row.hidden);
   }
-  syncAdjust(clips);
+  syncAdjust(visual);
+  syncTextInspector(tab === 'text' ? texts.map((c) => c.id) : [], valuesOf(texts));
+}
+
+for (const button of $('inspectorTabs').children) {
+  button.addEventListener('click', () => {
+    inspectorTab = button.dataset.tab;
+    showInspector(inspectorValues);
+  });
 }
 
 async function commitInspectorField(id) {
@@ -262,7 +292,7 @@ async function commitInspectorField(id) {
   if (input.value.trim() === '' || !Number.isFinite(typed)) { inspectorKey = ''; syncInspector(); return; }
   const [min, max] = propertyRanges[field.range].map((bound) => bound * field.scale());
   const number = Math.min(max, Math.max(min, typed));
-  const clipIds = inspectorValues.filter((v) => v[field.key] != null).map((v) => v.clipId);
+  const clipIds = inspectorValues.filter((v) => inspectorTargets.has(v.clipId) && v[field.key] != null).map((v) => v.clipId);
   await runEdit({ command: 'setClipProperty', clipIds, frame,
     property: field.property, [field.param]: number / field.scale() });
   inspectorKey = '';
@@ -388,7 +418,8 @@ function compositeLayers(ctx, W, H, layers, images) {
   const compositor = LookGL.get();
   if (compositor) {
     ctx.drawImage(compositor.render(W, H, layers, images, (text, layer) => {
-      const p = layer.placement;
+      // A tilted layer is drawn upright; its projected corners already carry the rotation.
+      const p = layer.placement.tiltCorners ? { ...layer.placement, rotationDegrees: 0 } : layer.placement;
       placeLayer(text, p, W, H);
       drawTextLayer(text, layer.text, p.width * W, p.height * H, H);
       text.resetTransform();

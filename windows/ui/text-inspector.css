@@ -1,0 +1,38 @@
+/* Content and Audio inspector tabs (TextTab, AudioTab, InspectorRow, KeyframeControlStrip). */
+#textInspector { flex: 1; min-height: 0; overflow-y: auto; }
+#textInspector .row[hidden], #textInspector .group[hidden] { display: none; }
+.row-controls { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: var(--spacing-xs); }
+.row-controls .number-field:first-of-type { margin-left: 0; }
+.scrub-field { cursor: ew-resize; }
+.scrub-field:focus-within { cursor: default; }
+.scrub-field input { cursor: inherit; }
+
+.keyframe-strip { display: flex; align-items: center; }
+.keyframe-strip .keyframed { color: var(--accent-timecode); }
+
+.text-content { width: 100%; }
+.text-group-title { flex: 1; }
+.group-body.disabled { opacity: var(--opacity-high); }
+
+.text-font { position: relative; min-width: 0; }
+.text-font-button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.text-font-menu { left: auto; right: 0; max-height: var(--font-menu-max-height); overflow-y: auto; }
+.text-font-section {
+  padding: var(--spacing-xs) var(--spacing-sm-md); font-size: var(--font-xs); font-weight: 600; color: var(--text-tertiary);
+}
+
+.text-traits button, .text-alignment button { min-width: var(--icon-size-md); display: grid; place-items: center; }
+.text-trait { font-family: var(--font-ui); }
+.text-trait.bold { font-weight: 700; }
+.text-trait.italic { font-style: italic; }
+.text-trait.underline { text-decoration: underline; }
+.text-trait.strikethrough { text-decoration: line-through; }
+.text-trait.overline { text-decoration: overline; }
+
+.text-swatch {
+  width: var(--color-swatch-width); height: var(--field-min-height); padding: var(--spacing-xxs); appearance: none;
+  border: var(--border-width-thin) solid var(--border-subtle); border-radius: var(--radius-xs-sm); background: var(--background-base);
+}
+.text-swatch::-webkit-color-swatch-wrapper { padding: 0; }
+.text-swatch::-webkit-color-swatch { border: 0; border-radius: var(--radius-xs); }
+.text-swatch.mixed { opacity: var(--opacity-medium); }

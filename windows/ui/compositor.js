@@ -198,8 +198,9 @@ const LookGL = (() => {
         o = vec4(s.rgb * a, a);
       }`,
     // Draws a premultiplied layer over the canvas accumulator with the Mac's blend semantics.
+    // A tilted text layer maps canvas positions back into its raster through `homography` instead of rect and rotation.
     place: `uniform sampler2D backdrop; uniform vec4 rect; uniform float rotation; uniform vec2 flip; uniform vec4 cropRect;
-      uniform float opacity; uniform int mode;
+      uniform float opacity; uniform int mode; uniform bool warp; uniform mat3 homography;
       float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
       vec3 clipColor(vec3 c) { float l = lum(c), n = min(c.r, min(c.g, c.b)), x = max(c.r, max(c.g, c.b));
         if (n < 0.0) c = l + (c - l) * l / (l - n); if (x > 1.0) c = l + (c - l) * (1.0 - l) / (x - l); return c; }
@@ -231,10 +232,16 @@ const LookGL = (() => {
       }
       void main() {
         vec4 back = texture(backdrop, uv);
-        vec2 p = uv * size - (rect.xy + rect.zw * 0.5);
-        float c = cos(rotation), s = sin(rotation);
-        vec2 local = vec2(c * p.x + s * p.y, -s * p.x + c * p.y) / rect.zw + 0.5;
-        local = mix(local, 1.0 - local, flip);
+        vec2 local;
+        if (warp) {
+          vec3 q = homography * vec3(uv, 1.0);
+          local = q.z > 0.0 ? q.xy / q.z : vec2(-1.0);
+        } else {
+          vec2 p = uv * size - (rect.xy + rect.zw * 0.5);
+          float c = cos(rotation), s = sin(rotation);
+          local = vec2(c * p.x + s * p.y, -s * p.x + c * p.y) / rect.zw + 0.5;
+          local = mix(local, 1.0 - local, flip);
+        }
         vec2 t = (local - cropRect.xy) / cropRect.zw;
         vec2 edge = min(t, 1.0 - t) * cropRect.zw * rect.zw;
         float cover = clamp(min(edge.x, edge.y) + 0.5, 0.0, 1.0);
@@ -244,9 +251,39 @@ const LookGL = (() => {
         vec3 blended = (1.0 - layer.a) * back.rgb + layer.a * blend(back.rgb, cs);
         o = vec4(mix(back.rgb, blended, opacity), 1.0);
       }`,
+    // Footage-filled text: the backdrop shows through the text mask in `src`, and the matte color covers the rest.
+    stencil: `uniform sampler2D backdrop; uniform vec4 matteColor; uniform float opacity;
+      void main() {
+        vec4 back = texture(backdrop, uv);
+        vec3 matted = mix(back.rgb, matteColor.rgb, matteColor.a);
+        o = vec4(mix(back.rgb, mix(matted, back.rgb, px().r), opacity), 1.0);
+      }`,
     present: `void main() { o = vec4(texture(src, vec2(uv.x, 1.0 - uv.y)).rgb, 1.0); }`,
     grid: `void main() { vec4 s = px(); o = vec4(clamp(s.rgb, 0.0, 1.0), 1.0); }`,
   };
+
+  const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+  /// Row-major map from canvas fractions into the unit square whose corners land on `corners` (TL, TR, BR, BL x,y pairs):
+  /// the inverse of Heckbert's square-to-quad projection.
+  function unitSquareFrom(corners) {
+    const [x0, y0, x1, y1, x2, y2, x3, y3] = corners;
+    const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
+    const dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+    let a, b, d, e, g = 0, h = 0;
+    if (Math.abs(dx3) < 1e-12 && Math.abs(dy3) < 1e-12) {
+      a = x1 - x0; b = x2 - x1; d = y1 - y0; e = y2 - y1;
+    } else {
+      const det = dx1 * dy2 - dx2 * dy1;
+      g = (dx3 * dy2 - dx2 * dy3) / det;
+      h = (dx1 * dy3 - dx3 * dy1) / det;
+      a = x1 - x0 + g * x1; b = x3 - x0 + h * x3; d = y1 - y0 + g * y1; e = y3 - y0 + h * y3;
+    }
+    const c = x0, f = y0;
+    const det = a * (e - f * h) - b * (d - f * g) + c * (d * h - e * g);
+    return [e - f * h, c * h - b, b * f - c * e, f * g - d, a - c * g, c * d - a * f, d * h - e * g, b * g - a * h, a * e - b * d]
+      .map((v) => v / det);
+  }
 
   const BLEND_MODES = ['normal', 'darken', 'multiply', 'colorBurn', 'lighten', 'screen', 'colorDodge', 'overlay', 'softLight',
     'hardLight', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
@@ -314,6 +351,16 @@ const LookGL = (() => {
         this.gl.deleteTexture(t.texture);
         this.gl.deleteFramebuffer(t.fbo);
       }
+    }
+
+    /// Fills `t` with opaque black and returns it.
+    clear(t) {
+      const gl = this.gl;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+      gl.viewport(0, 0, t.w, t.h);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      return t;
     }
 
     clampLinear() {
@@ -587,11 +634,7 @@ const LookGL = (() => {
     render(W, H, layers, images, drawText) {
       const gl = this.gl;
       if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
-      let accum = this.target(W, H), spare = this.target(W, H);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, accum.fbo);
-      gl.viewport(0, 0, W, H);
-      gl.clearColor(0, 0, 0, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      let accum = this.clear(this.target(W, H)), spare = this.target(W, H);
       const place = this.program('place', SPECIAL.place);
       for (let i = layers.length - 1; i >= 0; i--) {
         const layer = layers[i], p = layer.placement, look = layer.look;
@@ -622,10 +665,19 @@ const LookGL = (() => {
         if (reference) sourceSize = [W * reference / H, reference];
         const { finished, crop } = this.grade(source, applied, sourceSize, look?.frameOffset ?? 0);
         gl.deleteTexture(source.texture);
-        this.pass(place, spare, finished, {
-          rect, rotation, flip, cropRect: crop, opacity: p.opacity,
-          mode: Math.max(0, BLEND_MODES.indexOf(applied.blendMode)),
-        }, { backdrop: accum });
+        const placement = { rect, rotation, flip, cropRect: crop, warp: !!p.tiltCorners,
+          homography: p.tiltCorners ? unitSquareFrom(p.tiltCorners) : IDENTITY };
+        if (layer.text?.fillMode === 'footage') {
+          const black = this.clear(this.target(W, H)), mask = this.target(W, H), m = layer.text.matteColor;
+          this.pass(place, mask, finished, { ...placement, opacity: 1, mode: 0 }, { backdrop: black });
+          this.pass(this.program('stencil', SPECIAL.stencil), spare, mask,
+            { matteColor: [m.r, m.g, m.b, m.a], opacity: p.opacity }, { backdrop: accum });
+          this.release(black, mask);
+        } else {
+          this.pass(place, spare, finished, {
+            ...placement, opacity: p.opacity, mode: Math.max(0, BLEND_MODES.indexOf(applied.blendMode)),
+          }, { backdrop: accum });
+        }
         this.release(finished);
         [accum, spare] = [spare, accum];
       }

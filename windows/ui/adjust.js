@@ -3,7 +3,7 @@
 // release commits one undo step; values, curve shapes and section state all come back from the engine.
 
 const adjustUI = {
-  layout: null, specs: {}, sections: [], updaters: [], looks: [], clipIds: [], tab: 'video',
+  layout: null, specs: {}, sections: [], updaters: [], looks: [], clipIds: [],
   collapsed: new Set(), curveChannel: 'master', hueChannel: 'Hue', request: 0,
 };
 let adjustQueue = Promise.resolve(), liveSeq = 0;
@@ -57,24 +57,12 @@ async function loadAdjustLayout() {
 
 // MARK: Tab
 
+/// Called from showInspector with the selected non-text visual clips.
 function syncAdjust(clips) {
   const visual = clips.filter((c) => c.mediaType === 'video' || c.mediaType === 'image');
-  $('inspectorTabs').hidden = visual.length === 0;
-  const showing = visual.length > 0 && adjustUI.tab === 'adjust';
-  for (const tab of $('inspectorTabs').children) tab.classList.toggle('active', tab.dataset.tab === (showing ? 'adjust' : 'video'));
-  $('clipInspector').classList.toggle('adjusting', showing);
-  $('adjustInspector').hidden = !showing;
   adjustUI.clipIds = visual.map((c) => c.id);
   showVideoLook();
   if (visual.length) refreshAdjust();
-}
-
-for (const tab of $('inspectorTabs').children) {
-  tab.addEventListener('click', () => {
-    adjustUI.tab = tab.dataset.tab;
-    const clips = timeline.tracks.flatMap((t) => t.clips).filter((c) => selection.has(c.id));
-    syncAdjust(clips);
-  });
 }
 
 async function refreshAdjust() {

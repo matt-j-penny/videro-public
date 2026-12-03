@@ -1,5 +1,6 @@
 /* Adjust inspector tab (AdjustTab, AdjustSlider, ColorWheelPad, CurveEditorView). */
-#clipInspector.adjusting > .group { display: none; }
+#clipInspector:not([data-tab="video"]) > .group[data-tab="video"],
+#clipInspector:not([data-tab="audio"]) > .group[data-tab="audio"] { display: none; }
 .inspector-tabs { border-bottom: var(--border-width-thin) solid var(--border-primary); }
 #adjustInspector { flex: 1; min-height: 0; overflow-y: auto; }
 #adjustInspector[hidden], #adjustInspector .row[hidden] { display: none; }
