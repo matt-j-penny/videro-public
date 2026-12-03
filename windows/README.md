@@ -103,7 +103,17 @@ The Agent panel (the speech-bubble button) is the Mac's: chat tabs, history, sta
 - Transcription: the Deepgram key is checked with Deepgram, then kept in Windows Credential Manager. With a key, agent transcripts come from Deepgram (VideroCore's request and response mapping) and fall back to the on-device model when it fails. The speech model can be removed from Settings.
 - Profiles are JSON files in `Profiles` in the app data folder; skills are the user's `~/.videro/skills` (shared with the Mac) plus the ones Videro ships, which are read-only here.
 - The Agent pane mounts `settings-agent.js` (`mountAgentSettings`) when the build has it.
-- Not here yet: interface languages other than English, community skills, playing sound effects in a profile, and the What's New overlay and updater. Videro for Windows sends no usage data or crash reports.
+- Not here yet: interface languages other than English, community skills, playing sound effects in a profile, and the What's New overlay. Videro for Windows sends no usage data or crash reports.
+
+## Updates
+
+Videro updates itself as the Mac does with Sparkle, through `tauri-plugin-updater` (`updates.rs`, `ui/updates.js`).
+
+- An installed copy checks `videro/windows/latest.json` in the R2 bucket at launch and every hour. A found version shows the Download update card in the home sidebar and the Update badge in the editor's title bar; background check failures are only logged, so being offline never nags.
+- The update sheet shows the release notes, then Skip This Version, Remind Me Later or Install Update; it downloads with progress (Cancel stops it), then Install and Relaunch runs the NSIS installer in passive mode, which closes Videro and reopens the new version. With unsaved changes it asks to save first, and a failed save stops the install.
+- Settings › General › Software Update holds Check for Updates; a found update opens in the main window's sheet.
+- Development and unbundled runs (`tauri dev`, `cargo run`) never check: only an NSIS install can replace itself.
+- Installers are signed with the Tauri updater key; its public key is `plugins.updater.pubkey` in `tauri.conf.json`. Build the installer on Windows with `npx tauri build --config src-tauri/tauri.release.conf.json`, then publish it from the Mac that holds the key with `node windows/scripts/release-windows.mjs <Videro_<version>_x64-setup.exe> --notes "…"` (`--dry-run` signs and prints `latest.json` without uploading).
 
 ## Templates
 
@@ -130,6 +140,10 @@ cd windows/engine && swift test
 
 ```bash
 cd windows/src-tauri && cargo test --release
+```
+
+```bash
+node --test windows/scripts/release-windows.test.mjs
 ```
 
 The real-model test is opt-in; point it at an installed model folder and a clip with two sentences and a pause between them:
