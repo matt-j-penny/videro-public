@@ -289,7 +289,7 @@ public enum ExportTools {
     }
 
     /// Cancels `job` through `cancel`, which asks the queue and reports whether it accepted.
-    public static func cancelReply(_ job: ExportJobSummary?, cancel: () -> Bool) throws -> String {
+    public static func cancelReply(_ job: ExportJobSummary?, cancel: () throws -> Bool) throws -> String {
         guard let job else {
             throw ToolError("manage_exports: export not found in the current project")
         }
@@ -297,11 +297,11 @@ public enum ExportTools {
         let requested: Bool
         switch job.status {
         case .waiting:
-            _ = cancel()
+            _ = try cancel()
             status = "removed"
             requested = true
         case .preparing, .exporting:
-            requested = cancel()
+            requested = try cancel()
             status = requested ? "canceling" : job.status.rawValue
         case .canceling:
             status = "canceling"

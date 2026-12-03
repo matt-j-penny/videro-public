@@ -218,6 +218,10 @@ extension Engine {
             var response = reply(requestId, .ok(result.text))
             response.toolResult?.images = result.images
             return response
+        case .exportProject:
+            return reply(requestId, .ok(try exportProject(project, args, requestId: requestId)))
+        case .manageExports:
+            return reply(requestId, .ok(try manageExports(args, requestId: requestId)))
         default:
             return reply(requestId, .error("Unknown tool: \(tool.rawValue)"))
         }

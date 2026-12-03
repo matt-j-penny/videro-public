@@ -44,6 +44,29 @@ public struct SourceTimecode: Equatable, Sendable {
         return (frame, quanta)
     }
 
+    /// A displayed timecode as a raw frame count: drop-frame display skips frame numbers that never occur.
+    public init(hours: Int, minutes: Int, seconds: Int, frames: Int, quanta: Int, dropFrame: Bool, tick: Tick?) {
+        var frame = (hours * 3600 + minutes * 60 + seconds) * quanta + frames
+        if dropFrame {
+            let d = Int((Double(quanta) * 0.066666).rounded())
+            let mins = hours * 60 + minutes
+            frame -= d * (mins - mins / 10)
+        }
+        self.init(frame: frame, quanta: quanta, dropFrame: dropFrame, tick: tick)
+    }
+
+    /// Parses `HH:MM:SS:FF`, with `;` or `.` before the frames for drop-frame, at a rate of `rateNum/rateDen` frames per second.
+    public init?(display: String, rateNum: Int, rateDen: Int) {
+        guard rateNum > 0, rateDen > 0 else { return nil }
+        let dropFrame = display.contains(";") || display.contains(".")
+        let parts = display.split(whereSeparator: { ":;.".contains($0) }).compactMap { Int($0) }
+        let quanta = Int((Double(rateNum) / Double(rateDen)).rounded())
+        guard parts.count == 4, quanta > 0, parts[0] >= 0, parts[0] < 24, (0..<60).contains(parts[1]),
+              (0..<60).contains(parts[2]), (0..<quanta).contains(parts[3]) else { return nil }
+        self.init(hours: parts[0], minutes: parts[1], seconds: parts[2], frames: parts[3], quanta: quanta,
+                  dropFrame: dropFrame, tick: Tick(num: rateDen, den: rateNum))
+    }
+
     /// Timecode stored in a file's bytes where AVFoundation and FFmpeg don't read it: Sony rtmd, then BWF.
     public static func embedded(in data: Data) -> SourceTimecode? {
         rtmd(in: data) ?? bwf(in: data)
@@ -86,15 +109,8 @@ public struct SourceTimecode: Equatable, Sendable {
             // 29.97/59.94 is DF, and Resolve conforms on that reading (NDF lands ~1s/15min off).
             let ntsc = delta == 1001 && timescale % 30000 == 0
             let dropFrame = drop != 0 || (ntsc && quanta % 30 == 0)
-            var frame = (Int(hh) * 3600 + Int(mm) * 60 + Int(ss)) * quanta + Int(ff)
-            if dropFrame {
-                // Display TC → raw frame count: remove the frame numbers DF skips.
-                let d = Int((Double(quanta) * 0.066666).rounded())
-                let mins = Int(hh) * 60 + Int(mm)
-                frame -= d * (mins - mins / 10)
-            }
-            return SourceTimecode(frame: frame, quanta: quanta, dropFrame: dropFrame,
-                                  tick: .init(num: Int(delta), den: Int(timescale)))
+            return SourceTimecode(hours: Int(hh), minutes: Int(mm), seconds: Int(ss), frames: Int(ff), quanta: quanta,
+                                  dropFrame: dropFrame, tick: .init(num: Int(delta), den: Int(timescale)))
         }
         return nil
     }

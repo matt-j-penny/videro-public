@@ -46,6 +46,16 @@ if CommandLine.arguments.dropFirst().first == "home" {
     exit(0)
 }
 
+if CommandLine.arguments.dropFirst().first == "package" {
+    guard let line = readLine(strippingNewline: true),
+          let request = try? JSONDecoder().decode(PackageRequest.self, from: Data(line.utf8)) else {
+        write(ProjectPackaging.Event.failed("The packaging request is malformed."))
+        exit(1)
+    }
+    ProjectPackaging.run(request) { write($0) }
+    exit(0)
+}
+
 var engine = Engine(host: .standardIO)
 while let line = readLine(strippingNewline: true) {
     guard !line.isEmpty else { continue }

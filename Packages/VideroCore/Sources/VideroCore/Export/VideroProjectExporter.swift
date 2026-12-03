@@ -112,6 +112,29 @@ public enum VideroProjectExporter {
         return report
     }
 
+    /// What packaging would collect, for the export sheet; reads file sizes, so call it off the main thread.
+    public struct Summary: Codable, Equatable, Sendable {
+        public var collect = 0
+        public var missing = 0
+        public var bytes: Int64 = 0
+
+        public init() {}
+    }
+
+    public static func summary(entries: [MediaManifestEntry], projectURL: URL?) -> Summary {
+        let fm = FileManager.default
+        var summary = Summary()
+        for entry in entries {
+            guard let url = entry.expectedURL(projectURL: projectURL), fm.fileExists(atPath: url.path) else {
+                summary.missing += 1
+                continue
+            }
+            if case .external = entry.source { summary.collect += 1 }
+            summary.bytes += fileSize(url, fm: fm)
+        }
+        return summary
+    }
+
     // MARK: - Helpers
 
     private static func filename(for entry: MediaManifestEntry, sourceURL: URL) -> String {

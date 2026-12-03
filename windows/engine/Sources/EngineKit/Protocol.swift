@@ -67,6 +67,10 @@ public struct EngineRequest: Decodable, Sendable {
     public var live: Bool?
     /// clipLooks: the effect ids of each Adjust section to report on.
     public var sections: [[String]]?
+    /// frame: render a queued export's snapshot instead of a live timeline.
+    public var snapshotId: String?
+    /// prepareExport and exportSummary: the export sheet's choices, as VideroCore names them.
+    public var exportSettings: ExportSettingsRequest?
 }
 
 public enum ClipProperty: String, Decodable, Sendable {
@@ -150,6 +154,12 @@ public struct EngineResponse: Encodable, Sendable {
     public var clipboard: String?
     /// slip previews: the source frames the clip would start and end on, for the two-up preview.
     public var slipPreview: SlipPreview?
+    /// prepareExport: the job for the app's export queue.
+    public var preparedExport: PreparedExport?
+    /// exportOptions: what the export sheet offers.
+    public var exportOptions: ExportOptions?
+    /// exportSummary: the export sheet's footer for the current choices.
+    public var exportSummary: ExportSummary?
 
     static func failure(_ id: Int?, _ error: EngineError) -> EngineResponse {
         EngineResponse(id: id, ok: false, error: error.code, message: error.message)

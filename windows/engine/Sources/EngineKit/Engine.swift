@@ -14,6 +14,8 @@ public struct Engine {
     var ripplesMarkers = true
     /// Adjust slider drags shown in the preview before they are committed.
     var liveLooks: [String: LiveLook] = [:]
+    /// Timelines as they were when each queued video export was added, rendered by snapshot id.
+    var exportSnapshots: [String: ExportSnapshot] = [:]
     /// Where callbacks such as text measurement go while a request is handled.
     let host: HostLink
 
@@ -36,6 +38,9 @@ public struct Engine {
                 }
                 return EngineResponse(id: request.id, ok: true, project: try open(path: path))
             case "frame":
+                if let snapshotId = request.snapshotId, let frame = request.frame {
+                    return EngineResponse(id: request.id, ok: true, frame: try exportFrame(snapshotId: snapshotId, frame: frame))
+                }
                 guard let timelineId = request.timelineId, let frame = request.frame else {
                     throw EngineError(code: "invalid_request", message: "frame requires timelineId and frame")
                 }
@@ -130,6 +135,8 @@ public struct Engine {
                                     requestId: request.id)
             case "adjustLayout", "lut", "clipLooks", "adjust", "adjustCancel":
                 return try handleAdjustCommand(request)
+            case "exportOptions", "exportSummary", "prepareExport", "releaseExport":
+                return try handleExportCommand(request)
             case "addMarker", "updateMarker", "moveMarker", "deleteMarkers", "markerRequests", "markerRequestProgress":
                 return try handleMarkerCommand(request)
             case "setRipplesMarkers":
@@ -715,11 +722,14 @@ public struct Engine {
     }
 
     func layers(timelineId: String, frame: Int) throws -> FrameLayers {
-        guard let file else { throw EngineError(code: "no_project", message: "Open a project first") }
-        guard let timeline = file.timelines.first(where: { $0.id == timelineId }) else {
-            throw EngineError(code: "timeline_not_found", message: "No timeline \(timelineId)")
-        }
+        let timeline = try timeline(timelineId)
         let entries = Dictionary(manifest.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return Self.layers(of: timeline, entries: entries, projectURL: projectURL, frame: frame, liveClip: liveClip)
+    }
+
+    static func layers(
+        of timeline: Timeline, entries: [String: MediaManifestEntry], projectURL: URL?, frame: Int, liveClip: (Clip) -> Clip = { $0 }
+    ) -> FrameLayers {
         let clips = timeline.visualClips(at: frame).map(liveClip)
         var layers = clips.map { clip -> FrameLayer in
             let mediaType = clip.mediaType.rawValue
@@ -747,7 +757,7 @@ public struct Engine {
             layers[i].sourceHeight = entries[clip.mediaRef]?.sourceHeight
         }
         return FrameLayers(
-            timelineId: timelineId,
+            timelineId: timeline.id,
             frame: frame,
             timecode: formatTimecode(frame: frame, fps: timeline.fps),
             layers: layers
@@ -794,11 +804,12 @@ public struct Engine {
     }
 
     func audioPlan(timelineId: String) throws -> AudioPlan {
-        guard let file else { throw EngineError(code: "no_project", message: "Open a project first") }
-        guard let timeline = file.timelines.first(where: { $0.id == timelineId }) else {
-            throw EngineError(code: "timeline_not_found", message: "No timeline \(timelineId)")
-        }
+        let timeline = try timeline(timelineId)
         let entries = Dictionary(manifest.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return Self.audioPlan(of: timeline, entries: entries, projectURL: projectURL)
+    }
+
+    static func audioPlan(of timeline: Timeline, entries: [String: MediaManifestEntry], projectURL: URL?) -> AudioPlan {
         var segments: [AudioSegment] = []
         var skipped: [SkippedAudio] = []
         for track in timeline.tracks where track.mixesAudio {
@@ -819,7 +830,7 @@ public struct Engine {
                 ))
             }
         }
-        return AudioPlan(timelineId: timelineId, fps: timeline.fps, segments: segments, skipped: skipped)
+        return AudioPlan(timelineId: timeline.id, fps: timeline.fps, segments: segments, skipped: skipped)
     }
 
     private static func placement(of clip: Clip, at frame: Int) -> Placement {

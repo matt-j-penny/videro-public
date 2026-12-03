@@ -11,7 +11,7 @@ struct ExportView: View {
     @State private var codec: VideoCodec = .h264
     @State private var resolution: ExportResolution = .matchTimeline
     @State private var submissionError: String?
-    @State private var videroSummary: (collect: Int, missing: Int, bytes: Int64) = (0, 0, 0)
+    @State private var videroSummary = VideroProjectExporter.Summary()
     @State private var selectedTimelineId: String?
 
     private var exportTimeline: Timeline {
@@ -44,7 +44,7 @@ struct ExportView: View {
             let entries = editor.mediaManifest.entries
             let projectURL = editor.projectURL
             let summary = await Task.detached(priority: .utility) {
-                Self.computeVideroSummary(entries: entries, projectURL: projectURL)
+                VideroProjectExporter.summary(entries: entries, projectURL: projectURL)
             }.value
             guard !Task.isCancelled else { return }
             videroSummary = summary
@@ -561,25 +561,6 @@ struct ExportView: View {
         case .videroProject: .xml   // Videro Project has its own path; never rendered.
         case .video: codec.exportFormat
         }
-    }
-
-    /// Quick estimate for exporting a Videro Project
-    private nonisolated static func computeVideroSummary(
-        entries: [MediaManifestEntry],
-        projectURL: URL?
-    ) -> (collect: Int, missing: Int, bytes: Int64) {
-        var collect = 0, missing = 0
-        var bytes: Int64 = 0
-        for entry in entries {
-            let url: URL? = switch entry.source {
-            case .external(let path): URL(fileURLWithPath: path)
-            case .project(let rel): projectURL?.appendingPathComponent(rel)
-            }
-            guard let url, FileManager.default.fileExists(atPath: url.path) else { missing += 1; continue }
-            if case .external = entry.source { collect += 1 }
-            bytes += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-        }
-        return (collect, missing, bytes)
     }
 
     private func startExport() {
