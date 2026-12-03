@@ -37,6 +37,8 @@ public struct EngineRequest: Decodable, Sendable {
     public var items: [ImportItem]?
     public var mediaIds: [String]?
     public var trackIndex: Int?
+    /// addToTimeline: insert at `frame` and push later clips along instead of overwriting.
+    public var ripple: Bool?
     public var property: ClipProperty?
     /// setClipProperty: opacity (0...1), volume in dB, rotation and tilt in degrees, scale as width in canvas widths,
     /// text size in points, or a fade in seconds.
@@ -98,7 +100,7 @@ public struct ClipFrames: Decodable, Sendable {
     public var frames: [Int]
 }
 
-/// One response line. `error` is a stable machine-readable code; `message` is for logs.
+/// One response line. `error` is a stable machine-readable code; `message` says why it failed, or on success what the editor tells the user.
 public struct EngineResponse: Encodable, Sendable {
     public var id: Int?
     public var ok: Bool

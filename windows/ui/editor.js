@@ -184,25 +184,34 @@ async function importMedia() {
   }
 }
 
-function addMedia(mediaIds, atFrame, trackIndex) {
-  return runEdit({ command: 'addToTimeline', mediaIds, frame: Math.max(0, atFrame), trackIndex });
+/// Places media at `atFrame`, overwriting what is there, or with `ripple` inserts it and pushes later clips along.
+function addMedia(mediaIds, atFrame, trackIndex, ripple = false) {
+  return runEdit({ command: 'addToTimeline', mediaIds, frame: Math.max(0, atFrame), trackIndex, ripple });
 }
+
+// Ctrl, the Mac's Cmd, held while dropping media ripple-inserts it.
+const isInsertDrop = (e) => e.ctrlKey || e.metaKey;
+const mediaDropFrame = (e) => Math.max(0, Math.round((e.clientX - $('ruler').getBoundingClientRect().left + scrollX) / pxPerFrame));
 
 $('timelineScroll').addEventListener('dragover', (e) => {
   if (!timeline || !e.dataTransfer.types.includes(MEDIA_DRAG_TYPE)) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'copy';
   $('timelineScroll').classList.add('drop-target');
+  showMediaInsert(isInsertDrop(e) ? mediaDropFrame(e) : null);
 });
-$('timelineScroll').addEventListener('dragleave', () => $('timelineScroll').classList.remove('drop-target'));
+$('timelineScroll').addEventListener('dragleave', () => {
+  $('timelineScroll').classList.remove('drop-target');
+  showMediaInsert(null);
+});
 $('timelineScroll').addEventListener('drop', (e) => {
   $('timelineScroll').classList.remove('drop-target');
+  showMediaInsert(null);
   const id = e.dataTransfer.getData(MEDIA_DRAG_TYPE);
   if (!timeline || !id) return;
   e.preventDefault();
   const overTracks = e.clientY >= $('clips').getBoundingClientRect().top + DROP_ZONE_HEIGHT;
-  const dropFrame = Math.max(0, Math.round((e.clientX - $('ruler').getBoundingClientRect().left + scrollX) / pxPerFrame));
-  addMedia([id], dropFrame, overTracks ? rowAtClientY(e.clientY) : undefined);
+  addMedia([id], mediaDropFrame(e), overTracks ? rowAtClientY(e.clientY) : undefined, isInsertDrop(e));
 });
 
 // MARK: Inspector

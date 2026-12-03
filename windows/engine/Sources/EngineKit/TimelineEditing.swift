@@ -109,6 +109,8 @@ extension Engine {
         case "nestTimeline":
             return try nestTimeline(timelineId: try need(r.timelineId, "timelineId"), childId: try need(r.targetId, "targetId"),
                                     frame: r.frame ?? 0, trackIndex: r.trackIndex, requestId: id)
+        case "decomposeNest", "clipSettingsTargets", "pasteClipSettings":
+            return try clipMenuCommand(request.command, r, requestId: id)
 
         // Clips
         case "rippleTrim":
@@ -268,6 +270,28 @@ extension Engine {
         activateTimeline(front)
         var response = EngineResponse(id: requestId, ok: true, changed: false, project: projectSummary(), editState: editState)
         response.timelineId = front
+        return response
+    }
+
+    /// The clip menu's Decompose Nested Timeline and Paste Settings, behind one call site to keep the dispatcher's debug stack frame small.
+    private mutating func clipMenuCommand(_ command: String, _ r: TimelineEditRequest, requestId: Int) throws -> EngineResponse {
+        switch command {
+        case "decomposeNest": return try decomposeNest(r, requestId: requestId)
+        case "clipSettingsTargets": return try clipSettingsTargets(r, requestId: requestId)
+        default: return try pasteClipSettings(r, requestId: requestId)
+        }
+    }
+
+    private mutating func decomposeNest(_ r: TimelineEditRequest, requestId: Int) throws -> EngineResponse {
+        guard let timelineId = r.timelineId, let clipId = r.clipId else {
+            throw EngineError(code: "invalid_request", message: "decomposeNest requires timelineId and clipId")
+        }
+        var next = try timeline(timelineId)
+        guard let result = next.decomposeNest(clipId: clipId, resolve: nestedResolver) else {
+            throw EngineError(code: "refused", message: "Only a nested timeline clip can be decomposed")
+        }
+        var response = try edit(timelineId: timelineId, actionName: "Decompose Nested Timeline", requestId: requestId) { $0 = next }
+        if result.discardedCarrierSettings { response.message = "Nest settings discarded. Undo to restore." }
         return response
     }
 
@@ -509,7 +533,7 @@ extension Engine {
         guard let timelineId = r.timelineId, let text = r.clipboard, let frame = r.frame else {
             throw EngineError(code: "invalid_request", message: "paste requires timelineId, clipboard and frame")
         }
-        let entries = try JSONDecoder().decode([ClipClipboardEntry].self, from: Data(text.utf8))
+        let entries = try Self.clipboardEntries(text)
         let current = try timeline(timelineId)
         guard let trackIndex = r.trackIndex ?? current.pasteTrackIndex(for: entries) else {
             throw EngineError(code: "refused", message: "No track here takes these clips")
@@ -526,5 +550,46 @@ extension Engine {
         }
         response.clipIds = newIds
         return response
+    }
+
+    /// The selected clips Paste Settings would change from a right-click on `clipId`; none hides the menu item, as on the Mac.
+    private func clipSettingsTargets(_ r: TimelineEditRequest, requestId: Int) throws -> EngineResponse {
+        guard let timelineId = r.timelineId, let text = r.clipboard, let clipId = r.clipId else {
+            throw EngineError(code: "invalid_request", message: "clipSettingsTargets requires timelineId, clipboard and clipId")
+        }
+        let t = try timeline(timelineId)
+        guard let clicked = t.clip(id: clipId), let source = try Self.clipboardEntries(text).settingsSource(for: clicked.mediaType) else {
+            return EngineResponse(id: requestId, ok: true, clipIds: [])
+        }
+        return EngineResponse(id: requestId, ok: true, clipIds: t.clipSettingsTargets(in: Self.timelineOrder(of: r.clipIds ?? [], in: t), from: source))
+    }
+
+    /// Applies the clipboard's one clip of the targets' media type to them, as the Mac's Paste Settings does.
+    private mutating func pasteClipSettings(_ r: TimelineEditRequest, requestId: Int) throws -> EngineResponse {
+        guard let timelineId = r.timelineId, let text = r.clipboard, let clipIds = r.clipIds else {
+            throw EngineError(code: "invalid_request", message: "pasteClipSettings requires timelineId, clipboard and clipIds")
+        }
+        let current = try timeline(timelineId)
+        guard let mediaType = clipIds.lazy.compactMap({ current.clip(id: $0)?.mediaType }).first,
+              let source = try Self.clipboardEntries(text).settingsSource(for: mediaType) else {
+            throw EngineError(code: "refused", message: "Copy one clip of the same type and try again.")
+        }
+        var next = current
+        do {
+            _ = try next.applyClipSettings(from: source, to: clipIds, measure: measurer(requestId))
+        } catch {
+            throw EngineError(code: "refused", message: "Select compatible clips and paste settings again.")
+        }
+        return try edit(timelineId: timelineId, actionName: "Paste Clip Settings", requestId: requestId) { $0 = next }
+    }
+
+    private static func clipboardEntries(_ text: String) throws -> [ClipClipboardEntry] {
+        try JSONDecoder().decode([ClipClipboardEntry].self, from: Data(text.utf8))
+    }
+
+    /// `ids` ordered by track, then by start, as clips sit on the timeline.
+    private static func timelineOrder(of ids: [String], in timeline: Timeline) -> [String] {
+        let wanted = Set(ids)
+        return timeline.tracks.flatMap { $0.clips.map(\.id).filter(wanted.contains) }
     }
 }

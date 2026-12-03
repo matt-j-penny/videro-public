@@ -4,7 +4,7 @@
 // preview: true, so the preview is exactly what commits.
 
 const TIMELINE_DRAG_TYPE = 'application/x-videro-timeline';
-const editing = { drag: null, range: null, gap: null, clipboard: null, slip: null, menu: null, busy: false, pending: false };
+const editing = { drag: null, range: null, gap: null, clipboard: null, slip: null, menu: null, busy: false, pending: false, insertFrame: null };
 const cssLength = (name) => parseFloat(css(name));
 
 function resetTimelineEditing() {
@@ -355,6 +355,13 @@ async function showSlipTwoUp(slip) {
 
 // MARK: Drawing (called from editor.js)
 
+/// Marks where a media drop will ripple-insert, or clears the mark with null.
+function showMediaInsert(insertFrame) {
+  if (editing.insertFrame === insertFrame) return;
+  editing.insertFrame = insertFrame;
+  drawTimeline();
+}
+
 function drawEditingOverlays(ctx, rows, width, height) {
   const x = (f) => f * pxPerFrame - scrollX;
   if (editing.range && editing.range.end > editing.range.start) {
@@ -383,6 +390,11 @@ function drawEditingOverlays(ctx, rows, width, height) {
     ctx.fillRect(left, top, w, h);
     ctx.strokeRect(left + 0.5, top + 0.5, w, h);
     ctx.restore();
+  }
+  if (editing.insertFrame != null) {
+    ctx.strokeStyle = css('--timeline-insert-line');
+    ctx.lineWidth = cssLength('--timeline-insert-line-width');
+    ctx.beginPath(); ctx.moveTo(x(editing.insertFrame), 0); ctx.lineTo(x(editing.insertFrame), height); ctx.stroke();
   }
   if (drag?.active && drag.newTrackAt != null) {
     const committed = trackRows(timeline);
@@ -669,7 +681,7 @@ function showMenu(clientX, clientY, items) {
 document.addEventListener('pointerdown', (e) => { if (editing.menu && !editing.menu.contains(e.target)) closeMenu(); }, true);
 window.addEventListener('blur', closeMenu);
 
-$('clips').addEventListener('contextmenu', (e) => {
+$('clips').addEventListener('contextmenu', async (e) => {
   e.preventDefault();
   if (!timeline) return;
   stop();
@@ -700,6 +712,13 @@ $('clips').addEventListener('contextmenu', (e) => {
   const picked = selectedIds().map(clipById);
   const kinds = new Set(picked.map((c) => c.mediaType));
   const linkedTogether = picked.every((c) => c.linkedClipIds.length && picked.every((o) => o === c || c.linkedClipIds.includes(o.id)));
+  const group = linkGroupOf(hit.clip);
+  const singleLinkGroup = picked.length === group.length && group.every((id) => selection.has(id));
+  const settingsTargets = await clipSettingsTargets(hit.clip);
+  const nestItems = hit.clip.sourceClipType === 'sequence' ? [
+    { label: 'Open Timeline', action: () => openNested(hit.clip) },
+    ...(singleLinkGroup ? [{ label: 'Decompose Nested Timeline', action: () => decomposeNest(hit.clip) }] : []),
+  ] : [];
   showMenu(e.clientX, e.clientY, [
     { label: 'Select Forward on Track', action: () => selectForward(false) },
     { label: 'Select Forward on All Tracks', action: () => selectForward(true) },
@@ -707,17 +726,39 @@ $('clips').addEventListener('contextmenu', (e) => {
     { label: 'Cut', action: () => copySelection(true) },
     { label: 'Copy', action: () => copySelection(false) },
     { label: 'Paste', disabled: !editing.clipboard, action: () => paste(atFrame, row) },
+    ...(settingsTargets.length ? [{ label: 'Paste Settings', action: () => pasteClipSettings(settingsTargets) }] : []),
     { separator: true },
     { label: 'Link', disabled: kinds.size < 2 || linkedTogether, action: () => runEdit({ command: 'linkClips', clipIds: selectedIds() }) },
     { label: 'Unlink', disabled: !picked.some((c) => c.linkedClipIds.length), action: () => runEdit({ command: 'unlinkClips', clipIds: selectedIds() }) },
     { separator: true },
     { label: 'Create Nested Timeline', action: nestSelection },
-    ...(hit.clip.sourceClipType === 'sequence' ? [{ label: 'Open Timeline', action: () => openNested(hit.clip) }] : []),
+    ...nestItems,
     { separator: true },
     { label: 'Ripple Delete', action: rippleDeleteSelection },
     { label: 'Delete', action: deleteSelection },
   ]);
 });
+
+/// The selected clips Paste Settings would change from a right-click on `clip`; none when the clipboard has no source for it.
+async function clipSettingsTargets(clip) {
+  if (!editing.clipboard) return [];
+  try {
+    const response = await engine({ command: 'clipSettingsTargets', timelineId: timeline.id, clipboard: editing.clipboard, clipId: clip.id, clipIds: selectedIds() });
+    return response.clipIds ?? [];
+  } catch (error) {
+    toast(error.message, true);
+    return [];
+  }
+}
+
+function pasteClipSettings(clipIds) {
+  if (editing.clipboard) runEdit({ command: 'pasteClipSettings', clipboard: editing.clipboard, clipIds });
+}
+
+async function decomposeNest(clip) {
+  const response = await runEdit({ command: 'decomposeNest', clipId: clip.id });
+  if (response?.message) toast(response.message);
+}
 
 // MARK: Speed (inspector Playback group, as on the Mac)
 

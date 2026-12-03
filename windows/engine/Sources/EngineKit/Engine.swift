@@ -192,7 +192,7 @@ public struct Engine {
                     throw EngineError(code: "invalid_request", message: "addToTimeline requires timelineId, mediaIds and frame >= 0")
                 }
                 return try addToTimeline(timelineId: timelineId, mediaIds: mediaIds, frame: frame,
-                                         trackIndex: request.trackIndex, requestId: request.id)
+                                         trackIndex: request.trackIndex, ripple: request.ripple ?? false, requestId: request.id)
             case "save":
                 try save()
                 return EngineResponse(id: request.id, ok: true, editState: editState)
@@ -808,16 +808,33 @@ public struct Engine {
 
     /// Places media one after another from `frame`, overwriting what is there, as one undoable edit.
     private mutating func addToTimeline(
-        timelineId: String, mediaIds: [String], frame: Int, trackIndex: Int?, requestId: Int
+        timelineId: String, mediaIds: [String], frame: Int, trackIndex: Int?, ripple: Bool, requestId: Int
     ) throws -> EngineResponse {
         let entries = Dictionary(manifest.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let media = mediaIds.compactMap { entries[$0].map(MediaInfo.init(entry:)) }
         guard media.count == mediaIds.count else {
             throw EngineError(code: "media_not_found", message: "Unknown media id")
         }
+        let actionName = media.count > 1 ? "Add Clips" : "Add Clip"
         var placed: [String] = []
-        var response = try edit(timelineId: timelineId, actionName: media.count > 1 ? "Add Clips" : "Add Clip",
-                                requestId: requestId) { timeline in
+        if ripple {
+            var next = try timeline(timelineId)
+            // As the Mac drops: visual media on the visual track, audio-only media on the audio track, both at `frame`.
+            for group in [media.filter { $0.type != .audio }, media.filter { $0.type == .audio }] where !group.isEmpty {
+                let specs = group.map { RippleInsertSpec(media: $0, durationFrames: next.clipDurationFrames(for: $0)) }
+                let duration = specs.reduce(0) { $0 + $1.durationFrames }
+                let index = Self.targetTrack(for: group[0], requested: trackIndex, in: &next, startFrame: frame, duration: duration)
+                switch next.rippleInsertClips(specs, trackIndex: index, atFrame: frame,
+                                              ripplingMarkers: ripplesMarkers, multicamGroups: file?.multicamGroups ?? []) {
+                case .refused(let reason): throw EngineError(code: "refused", message: reason)
+                case .inserted(let ids): placed += ids
+                }
+            }
+            var response = try edit(timelineId: timelineId, actionName: actionName, requestId: requestId) { $0 = next }
+            response.clipIds = placed
+            return response
+        }
+        var response = try edit(timelineId: timelineId, actionName: actionName, requestId: requestId) { timeline in
             var cursor = frame
             for item in media {
                 let duration = timeline.clipDurationFrames(for: item)

@@ -188,4 +188,57 @@ struct TimelineEditingTests {
         f.send("trimToPlayhead", ["clipIds": ["v2"], "frame": 40, "edge": "left"])
         #expect(f.clip("v2")?.startFrame == 40)
     }
+
+    @Test func decomposeNestPutsTheChildClipsBackAsOneUndoStep() throws {
+        var f = try Fixture()
+        defer { f.remove() }
+        let carriers = try #require(f.send("nestClips", ["clipIds": ["v2", "a2"]]).clipIds)
+        let nested = f.timeline
+        let steps = f.engine.history.undoStack.count
+        let video = try #require(carriers.first { f.clip($0)?.mediaType == .sequence })
+        let decomposed = f.send("decomposeNest", ["clipId": video])
+        #expect(decomposed.ok && decomposed.message == nil)
+        #expect(f.engine.history.undoStack.count == steps + 1 && f.engine.editState.undoActionName == "Decompose Nested Timeline")
+        #expect(!f.timeline.tracks.flatMap(\.clips).contains { $0.sourceClipType == .sequence })
+        #expect(f.timeline.tracks[1].clips.map(\.startFrame) == [0, 60] && f.timeline.tracks[2].clips.map(\.startFrame) == [0, 60])
+        #expect(f.timeline.tracks[1].clips.last?.trimStartFrame == 90)
+        #expect(!f.send("decomposeNest", ["clipId": "v1"]).ok)
+        f.send("undo")
+        #expect(f.timeline == nested)
+    }
+
+    @Test func pasteSettingsCopiesTheCopiedClipsLookOntoSameTypeClipsAsOneUndoStep() throws {
+        var f = try Fixture()
+        defer { f.remove() }
+        f.send("setClipProperty", ["clipIds": ["v1"], "frame": 0, "property": "opacity", "value": 0.25])
+        let clipboard = try #require(f.send("copyClips", ["clipIds": ["v1", "a1"]]).clipboard)
+        let targets = try #require(f.send("clipSettingsTargets", ["clipboard": clipboard, "clipId": "v2", "clipIds": ["a2", "v2", "v1"]]).clipIds)
+        #expect(targets == ["v2"])
+        let before = f.timeline
+        let steps = f.engine.history.undoStack.count
+        let pasted = f.send("pasteClipSettings", ["clipboard": clipboard, "clipIds": targets])
+        #expect(pasted.ok && f.clip("v2")?.opacity == 0.25 && f.clip("v2")?.startFrame == 60)
+        #expect(f.engine.history.undoStack.count == steps + 1 && f.engine.editState.undoActionName == "Paste Clip Settings")
+        #expect(f.send("pasteClipSettings", ["clipboard": clipboard, "clipIds": targets]).changed == false)
+        #expect(!f.send("pasteClipSettings", ["clipboard": clipboard, "clipIds": ["t"]]).ok)
+        f.send("undo")
+        #expect(f.timeline == before)
+    }
+
+    @Test func rippleDropInsertsMediaAndPushesLaterClipsWithLinkedAudioAsOneUndoStep() throws {
+        var f = try Fixture()
+        defer { f.remove() }
+        let before = f.timeline
+        let inserted = f.send("addToTimeline", ["mediaIds": ["a"], "frame": 30, "trackIndex": 1, "ripple": true])
+        #expect(inserted.ok && inserted.clipIds?.count == 2, "\(inserted.message ?? "")")
+        #expect(f.engine.history.undoStack.count == 1 && f.engine.editState.undoActionName == "Add Clip")
+        // The 300-frame insert splits v1/a1 at 30 and pushes their tails and v2/a2 along; the title track isn't sync-locked.
+        #expect(f.timeline.tracks[1].clips.map(\.startFrame) == [0, 30, 330, 360])
+        #expect(f.timeline.tracks[2].clips.map(\.startFrame) == [0, 30, 330, 360])
+        #expect(f.clip("t")?.startFrame == 0 && f.clip("v2")?.startFrame == 360 && f.clip("a2")?.startFrame == 360)
+        f.send("undo")
+        #expect(f.timeline == before)
+        f.send("addToTimeline", ["mediaIds": ["a"], "frame": 30, "trackIndex": 1])
+        #expect(f.clip("v2") == nil && f.timeline.tracks[1].clips.map(\.startFrame) == [0, 30])
+    }
 }
