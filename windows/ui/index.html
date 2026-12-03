@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="preferences.css">
 <link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="timeline-editing.css">
+<link rel="stylesheet" href="export.css">
 </head>
 <body>
 
@@ -22,7 +23,7 @@
   </div>
   <div class="titlebar-title"><span id="projectTitle">Videro</span><span class="edited-badge" id="editedBadge" hidden>Edited</span></div>
   <div class="titlebar-trailing">
-    <button class="capsule" id="exportButton" disabled title="Export the timeline as an MP4"><span data-icon="share"></span>Export</button>
+    <button class="capsule" id="exportButton" disabled title="Export"><span data-icon="share"></span>Export</button>
   </div>
 </div>
 
@@ -259,11 +260,44 @@
 
 </div>
 
-<div id="exportSheet" hidden>
-  <div class="sheet">
-    <div class="sheet-title" id="exportTitle"></div>
-    <div class="sheet-progress"><div id="exportProgress"></div></div>
-    <div class="sheet-footer"><span id="exportStatus"></span><button class="capsule" id="exportCancel">Cancel</button></div>
+<div class="modal-backdrop" id="exportSheet" hidden>
+  <div class="sheet export-sheet" role="dialog" aria-label="Export">
+    <div class="export-settings">
+      <div class="export-title">Export</div>
+      <div class="export-body">
+        <div class="export-label">Destination</div>
+        <div class="export-destinations" id="exportDestinations"></div>
+        <div class="export-row" id="exportTimelineRow" hidden><span>Timeline</span><select class="export-select" id="exportTimeline"></select></div>
+        <div id="exportVideo">
+          <div class="export-row"><span>Codec</span><select class="export-select" id="exportCodec"></select></div>
+          <div class="export-row"><span>File Type</span><span class="export-value" id="exportFileType"></span></div>
+          <div class="export-row"><span>Resolution</span><select class="export-select" id="exportResolution"></select></div>
+          <div class="export-row"><span>Frame Rate</span><span class="export-value" id="exportFrameRate"></span></div>
+          <div class="export-note" id="exportCodecNote" hidden></div>
+        </div>
+        <div id="exportTimelineFormats" hidden>
+          <div class="export-label strong">Timeline Format</div>
+          <div class="export-formats" id="exportFormats"></div>
+        </div>
+        <div id="exportProject" hidden>
+          <div class="export-description">Saves a copy of this project with all media bundled inside, so it opens on any machine.</div>
+          <div class="export-note error" id="exportMissing" hidden></div>
+        </div>
+        <div class="export-note error" id="exportError" hidden></div>
+      </div>
+      <div class="export-footer">
+        <div class="export-summary" id="exportSummary"></div>
+        <button class="capsule" id="exportClose">Close</button>
+        <button class="capsule prominent" id="exportStart">Export</button>
+      </div>
+    </div>
+    <div class="export-queue">
+      <div class="export-queue-header">
+        <span>Export Queue</span><span class="export-count" id="exportCount" hidden></span><span class="spacer"></span>
+        <button class="icon-button small" id="exportClearFinished" title="Clear Finished" aria-label="Clear Finished"></button>
+      </div>
+      <div class="export-queue-list" id="exportQueueList"></div>
+    </div>
   </div>
 </div>
 
@@ -344,6 +378,7 @@
 <script src="text.js"></script>
 <script src="compositor.js"></script>
 <script src="editor.js"></script>
+<script src="export.js"></script>
 <script src="adjust.js"></script>
 <script src="video-look.js"></script>
 <script src="markers.js"></script>

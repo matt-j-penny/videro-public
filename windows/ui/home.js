@@ -335,7 +335,7 @@ async function notify(title, body) {
 }
 
 function notifyExportFinished(name, width, height, warnings) {
-  const detail = `${name.trim() || 'Export'} (${width}×${height})`;
+  const detail = `${name.trim() || 'Export'}${width && height ? ` (${width}×${height})` : ''}`;
   const body = warnings === 1 ? `${detail} exported with 1 warning.`
     : warnings > 1 ? `${detail} exported with ${warnings} warnings.` : `${detail} is ready.`;
   notify('Export complete', body).catch((error) => console.error('notification failed', error));
@@ -365,7 +365,7 @@ document.addEventListener('keydown', (e) => {
     if (key === 'n') { e.preventDefault(); newProject().catch((error) => showHomeError(error.message)); return; }
     if (key === 'o') { e.preventDefault(); browse().catch((error) => showHomeError(error.message)); return; }
     if (key === 'i' && project) { e.preventDefault(); importMedia(); return; }
-    if (key === 'e' && timeline) { e.preventDefault(); exportTimeline(); return; }
+    if (key === 'e' && timeline) { e.preventDefault(); openExportSheet(); return; }
   }
   const layout = command && !e.shiftKey && !e.altKey && Preferences.catalog()?.layouts.find((l) => l.shortcutKey === e.key);
   if (layout) { e.preventDefault(); Preferences.set(Preferences.catalog().layoutKey, layout.id); }

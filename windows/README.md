@@ -60,7 +60,7 @@ Track headers: click the eye or speaker to hide or mute, the link to toggle sync
 
 Select clips to edit their position, opacity and volume in the inspector; type a value and press Enter (Escape reverts). Animated properties, shown in orange, get a keyframe at the playhead, as on the Mac.
 
-**Export** writes the active timeline to an H.264 MP4 with the same compositor as the preview. It uses the first H.264 encoder the FFmpeg build has (Media Foundation, NVENC, Quick Sync or AMF on Windows), and falls back to MPEG-4. The file is staged beside the destination and moved into place only when finished.
+**Export** (Ctrl+E) opens the Mac's Export sheet: Video (H.264, H.265, ProRes or HEVC 10-bit HDR at 720p, 1080p, 2K, 4K or the timeline's size), Timeline (XMEML, or FCPXML for Resolve or Final Cut at a chosen version) or a self-contained Videro Project, with the Mac's export queue beside it. VideroCore names the choices, estimates the size, picks HDR delivery from the timeline's colour space and writes FCPXML, XMEML and project packages; the engine prepares each job and the Rust queue (`exports.rs`) runs them one at a time. Video renders from a snapshot of the timeline taken when it was queued, through the preview's compositor, while the encoder (`export.rs`) works on the previous frame. It uses the first encoder of each codec that opens on the computer (VideoToolbox, Media Foundation, NVENC, Quick Sync or AMF, then libx264/libx265, prores_ks); the sheet marks codecs this FFmpeg can't encode. HDR is HEVC Main 10 tagged BT.2020 HLG or PQ, with SDR white at 75% HLG or 203 nits as on the Mac. Files are staged beside the destination and moved into place only when finished. export_project and manage_exports drive the same queue.
 
 Closing or opening another project with unsaved changes asks first. Don't edit the same project in the Mac app and here at the same time: the last save wins.
 
@@ -146,8 +146,8 @@ VIDERO_PARAKEET_MODEL_DIR=<model folder> VIDERO_SPEECH_CLIP=<clip> cargo test --
 - On-canvas crop and mask handles, crop aspect presets, chroma key color sampling, and the histograms behind the curve editors.
 - Audio for speed-changed and nested clips.
 - Scale, rotation and keyframe editing in the inspector.
-- Export settings, HDR export, and export faster than about 6 frames per second at 1080p.
-- Agent tools not yet shared: speed ramps, export, multicam, sync, organizing media, beat detection, and inspect_media, inspect_timeline and capture_frame images.
+- HDR export of HDR sources keeps only their SDR range: the compositor renders 8-bit Rec. 709.
+- Agent tools not yet shared: speed ramps, multicam, sync, organizing media, beat detection, and inspect_media, inspect_timeline and capture_frame images.
 - In the agent panel: @mentions of media, clips and ranges (the engine's `mediaMentions`, `clipMentions` and `rangeMention` are ready), edit highlights, editing profiles, skills management, and reopening the tabs that were open at the last close.
 - add_captions from a subtitle file, a forced language, or censored profanity.
 - remove_words cuts are not yet nudged into quiet audio as on the Mac, so edges can land a frame or two differently.

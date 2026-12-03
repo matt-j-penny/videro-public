@@ -251,3 +251,19 @@
     rgba(51, 204, 217, 0.35), rgba(64, 128, 242, 0.35), rgba(204, 89, 230, 0.35), rgba(255, 59, 48, 0.35));
   --adjust-lut-name-width: 160px;
 }
+
+/* Export sheet (AppTheme.Export, Status.warning, Anim.pulse). */
+:root {
+  --export-sheet-width: 600px;
+  --export-sheet-height: 600px;
+  --export-queue-width: 420px;
+  --export-sheet-width-with-queue: calc(var(--export-sheet-width) + var(--export-queue-width));
+  --export-queue-time-width: 56px;
+  --export-queue-progress-width: 96px;
+  --export-queue-percent-width: 32px;
+  --export-activity-dot-size: 6px;
+  --export-select-max-width: 260px;
+  --status-warning: #ff9f0a;
+  --anim-pulse: 0.8s;
+}
+:root[data-appearance="light"] { --status-warning: #ff9500; }

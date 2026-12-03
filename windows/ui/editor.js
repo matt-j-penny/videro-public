@@ -1123,11 +1123,7 @@ $('toggleInspector').onclick = () => {
 };
 
 document.addEventListener('keydown', (e) => {
-  if (exporting) {
-    e.preventDefault();
-    if (e.key === 'Escape') exporting.cancelled = true;
-    return;
-  }
+  if (handleExportSheetKey(e)) return;
   if (!timeline || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
   if (e.key === 'Escape' && cancelDrag()) { e.preventDefault(); return; }
   if (handleMarkerKey(e)) return;
@@ -1254,62 +1250,6 @@ async function save() {
   }
 }
 
-// MARK: Export
-
-let exporting = null;
-
-/// Renders every frame with the preview compositor at full size and encodes it with the timeline mix.
-async function exportTimeline() {
-  if (!timeline || exporting) return;
-  if (timeline.durationFrames === 0) { toast('Add clips to the timeline to export it'); return; }
-  if (timeline.outputColorSpace !== 'rec709') { toast('HDR timelines can only be exported on the Mac for now', true); return; }
-  const path = await window.__TAURI__.dialog.save({
-    title: 'Export', defaultPath: `${timeline.name}.mp4`, filters: [{ name: 'MPEG-4 Movie', extensions: ['mp4'] }],
-  });
-  if (!path) return;
-  stop();
-  const source = timeline, W = source.width, H = source.height, total = source.durationFrames;
-  const job = exporting = { cancelled: false };
-  $('exportTitle').textContent = `Exporting ${source.name}`;
-  $('exportProgress').style.width = '0';
-  $('exportStatus').textContent = '';
-  $('exportSheet').hidden = false;
-  let started = false;
-  try {
-    const plan = await audioPlan();
-    await invoke('export_start', { path, width: W, height: H, fps: source.fps, totalFrames: total, plan });
-    started = true;
-    const ctx = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true });
-    for (let f = 0; f < total; f++) {
-      if (job.cancelled) break;
-      const result = (await engine({ command: 'frame', timelineId: source.id, frame: f })).frame;
-      const missing = result.layers.find((layer) => !layer.text && layer.status !== 'ready');
-      if (missing) throw new Error(`The clip at ${result.timecode} is ${missing.status}, so it can't be exported`);
-      await Promise.all([loadTextFonts(result.layers, H), LookGL.get()?.prepare(result.layers)]);
-      const images = await Promise.all(result.layers.map((layer) => layerImage(layer, W, H, 'export_media_frame')));
-      compositeLayers(ctx, W, H, result.layers, images);
-      await invoke('export_frame', new Uint8Array(ctx.getImageData(0, 0, W, H).data.buffer));
-      $('exportProgress').style.width = `${(f + 1) / total * 100}%`;
-      $('exportStatus').textContent = `${f + 1} of ${total} frames`;
-    }
-    if (job.cancelled) { await invoke('export_cancel'); toast('Export cancelled'); return; }
-    const unreadable = await invoke('export_finish');
-    const silent = plan.skipped.length + unreadable.length;
-    toast(silent ? `Exported. Audio from ${silent} clip${silent > 1 ? 's' : ''} isn't in it yet` : `Exported ${projectName(path)}`, silent > 0);
-    notifyExportFinished(source.name, W, H, silent);
-  } catch (error) {
-    if (started) await invoke('export_cancel');
-    toast(`Export failed: ${error.message ?? error}`, true);
-    notifyExportFailed(source.name, String(error.message ?? error));
-  } finally {
-    exporting = null;
-    $('exportSheet').hidden = true;
-  }
-}
-
-$('exportButton').onclick = exportTimeline;
-$('exportCancel').onclick = () => { if (exporting) exporting.cancelled = true; };
-
 async function confirmDiscard() {
   if (!editState.edited) return true;
   return window.__TAURI__.dialog.ask("Your changes to this project will be lost if you don't save them.", {
@@ -1324,7 +1264,7 @@ $('toolRazor').onclick = () => setTool('razor');
 
 window.__TAURI__.window.getCurrentWindow().onCloseRequested(async (event) => {
   if (!(await confirmDiscard())) { event.preventDefault(); return; }
-  if (exporting) { exporting.cancelled = true; await invoke('export_cancel'); }
+  await invoke('export_cancel_all');
 });
 
 function clockLabel(seconds) {
