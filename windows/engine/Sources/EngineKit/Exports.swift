@@ -45,6 +45,8 @@ public struct VideoExportJob: Encodable, Sendable {
     /// h264, h265, prores or hevcHDR.
     var codec: String
     var hdrTransfer: String?
+    /// Bits per second, from the size estimate the export sheet shows.
+    var bitRate: Int64
     var audioPlan: AudioPlan
 }
 
@@ -84,6 +86,7 @@ public struct ExportSummary: Encodable, Sendable {
     var estimatedSize: String
     var videroMissing: Int
     var videroSize: String
+    var projectId: String
 }
 
 extension Engine {
@@ -166,7 +169,8 @@ extension Engine {
             fileExtension: format.fileExtension,
             estimatedSize: ByteCountFormatter.string(fromByteCount: codec.estimatedBytes(seconds: seconds, renderSize: render), countStyle: .file),
             videroMissing: videro.missing,
-            videroSize: ByteCountFormatter.string(fromByteCount: videro.bytes, countStyle: .file)
+            videroSize: ByteCountFormatter.string(fromByteCount: videro.bytes, countStyle: .file),
+            projectId: projectId
         )
     }
 
@@ -225,6 +229,7 @@ extension Engine {
             video: VideoExportJob(
                 snapshotId: UUID().uuidString, width: Int(render.width), height: Int(render.height), fps: timeline.fps,
                 totalFrames: timeline.totalFrames, codec: codec, hdrTransfer: format.hdrTransfer(for: timeline.outputColorSpace)?.rawValue,
+                bitRate: (VideoCodec(exportFormat: format) ?? .h264).estimatedBytes(seconds: 1, renderSize: render) * 8,
                 audioPlan: Self.audioPlan(of: timeline, entries: entries, projectURL: projectURL)
             )
         )

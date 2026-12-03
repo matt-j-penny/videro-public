@@ -6,6 +6,7 @@ mod audio_analysis;
 mod decoder;
 mod engine;
 mod export;
+mod exports;
 mod home;
 mod look_render;
 mod profiles_skills;
@@ -59,49 +60,75 @@ fn export_media_frame(
     decoders.0.frame(&path, t, width, height).map(Response::new)
 }
 
+/// Which codecs the export sheet can offer with this FFmpeg build.
 #[tauri::command(async)]
-fn export_start(
-    exports: State<'_, export::Exports>,
-    path: String,
-    width: u32,
-    height: u32,
-    fps: u32,
-    total_frames: i64,
-    plan: audio::Plan,
-) -> Result<(), String> {
-    let mut current = exports.0.lock().unwrap();
-    if current.is_some() {
-        return Err("export_in_progress".into());
-    }
-    *current = Some(export::Session::start(std::path::Path::new(&path), width, height, total_frames, plan, fps)?);
-    Ok(())
+fn export_capabilities() -> &'static std::collections::HashMap<&'static str, bool> {
+    export::available_codecs()
 }
 
-/// The body is the next frame as raw RGBA bytes.
+/// The export sheet's job: the engine prepares it from the sheet's choices, then it joins the queue.
 #[tauri::command(async)]
-fn export_frame(exports: State<'_, export::Exports>, request: tauri::ipc::Request<'_>) -> Result<i64, String> {
+fn export_enqueue(
+    app: AppHandle,
+    engine: State<'_, engine::Engine>,
+    queue: State<'_, exports::ExportQueue>,
+    settings: Value,
+) -> Result<Value, String> {
+    let response = engine.request(serde_json::json!({ "command": "prepareExport", "exportSettings": settings }))?;
+    if response["ok"] != true {
+        return Err(response["message"].as_str().unwrap_or("The export couldn't be prepared.").to_string());
+    }
+    let prepared = &response["preparedExport"];
+    queue.enqueue(&app, prepared).inspect_err(|_| {
+        if let Some(snapshot) = prepared["video"]["snapshotId"].as_str() {
+            let _ = engine.request(serde_json::json!({ "command": "releaseExport", "snapshotId": snapshot }));
+        }
+    })
+}
+
+#[tauri::command(async)]
+fn export_jobs(queue: State<'_, exports::ExportQueue>) -> Vec<exports::JobRow> {
+    queue.rows()
+}
+
+/// The body is the rendering job's next frame as raw RGBA bytes; its id is the `job-id` header. False once it is canceling.
+#[tauri::command(async)]
+fn export_frame(app: AppHandle, queue: State<'_, exports::ExportQueue>, request: tauri::ipc::Request<'_>) -> Result<bool, String> {
     let tauri::ipc::InvokeBody::Raw(rgba) = request.body() else {
         return Err("invalid_frame: expected raw bytes".into());
     };
-    let mut current = exports.0.lock().unwrap();
-    let session = current.as_mut().ok_or("no_export")?;
-    let written = session.write_frame(rgba);
-    if written.is_err() {
-        *current = None;
-    }
-    written
-}
-
-/// Finishes the file; returns audio files that could not be read and are silent in it.
-#[tauri::command(async)]
-fn export_finish(exports: State<'_, export::Exports>) -> Result<Vec<String>, String> {
-    let session = exports.0.lock().unwrap().take().ok_or("no_export")?;
-    session.finish()
+    let id = request.headers().get("job-id").and_then(|v| v.to_str().ok()).ok_or("invalid_frame: no job-id")?;
+    queue.write_frame(&app, id, rgba)
 }
 
 #[tauri::command(async)]
-fn export_cancel(exports: State<'_, export::Exports>) {
-    exports.0.lock().unwrap().take();
+fn export_render_done(app: AppHandle, queue: State<'_, exports::ExportQueue>, job_id: String) -> Result<(), String> {
+    queue.render_done(&app, &job_id)
+}
+
+#[tauri::command(async)]
+fn export_render_failed(app: AppHandle, queue: State<'_, exports::ExportQueue>, job_id: String, message: String) {
+    queue.render_failed(&app, &job_id, message);
+}
+
+#[tauri::command(async)]
+fn export_cancel_job(app: AppHandle, queue: State<'_, exports::ExportQueue>, job_id: String) -> bool {
+    queue.cancel(&app, &job_id)
+}
+
+#[tauri::command(async)]
+fn export_remove_job(app: AppHandle, queue: State<'_, exports::ExportQueue>, job_id: String) {
+    queue.remove(&app, &job_id);
+}
+
+#[tauri::command(async)]
+fn export_clear_finished(app: AppHandle, queue: State<'_, exports::ExportQueue>, project_id: String) {
+    queue.clear_finished(&app, &project_id);
+}
+
+#[tauri::command(async)]
+fn export_cancel_all(app: AppHandle, queue: State<'_, exports::ExportQueue>) {
+    queue.cancel_all(&app);
 }
 
 /// Filmstrip thumbnails use their own decoders so they never disturb preview playback.
@@ -331,7 +358,7 @@ fn main() {
         .manage(waveform::Waveforms::default())
         .manage(audio::Audio::default())
         .manage(ExportDecoders::default())
-        .manage(export::Exports::default())
+        .manage(exports::ExportQueue::default())
         .manage(transcribe::Transcriber::default())
         .manage(agent::AgentView::default())
         .manage(look_render::LookRenders::default())
@@ -346,10 +373,18 @@ fn main() {
                 let _ = notify.emit("agent-needs-speech-model", ());
             });
             let looks = app.handle().clone();
+            let queue = app.handle().clone();
             app.manage(engine::Engine::new(Box::new(move |callback| match callback["callback"].as_str() {
                 Some("probeMedia") => probe_reply(callback),
                 Some("renderLook") => looks.state::<look_render::LookRenders>().answer(&looks, callback),
                 Some("speechActivity" | "loudness") => analysis.answer(callback),
+                Some("sourceTimecodes") => exports::source_timecodes(callback),
+                Some("enqueueExport") => queue.state::<exports::ExportQueue>().enqueue(&queue, &callback["job"])
+                    .unwrap_or_else(|error| serde_json::json!({ "error": error })),
+                Some("exportJobs") => serde_json::json!({ "jobs": queue.state::<exports::ExportQueue>().rows() }),
+                Some("cancelExport") => serde_json::json!({
+                    "accepted": queue.state::<exports::ExportQueue>().cancel(&queue, callback["jobId"].as_str().unwrap_or_default())
+                }),
                 _ => fonts.answer(callback),
             })));
             agent::start_mcp_server(app.handle().clone());
@@ -357,7 +392,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             engine_request, media_frame, thumbnail, waveform, launch_project, audio_play, audio_stop, audio_position,
-            probe_media, export_media_frame, export_start, export_frame, export_finish, export_cancel,
+            probe_media, export_media_frame, export_capabilities, export_enqueue, export_jobs, export_frame,
+            export_render_done, export_render_failed, export_cancel_job, export_remove_job, export_clear_finished, export_cancel_all,
             transcription_model_status, transcription_model_install, transcription_model_cancel, transcribe_media,
             transcribe_media_cancel, transcribe_voice_note, templates_catalog, agent::agent_view, agent::agent_status,
             agent::agent_send, agent::agent_cancel, agent::agent_set_api_key, agent::agent_connect, agent::agent_connect_cancel,
