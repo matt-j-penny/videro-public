@@ -201,11 +201,17 @@ fn folder_bytes(path: &Path) -> u64 {
         .sum()
 }
 
+/// The folder Clear Cache empties. On Windows the app cache folder is also the local app data folder, which holds the
+/// speech model, samples and the WebView's data, so the cache gets a folder of its own.
+pub fn cache_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
+    app.path().app_cache_dir().map(|dir| dir.join("Cache")).map_err(|e| format!("no_cache_dir: {e}"))
+}
+
 /// The cache folder (transcripts) and the downloaded speech model, with their sizes.
 #[tauri::command(async)]
 pub fn storage_usage(app: AppHandle) -> Result<Value, String> {
-    let cache = app.path().app_cache_dir().map_err(|e| e.to_string())?;
-    let model = app.path().app_data_dir().map(|dir| transcribe::model_dir(&dir)).map_err(|e| e.to_string())?;
+    let cache = cache_dir(&app)?;
+    let model = transcribe::model_dir(&app)?;
     Ok(json!({
         "cachePath": cache.to_string_lossy(), "cacheBytes": folder_bytes(&cache),
         "modelPath": model.to_string_lossy(), "modelBytes": folder_bytes(&model),
@@ -215,7 +221,7 @@ pub fn storage_usage(app: AppHandle) -> Result<Value, String> {
 /// Empties the cache folder; its files rebuild as needed.
 #[tauri::command(async)]
 pub fn storage_clear_cache(app: AppHandle) -> Result<Value, String> {
-    let cache = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    let cache = cache_dir(&app)?;
     let mut failed = 0;
     for entry in std::fs::read_dir(&cache).into_iter().flatten().flatten() {
         let path = entry.path();
@@ -226,4 +232,17 @@ pub fn storage_clear_cache(app: AppHandle) -> Result<Value, String> {
         return Err(format!("Couldn't remove {failed} cached file(s)."));
     }
     storage_usage(app)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clearing_the_cache_cannot_reach_the_speech_model_or_local_app_data() {
+        let app = tauri::test::mock_app();
+        let cache = cache_dir(app.handle()).unwrap();
+        assert!(!transcribe::model_dir(app.handle()).unwrap().starts_with(&cache));
+        assert!(!app.path().app_local_data_dir().unwrap().starts_with(&cache));
+    }
 }

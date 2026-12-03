@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tauri::{AppHandle, Manager, Runtime};
 
 const MODEL_URL: &str =
     "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2";
@@ -25,8 +26,9 @@ const VAD_WINDOW: i32 = 512;
 const SEGMENT_PAUSE_SECONDS: f64 = 0.8;
 const PROGRESS_STEP: f64 = 0.005;
 
-pub fn model_dir(app_data: &Path) -> PathBuf {
-    app_data.join("TranscriptionModels").join(MODEL_NAME)
+/// The speech model's folder, in the per-user local app data folder: it's large and belongs to this machine.
+pub fn model_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
+    app.path().app_local_data_dir().map(|dir| dir.join("TranscriptionModels").join(MODEL_NAME)).map_err(|e| format!("no_app_data_dir: {e}"))
 }
 
 /// The Silero VAD model installed with the speech model.

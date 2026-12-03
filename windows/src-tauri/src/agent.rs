@@ -182,7 +182,7 @@ pub fn call_tool<R: Runtime>(app: &AppHandle<R>, name: &str, arguments: &Value) 
     let Some((timeline_id, frame)) = app.state::<AgentView>().0.lock().unwrap().clone() else {
         return ToolReply::error("No project is open in Videro. Open one, then try again.");
     };
-    let transcripts = match app.path().app_cache_dir() {
+    let transcripts = match crate::settings::cache_dir(app) {
         Ok(dir) => dir.join("Transcripts"),
         Err(e) => return ToolReply::error(format!("Videro can't find its cache folder: {e}")),
     };
@@ -230,7 +230,7 @@ pub fn call_tool<R: Runtime>(app: &AppHandle<R>, name: &str, arguments: &Value) 
 }
 
 fn transcribe_jobs<R: Runtime>(app: &AppHandle<R>, jobs: &Value) -> Result<(), String> {
-    let model = transcribe::model_dir(&app.path().app_data_dir().map_err(|e| e.to_string())?);
+    let model = transcribe::model_dir(app)?;
     let transcriber = app.state::<transcribe::Transcriber>();
     let deepgram = crate::settings::deepgram_key();
     let installed = matches!(transcriber.status(&model), transcribe::ModelStatus::Installed);

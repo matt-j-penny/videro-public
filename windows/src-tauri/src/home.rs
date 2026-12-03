@@ -183,7 +183,7 @@ pub fn samples_list() -> Result<Value, String> {
 /// The sample's project in the samples cache, downloading it first when needed; progress arrives as `sample-progress`.
 #[tauri::command(async)]
 pub fn sample_open(app: AppHandle, slug: String) -> Result<String, String> {
-    let cache = app_data(&app)?.join("Samples").to_string_lossy().into_owned();
+    let cache = app.path().app_local_data_dir().map_err(|e| format!("no_app_data_dir: {e}"))?.join("Samples").to_string_lossy().into_owned();
     if let Some(path) = request(json!({"command": "cachedSample", "destination": cache, "slug": slug}))?["package"]["packagePath"].as_str() {
         return Ok(path.to_string());
     }

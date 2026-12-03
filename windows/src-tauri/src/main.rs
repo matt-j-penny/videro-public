@@ -20,7 +20,7 @@ mod waveform;
 
 use ffmpeg_next as ffmpeg;
 use serde_json::Value;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -228,19 +228,15 @@ fn launch_project() -> Option<String> {
     std::env::args().skip(1).find(|arg| arg.to_lowercase().trim_end_matches(['/', '\\']).ends_with(".videro"))
 }
 
-fn transcription_model_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path().app_data_dir().map(|dir| transcribe::model_dir(&dir)).map_err(|e| format!("no_app_data_dir: {e}"))
-}
-
 #[tauri::command(async)]
 fn transcription_model_status(app: AppHandle, transcriber: State<'_, transcribe::Transcriber>) -> Result<transcribe::ModelStatus, String> {
-    Ok(transcriber.status(&transcription_model_dir(&app)?))
+    Ok(transcriber.status(&transcribe::model_dir(&app)?))
 }
 
 /// Downloads the model once; progress arrives as `transcription-model-progress` events carrying the status.
 #[tauri::command]
 async fn transcription_model_install(app: AppHandle) -> Result<transcribe::ModelStatus, String> {
-    let dir = transcription_model_dir(&app)?;
+    let dir = transcribe::model_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let transcriber = app.state::<transcribe::Transcriber>();
         transcriber.install(&dir, |status| {
@@ -259,7 +255,7 @@ fn transcription_model_cancel(transcriber: State<'_, transcribe::Transcriber>) {
 
 #[tauri::command(async)]
 fn transcription_model_remove(app: AppHandle, transcriber: State<'_, transcribe::Transcriber>) -> Result<transcribe::ModelStatus, String> {
-    let dir = transcription_model_dir(&app)?;
+    let dir = transcribe::model_dir(&app)?;
     transcriber.remove(&dir)?;
     let status = transcriber.status(&dir);
     let _ = app.emit("transcription-model-progress", &status);
@@ -286,7 +282,7 @@ async fn transcribe_media(
         (None, None) => None,
         _ => return Err("invalid_range: give both startSeconds and endSeconds or neither".into()),
     };
-    let dir = transcription_model_dir(&app)?;
+    let dir = transcribe::model_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let transcript = app.state::<transcribe::Transcriber>().transcribe(&dir, &path, range)?;
         transcribe::write_transcript(&transcript, Path::new(&out_path))
@@ -312,7 +308,7 @@ fn transcribe_voice_note(
     if !samples.iter().all(|s| s.is_finite()) {
         return Err("invalid_samples: not finite".into());
     }
-    Ok(transcriber.transcribe_samples(&transcription_model_dir(&app)?, &samples)?.text)
+    Ok(transcriber.transcribe_samples(&transcribe::model_dir(&app)?, &samples)?.text)
 }
 
 #[tauri::command(async)]
@@ -378,7 +374,7 @@ fn main() {
             let handle = app.handle().clone();
             let fonts = Arc::new(text_measure::Fonts::new(move || bundled_fonts(&handle)));
             app.manage(fonts.clone());
-            let vad_model = transcription_model_dir(app.handle()).map(|dir| transcribe::vad_model(&dir)).unwrap_or_default();
+            let vad_model = transcribe::model_dir(app.handle()).map(|dir| transcribe::vad_model(&dir)).unwrap_or_default();
             let notify = app.handle().clone();
             let analysis = audio_analysis::AudioAnalysis::new(vad_model, move || {
                 let _ = notify.emit("agent-needs-speech-model", ());
