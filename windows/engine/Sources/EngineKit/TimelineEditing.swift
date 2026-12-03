@@ -96,7 +96,9 @@ extension Engine {
                 timelines[i].name = name
             }
         case "deleteTimeline":
-            return try deleteTimeline(try need(r.targetId, "targetId"), requestId: id)
+            let targetId = try need(r.targetId, "targetId")
+            _ = try timeline(targetId)
+            return try deleteMediaItems(mediaIds: [], folderIds: [], timelineIds: [targetId], requestId: id)
         case "closeTimelineTab", "closeOtherTimelineTabs":
             return try closeTabs(keeping: request.command == "closeOtherTimelineTabs", targetId: try need(r.targetId, "targetId"), requestId: id)
         case "openAllTimelineTabs":
@@ -227,28 +229,6 @@ extension Engine {
         activateTimeline(added.id)
         var response = EngineResponse(id: requestId, ok: true, changed: true, project: projectSummary(), editState: editState)
         response.timelineId = added.id
-        return response
-    }
-
-    private mutating func deleteTimeline(_ targetId: String, requestId: Int) throws -> EngineResponse {
-        guard let timelines = file?.timelines, timelines.contains(where: { $0.id == targetId }) else {
-            throw EngineError(code: "timeline_not_found", message: "No timeline \(targetId)")
-        }
-        guard timelines.count > 1 else {
-            throw EngineError(code: "refused", message: "Can't delete every timeline — the project needs at least one.")
-        }
-        let open = file?.openTimelineIds ?? []
-        let wasActive = (file?.activeTimelineId ?? timelines[0].id) == targetId
-        let fallback = wasActive ? (open.first { $0 != targetId } ?? timelines.first { $0.id != targetId }!.id) : nil
-        if let fallback { activateTimeline(fallback) }
-        let recordedOn = fallback ?? file?.activeTimelineId ?? timelines[0].id
-        _ = try editProject(timelineId: recordedOn, actionName: "Delete Timeline", requestId: requestId) {
-            $0.removeAll { $0.id == targetId }
-        }
-        file!.openTimelineIds = file!.openTimelineIds?.filter { $0 != targetId }
-        file!.viewStates?.removeValue(forKey: targetId)
-        var response = EngineResponse(id: requestId, ok: true, changed: true, project: projectSummary(), editState: editState)
-        response.timelineId = fallback
         return response
     }
 

@@ -57,6 +57,11 @@ const ICON_PATHS = {
   textAlignCenter: '<path d="M2.5 4h11M4.5 7h7M2.5 10h11M4.5 13h7" fill="none"/>',
   textAlignRight: '<path d="M2.5 4h11M6.5 7h7M2.5 10h11M6.5 13h7" fill="none"/>',
   sparkles: '<path d="M6.5 2.2 7.6 5.4l3.2 1.1-3.2 1.1-1.1 3.2-1.1-3.2-3.2-1.1 3.2-1.1zM11.8 9.4l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z" class="f"/>',
+  squareGrid: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" fill="none"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1" fill="none"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1" fill="none"/><rect x="9" y="9" width="4.5" height="4.5" rx="1" fill="none"/>',
+  sortArrows: '<path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5" fill="none"/>',
+  filter: '<path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3" fill="none"/>',
+  photo: '<rect x="2" y="3" width="12" height="10" rx="1.5" fill="none"/><circle cx="5.8" cy="6.3" r="1.1" class="f"/><path d="m2.5 11.5 3.5-3 2.5 2 2-1.5 3 2.5" fill="none"/>',
+  doc: '<path d="M4 1.8h5l3 3v9.4H4z" fill="none"/><path d="M9 1.8v3h3" fill="none"/>',
 };
 
 function iconSVG(name, size = 13) {

@@ -108,17 +108,27 @@
       <button class="title-tab" data-section="templatesSection">Templates</button>
     </div>
     <div class="panel-section" id="mediaSection">
-      <div class="media-toolbar">
-        <button class="import-capsule" id="importMedia">Import</button>
-        <span class="spacer"></span>
-        <span class="media-count" id="mediaCount"></span>
+      <div class="library-toolbar">
+        <div class="library-actions">
+          <button class="import-capsule" id="importMedia">Import</button>
+          <button class="icon-button small" id="libraryMore" data-icon="ellipsis" title="More"></button>
+          <span class="spacer"></span>
+          <label class="search-field library-search">
+            <button id="librarySearchButton" data-icon="magnifier" title="Search"></button>
+            <input id="librarySearchInput" placeholder="Search" spellcheck="false">
+            <button id="librarySearchClear" data-icon="xmarkCircle" title="Clear search" hidden></button>
+          </label>
+          <button class="icon-button small" id="libraryView" data-icon="squareGrid" title="View"></button>
+          <button class="icon-button small" id="librarySort" data-icon="sortArrows" title="Sort"></button>
+          <button class="icon-button small" id="libraryFilter" data-icon="filter" title="Filter"></button>
+        </div>
+        <div class="library-context">
+          <div class="library-path" id="libraryPath"></div>
+          <span class="media-count" id="mediaCount"></span>
+        </div>
       </div>
-      <div class="media-grid" id="mediaGrid"></div>
-      <div class="media-empty" id="mediaEmpty">
-        <span class="empty-icon" data-icon="folder"></span>
-        <strong>No media yet</strong>
-        <span>Import files to start editing</span>
-      </div>
+      <div class="library-body" id="libraryBody" tabindex="0"></div>
+      <div class="library-toast" id="libraryToast" hidden></div>
     </div>
     <div class="panel-section" id="templatesSection" hidden>
       <label class="search-field">
@@ -266,6 +276,18 @@
 
 </div>
 
+<div class="modal-backdrop" id="matteSheet" hidden>
+  <div class="sheet matte-sheet" role="dialog" aria-label="Create Matte">
+    <label class="matte-row"><span>Color</span><input type="color" id="matteColor" value="#000000"></label>
+    <label class="matte-row"><span>Aspect</span><select class="export-select" id="matteAspect"></select></label>
+    <div class="matte-row"><span>Size</span><span class="matte-size" id="matteSize"></span></div>
+    <div class="matte-error" id="matteError" hidden></div>
+    <div class="sheet-actions">
+      <button class="capsule" id="matteCancel">Cancel</button>
+      <button class="capsule prominent" id="matteCreate">Create Matte</button>
+    </div>
+  </div>
+</div>
 <div class="modal-backdrop" id="exportSheet" hidden>
   <div class="sheet export-sheet" role="dialog" aria-label="Export">
     <div class="export-settings">
@@ -395,6 +417,7 @@
 
 <script src="icons.js"></script>
 <script src="icons-app.js"></script>
+<script src="app-drag.js"></script>
 <script src="preferences.js"></script>
 <script src="font-matching.js"></script>
 <script src="text.js"></script>
@@ -411,6 +434,7 @@
 <script src="settings-agent.js"></script>
 <script src="timeline-editing.js"></script>
 <script src="agent.js"></script>
+<script src="media-panel.js"></script>
 <script src="templates.js"></script>
 <script src="project-settings.js"></script>
 <script src="home.js"></script>

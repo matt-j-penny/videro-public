@@ -441,14 +441,16 @@ struct EngineMediaTests {
         let video = dir.appendingPathComponent("clip.mp4"), still = dir.appendingPathComponent("still.png")
         let notes = dir.appendingPathComponent("notes.txt")
         for url in [video, still, notes] { try Data().write(to: url) }
-        var engine = Engine()
+        let host = StubHost()
+        host.probes[StubHost.key(video.path)] = ["durationSeconds": 4, "hasAudio": true, "width": 1920, "height": 1080, "fps": 30]
+        var engine = Engine(host: host.link)
         let project = try #require(engine.handle(line: #"{"id":1,"command":"newProject","path":"\#(dir.appendingPathComponent("P.videro").path)"}"#).project)
 
-        let imported = engine.handle(line: #"{"id":2,"command":"importMedia","items":[{"path":"\#(video.path)","durationSeconds":4,"hasAudio":true,"width":1920,"height":1080,"fps":30},{"path":"\#(still.path)"},{"path":"\#(notes.path)","durationSeconds":1},{"path":"\#(dir.path)/gone.mp4","durationSeconds":1}]}"#)
+        let imported = engine.handle(line: #"{"id":2,"command":"importMedia","paths":["\#(video.path)","\#(still.path)","\#(notes.path)"]}"#)
         let media = try #require(imported.project?.media)
         #expect(media.map(\.type) == ["video", "image"])
         #expect(media[1].durationSeconds == Defaults.imageDurationSeconds)
-        #expect(imported.skippedPaths?.map(\.reason) == ["unsupported_type", "missing"])
+        #expect(imported.skippedPaths?.map(\.reason) == ["unsupported_type"])
 
         let added = engine.handle(line: #"{"id":3,"command":"addToTimeline","timelineId":"\#(project.activeTimelineId)","mediaIds":["\#(media[0].id)","\#(media[1].id)"],"frame":30}"#)
         let tracks = try #require(added.project?.timelines[0].tracks)
@@ -459,7 +461,7 @@ struct EngineMediaTests {
 
         _ = engine.handle(line: #"{"id":4,"command":"save"}"#)
         let manifest = try JSONDecoder().decode(MediaManifest.self, from: Data(contentsOf: dir.appendingPathComponent("P.videro/\(ProjectPackage.manifestFilename)")))
-        #expect(manifest.entries.map(\.name) == ["clip.mp4", "still.png"])
+        #expect(manifest.entries.map(\.name) == ["clip", "still"])
         #expect(manifest.entries[0].source == .external(absolutePath: video.standardizedFileURL.path))
     }
 

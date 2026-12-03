@@ -5444,6 +5444,7 @@ dependencies = [
  "fontdb",
  "keyring",
  "percent-encoding",
+ "png",
  "rustybuzz",
  "serde",
  "serde_json",

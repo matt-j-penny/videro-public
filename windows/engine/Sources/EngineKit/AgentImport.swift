@@ -3,8 +3,6 @@ import VideroCore
 
 /// import_media in the Windows engine: files are probed by the host and referenced in place, as the Import button does.
 extension Engine {
-    static let importIsNotUndoableNote = "Imports aren't undo steps in Videro for Windows; undo reverses the latest timeline edit."
-
     mutating func importMedia(_ request: ImportTools.Request, requestId: Int) throws -> EngineResponse {
         guard let projectURL else { throw ToolError("No project is open; cannot import") }
         if let folderPath = request.folderPath {
@@ -58,18 +56,18 @@ extension Engine {
 
         var imported = entry
         if let name = request.name { imported.name = name }
-        if let folderPath = request.folderPath {
-            imported.folderId = try FolderPaths.resolveOrCreate(folderPath, folders: manifest.folders) { name, parent in
-                let folder = MediaFolder(name: name, parentFolderId: parent)
-                manifest.folders.append(folder)
-                return folder.id
-            }.id
+        var response = try editDocument(timelineId: activeTimelineId, actionName: "Import Media", requestId: requestId) { _, library in
+            if let folderPath = request.folderPath {
+                imported.folderId = try FolderPaths.resolveOrCreate(folderPath, folders: library.folders) { name, parent in
+                    let folder = MediaFolder(name: name, parentFolderId: parent)
+                    library.folders.append(folder)
+                    return folder.id
+                }.id
+            }
+            library.entries.append(imported)
         }
-        manifest.entries.append(imported)
-        edited = true
-        var response = EngineResponse(id: requestId, ok: true, changed: true, project: projectSummary(), editState: editState)
         response.toolResult = AgentToolReply(
-            text: ImportTools.readyReceipt(mediaRef: imported.id, name: imported.name, type: imported.type, note: Self.importIsNotUndoableNote),
+            text: ImportTools.readyReceipt(mediaRef: imported.id, name: imported.name, type: imported.type),
             isError: false
         )
         return response

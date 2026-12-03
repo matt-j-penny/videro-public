@@ -34,8 +34,9 @@ public struct EngineRequest: Decodable, Sendable {
     public var aspectRatio: String?
     public var frames: [Int]?
     public var clips: [ClipFrames]?
-    public var items: [ImportItem]?
     public var mediaIds: [String]?
+    /// addToTimeline: the source seconds [start, end] to place of some media, keyed by media id; the rest is placed whole.
+    public var segments: [String: [Double]]?
     public var trackIndex: Int?
     /// addToTimeline: insert at `frame` and push later clips along instead of overwriting.
     public var ripple: Bool?
@@ -170,6 +171,8 @@ public struct EngineResponse: Encodable, Sendable {
     public var exportOptions: ExportOptions?
     /// exportSummary: the export sheet's footer for the current choices.
     public var exportSummary: ExportSummary?
+    /// Media library commands: what was made or found.
+    public var library: MediaLibraryReply?
 
     static func failure(_ id: Int?, _ error: EngineError) -> EngineResponse {
         EngineResponse(id: id, ok: false, error: error.code, message: error.message)
@@ -187,7 +190,9 @@ public struct ProjectSummary: Encodable, Sendable {
     /// Timelines with a tab open, in tab order.
     public var openTimelineIds: [String] = []
     public var timelines: [TimelineSummary]
+    /// In library order, which is the order media was added.
     public var media: [MediaSummary]
+    public var folders: [MediaFolder]
     public var editState: EditState
 }
 
@@ -199,6 +204,8 @@ public struct MediaSummary: Encodable, Sendable {
     /// The file when it exists on disk.
     public var path: String?
     public var sourceAspect: Double?
+    public var hasAudio: Bool
+    public var folderId: String?
 }
 
 public struct EditState: Encodable, Sendable, Equatable {
@@ -221,6 +228,7 @@ public struct TimelineSummary: Encodable, Sendable {
     public var tracks: [TrackSummary]
     /// In display order.
     public var markers: [TimelineMarker]
+    public var folderId: String?
 }
 
 public struct MarkerRequests: Encodable, Sendable {

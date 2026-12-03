@@ -185,7 +185,6 @@ struct Probe {
 
 /// What import needs to know about each file; unreadable files come back with no duration.
 // ponytail: ignores rotation metadata, so portrait phone video reports landscape size; read the display matrix when that matters.
-#[tauri::command(async)]
 fn probe_media(paths: Vec<String>) -> Vec<Probe> {
     paths
         .into_iter()
@@ -215,6 +214,38 @@ fn probe_media(paths: Vec<String>) -> Vec<Probe> {
 fn probe_reply(callback: &Value) -> Value {
     let paths: Vec<String> = callback["paths"].as_array().into_iter().flatten().filter_map(|p| p.as_str().map(str::to_owned)).collect();
     serde_json::json!({ "probes": probe_media(paths) })
+}
+
+/// The engine's writeMatte callback: a solid-colour PNG, staged beside the destination and renamed into place.
+fn write_matte(callback: &Value) -> Value {
+    let path = Path::new(callback["path"].as_str().unwrap_or_default());
+    let size = |key: &str| callback[key].as_u64().filter(|v| (2..=16_384).contains(v)).map(|v| v as u32);
+    let rgb: Vec<u8> = callback["rgb"].as_array().into_iter().flatten().map(|c| c.as_u64().unwrap_or(0).min(255) as u8).collect();
+    let (Some(width), Some(height), true, Some(dir)) = (size("width"), size("height"), rgb.len() == 3, path.parent()) else {
+        return serde_json::json!({ "error": "invalid matte request" });
+    };
+    let staged = path.with_extension("png.partial");
+    let written = (|| -> Result<(), Box<dyn std::error::Error>> {
+        std::fs::create_dir_all(dir)?;
+        let mut encoder = png::Encoder::new(std::io::BufWriter::new(std::fs::File::create(&staged)?), width, height);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut stream = encoder.write_header()?.into_stream_writer()?;
+        let row = rgb.repeat(width as usize);
+        for _ in 0..height {
+            std::io::Write::write_all(&mut stream, &row)?;
+        }
+        stream.finish()?;
+        std::fs::rename(&staged, path)?;
+        Ok(())
+    })();
+    match written {
+        Ok(()) => serde_json::json!({}),
+        Err(error) => {
+            let _ = std::fs::remove_file(&staged);
+            serde_json::json!({ "error": error.to_string() })
+        }
+    }
 }
 
 #[tauri::command(async)]
@@ -383,6 +414,7 @@ fn main() {
             let queue = app.handle().clone();
             app.manage(engine::Engine::new(Box::new(move |callback| match callback["callback"].as_str() {
                 Some("probeMedia") => probe_reply(callback),
+                Some("writeMatte") => write_matte(callback),
                 Some("renderLook") => looks.state::<look_render::LookRenders>().answer(&looks, callback),
                 Some("speechActivity" | "loudness") => analysis.answer(callback),
                 Some("sourceTimecodes") => exports::source_timecodes(callback),
@@ -401,12 +433,12 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             engine_request, font_families, media_frame, thumbnail, waveform, launch_project, audio_play, audio_stop, audio_position,
-            probe_media, export_media_frame, export_capabilities, export_enqueue, export_jobs, export_frame,
+            export_media_frame, export_capabilities, export_enqueue, export_jobs, export_frame,
             export_render_done, export_render_failed, export_cancel_job, export_remove_job, export_clear_finished, export_cancel_all,
             transcription_model_status, transcription_model_install, transcription_model_cancel, transcribe_media,
             transcribe_media_cancel, transcribe_voice_note, templates_catalog, agent::agent_view, agent::agent_status,
             agent::agent_send, agent::agent_cancel, agent::agent_set_api_key, agent::agent_connect, agent::agent_connect_cancel,
-            agent::agent_open_link, look_render::render_look_reply,
+            agent::agent_open_link, agent::transcripts_directory, look_render::render_look_reply,
             transcription_model_remove, mcp_endpoint, home::home_catalog, home::home_projects, home::home_register_project,
             home::home_remove_projects, home::home_delete_projects, home::home_reveal, home::home_thumbnail,
             home::home_write_thumbnail, home::home_default_folder, home::open_external, home::samples_list, home::sample_open,

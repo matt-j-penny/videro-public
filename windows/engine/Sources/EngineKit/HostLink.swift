@@ -39,6 +39,12 @@ public struct HostLink {
         return reply.probes
     }
 
+    /// Has the host write a solid-colour PNG, replacing nothing until it is complete.
+    func writeMatte(_ callback: WriteMatteCallback) throws {
+        let reply: HostErrorReply = try call(callback)
+        if let error = reply.error { throw EngineError(code: "matte_failed", message: "Videro couldn't write the matte: \(error)") }
+    }
+
     func call<Reply: Decodable>(_ callback: some Encodable) throws -> Reply {
         guard var line = try? JSONEncoder().encode(callback) else {
             throw ToolError("Videro couldn't encode a request to the app.")
@@ -103,4 +109,19 @@ struct ProbeMediaCallback: Encodable, Equatable {
 
 struct ProbeMediaReply: Decodable {
     var probes: [ImportItem]
+}
+
+/// `{"callback":"writeMatte",…}`: a width × height PNG of one opaque colour, written atomically at `path`.
+struct WriteMatteCallback: Encodable, Equatable {
+    var callback = "writeMatte"
+    var id: Int
+    var path: String
+    var width: Int
+    var height: Int
+    /// Red, green and blue, 0–255.
+    var rgb: [Int]
+}
+
+struct HostErrorReply: Decodable {
+    var error: String?
 }

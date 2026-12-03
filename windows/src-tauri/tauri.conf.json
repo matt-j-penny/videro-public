@@ -10,7 +10,7 @@
   },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "Videro", "width": 1440, "height": 920, "minWidth": 900, "minHeight": 600, "dragDropEnabled": false }],
+    "windows": [{ "title": "Videro", "width": 1440, "height": 920, "minWidth": 900, "minHeight": 600, "dragDropEnabled": true }],
     "security": { "csp": null }
   },
   "bundle": {

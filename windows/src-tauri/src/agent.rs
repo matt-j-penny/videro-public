@@ -177,18 +177,27 @@ fn list_tools<R: Runtime>(app: &AppHandle<R>) -> Result<Value, String> {
     serde_json::from_str(tools).map_err(|e| format!("engine_protocol: {e}"))
 }
 
+/// Where cached transcripts live, created if missing; the engine names each file by its media's path, size and date.
+pub fn transcripts_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
+    let dir = crate::settings::cache_dir(app).map_err(|e| format!("Videro can't find its cache folder: {e}"))?.join("Transcripts");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Videro can't create its transcript cache: {e}"))?;
+    Ok(dir)
+}
+
+#[tauri::command(async)]
+pub fn transcripts_directory(app: AppHandle) -> Result<String, String> {
+    transcripts_dir(&app).map(|dir| dir.to_string_lossy().into_owned())
+}
+
 /// Runs a tool in the engine, transcribing any media it needs first, and tells the editor when the timeline changed.
 pub fn call_tool<R: Runtime>(app: &AppHandle<R>, name: &str, arguments: &Value) -> ToolReply {
     let Some((timeline_id, frame)) = app.state::<AgentView>().0.lock().unwrap().clone() else {
         return ToolReply::error("No project is open in Videro. Open one, then try again.");
     };
-    let transcripts = match crate::settings::cache_dir(app) {
-        Ok(dir) => dir.join("Transcripts"),
-        Err(e) => return ToolReply::error(format!("Videro can't find its cache folder: {e}")),
+    let transcripts = match transcripts_dir(app) {
+        Ok(dir) => dir,
+        Err(e) => return ToolReply::error(e),
     };
-    if let Err(e) = std::fs::create_dir_all(&transcripts) {
-        return ToolReply::error(format!("Videro can't create its transcript cache: {e}"));
-    }
     let request = json!({
         "command": "callTool", "tool": name, "arguments": arguments.to_string(),
         "timelineId": timeline_id, "frame": frame, "transcriptDirectory": transcripts.to_string_lossy(),

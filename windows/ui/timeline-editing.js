@@ -3,7 +3,6 @@
 // Every edit is one engine command applying VideroCore's rules; drags preview through the same command with
 // preview: true, so the preview is exactly what commits.
 
-const TIMELINE_DRAG_TYPE = 'application/x-videro-timeline';
 const editing = { drag: null, range: null, gap: null, clipboard: null, slip: null, menu: null, busy: false, pending: false, insertFrame: null };
 const cssLength = (name) => parseFloat(css(name));
 
@@ -586,8 +585,7 @@ function inlineRename(place, value, commit, host = document.body) {
 // MARK: Timeline tabs (decorated from editor.js)
 
 function decorateTimelineTab(tab, t) {
-  tab.draggable = true;
-  tab.ondragstart = (e) => { e.dataTransfer.setData(TIMELINE_DRAG_TYPE, t.id); e.dataTransfer.effectAllowed = 'copy'; };
+  tab.onpointerdown = (e) => appDrag.begin(e, () => ({ timelineIds: [t.id] }), t.name);
   tab.ondblclick = () => renameTimeline(tab, t);
   tab.oncontextmenu = (e) => {
     e.preventDefault();
@@ -625,18 +623,13 @@ $('timelineTabsMenu').onclick = (e) => {
   ]);
 };
 
-// Dropping a tab on the tracks nests that timeline there, as dragging a timeline from the Mac's media panel does.
-$('clips').addEventListener('dragover', (e) => {
-  if (!timeline || !e.dataTransfer.types.includes(TIMELINE_DRAG_TYPE)) return;
-  e.preventDefault();
-  e.dataTransfer.dropEffect = 'copy';
-});
-$('clips').addEventListener('drop', (e) => {
-  if (!timeline || !e.dataTransfer.types.includes(TIMELINE_DRAG_TYPE)) return;
-  e.preventDefault();
-  const childId = e.dataTransfer.getData(TIMELINE_DRAG_TYPE);
-  const index = rowIndexAt(e.clientY);
-  editAndSelect({ command: 'nestTimeline', targetId: childId, frame: frameAtX(e.clientX), trackIndex: index >= 0 ? index : undefined });
+// Dropping a timeline tab or tile on the tracks nests that timeline there, as on the Mac.
+appDrag.target('#clips', {
+  accepts: (p) => Boolean(timeline && p.timelineIds?.length && !p.mediaIds?.length && !p.files),
+  drop: (e, p) => {
+    const index = rowIndexAt(e.clientY);
+    editAndSelect({ command: 'nestTimeline', targetId: p.timelineIds[0], frame: frameAtX(e.clientX), trackIndex: index >= 0 ? index : undefined });
+  },
 });
 
 $('clips').addEventListener('dblclick', (e) => {
@@ -651,9 +644,17 @@ function closeMenu() {
   editing.menu = null;
 }
 
-/// A menu at the pointer; items are { label, action, disabled } or { separator: true }.
+/// A menu at the pointer; items are { label, action, disabled, checked, submenu: [items] } or { separator: true }.
 function showMenu(clientX, clientY, items) {
   closeMenu();
+  editing.menu = document.createElement('div');
+  editing.menu.className = 'menu-layer';
+  document.body.appendChild(editing.menu);
+  menuPanel(clientX, clientY, items, 0);
+}
+
+function menuPanel(clientX, clientY, items, depth) {
+  for (const open of [...editing.menu.children].slice(depth)) open.remove();
   const menu = document.createElement('div');
   menu.className = 'menu context-menu';
   menu.setAttribute('role', 'menu');
@@ -663,19 +664,29 @@ function showMenu(clientX, clientY, items) {
       continue;
     }
     const button = document.createElement('button');
-    button.className = 'menu-item';
-    button.setAttribute('role', 'menuitem');
+    button.className = `menu-item${item.submenu ? ' has-submenu' : ''}`;
+    button.setAttribute('role', item.checked === undefined ? 'menuitem' : 'menuitemcheckbox');
+    if (item.checked !== undefined) button.setAttribute('aria-checked', String(item.checked));
     button.textContent = item.label;
-    button.disabled = Boolean(item.disabled);
-    button.onclick = () => { closeMenu(); item.action(); };
+    button.disabled = Boolean(item.disabled) || (item.submenu && !item.submenu.some((i) => !i.separator));
+    const openSubmenu = () => {
+      const rect = button.getBoundingClientRect();
+      menuPanel(rect.right, rect.top, item.submenu, depth + 1);
+    };
+    button.onpointerenter = () => (item.submenu ? openSubmenu() : menuPanel(0, 0, [], depth + 1));
+    button.onclick = () => {
+      if (item.submenu) { openSubmenu(); return; }
+      closeMenu();
+      item.action();
+    };
     menu.appendChild(button);
   }
   if (menu.lastChild?.classList.contains('menu-separator')) menu.lastChild.remove();
-  document.body.appendChild(menu);
+  if (!items.length) return;
+  editing.menu.appendChild(menu);
   const box = menu.getBoundingClientRect();
   menu.style.left = `${Math.min(clientX, innerWidth - box.width - 4)}px`;
   menu.style.top = `${Math.min(clientY, innerHeight - box.height - 4)}px`;
-  editing.menu = menu;
 }
 
 document.addEventListener('pointerdown', (e) => { if (editing.menu && !editing.menu.contains(e.target)) closeMenu(); }, true);

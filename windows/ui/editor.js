@@ -33,6 +33,7 @@ const THUMBNAIL_CONCURRENCY = 3;
 const PEAKS_PER_SECOND = 100;
 const WAVEFORM_DB_RANGE = 50;
 let thumbnailQueue = [], thumbnailsInFlight = 0, redrawTimer = null;
+const thumbnailWaiters = new Map();  // key -> resolvers waiting on a media panel thumbnail
 let wanted = null;
 
 // MARK: Engine
@@ -89,7 +90,8 @@ async function loadProject(request) {
   }
   const path = project.path;
   sourceTimeCache.clear();
-  thumbnailQueue = [];
+  for (const item of thumbnailQueue.splice(0)) settleThumbnail(item.key, undefined);
+  libraryProjectOpened();
   homeProjectOpened(path);
   document.title = `${projectName(path)} — Videro`;
   $('projectTitle').textContent = projectName(path);
@@ -104,114 +106,36 @@ async function loadProject(request) {
   selectTimeline(project.activeTimelineId);
 }
 
-// MARK: Media panel
-
-const MEDIA_DRAG_TYPE = 'application/x-videro-media';
-let selectedMediaId = null;
-
-function renderMedia() {
-  const media = project.media;
-  $('mediaCount').textContent = media.length ? `${media.length} item${media.length > 1 ? 's' : ''}` : '';
-  $('mediaEmpty').hidden = media.length > 0;
-  $('mediaGrid').hidden = media.length === 0;
-  $('mediaGrid').replaceChildren(...media.map((item) => {
-    const tile = document.createElement('div');
-    tile.className = `media-tile${item.id === selectedMediaId ? ' selected' : ''}${item.path ? '' : ' missing'}`;
-    tile.draggable = Boolean(item.path);
-    tile.innerHTML = '<div class="media-thumb"></div><div class="media-name"></div>';
-    tile.querySelector('.media-name').textContent = item.name;
-    const thumb = tile.querySelector('.media-thumb');
-    if (item.type !== 'image') {
-      const badge = document.createElement('span');
-      badge.className = 'media-duration';
-      badge.textContent = clockLabel(item.durationSeconds);
-      thumb.append(badge);
-    }
-    if (item.type === 'audio' || !item.path) {
-      thumb.insertAdjacentHTML('afterbegin', iconSVG(item.type === 'audio' ? 'speaker' : 'eyeSlash', 18));
-    } else {
-      loadMediaThumbnail(item, thumb);
-    }
-    tile.onclick = () => { selectedMediaId = item.id; renderMedia(); };
-    tile.ondblclick = () => addMedia([item.id], frame);
-    tile.ondragstart = (e) => {
-      e.dataTransfer.setData(MEDIA_DRAG_TYPE, item.id);
-      e.dataTransfer.effectAllowed = 'copy';
-    };
-    return tile;
-  }));
-}
-
-async function loadMediaThumbnail(item, thumb) {
-  const width = 160, height = Math.max(2, Math.round(width / (item.sourceAspect ?? 16 / 9) / 2) * 2);
-  try {
-    const t = item.type === 'image' ? 0 : Math.min(1, item.durationSeconds / 2);
-    const pixels = await invoke('thumbnail', { path: item.path, t, width, height });
-    const canvas = document.createElement('canvas');
-    canvas.width = width; canvas.height = height;
-    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0);
-    const img = document.createElement('img');
-    img.src = canvas.toDataURL('image/jpeg', 0.8);
-    thumb.prepend(img);
-  } catch {
-    thumb.insertAdjacentHTML('afterbegin', iconSVG('eyeSlash', 18));
-  }
-}
-
-const IMPORT_EXTENSIONS = ['mov', 'mp4', 'm4v', 'mp3', 'wav', 'aac', 'm4a', 'aiff', 'aif', 'aifc', 'caf', 'flac',
-  'png', 'jpg', 'jpeg', 'tiff', 'heic', 'webp'];
-const SKIP_REASONS = { unsupported_type: 'unsupported type', missing: 'not found', unreadable: 'unreadable' };
-
-async function importMedia() {
-  if (!project) return;
-  const picked = await window.__TAURI__.dialog.open({
-    multiple: true, title: 'Import Media', filters: [{ name: 'Media', extensions: IMPORT_EXTENSIONS }],
-  });
-  const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
-  if (!paths.length) return;
-  try {
-    const items = await invoke('probe_media', { paths });
-    const response = await engine({ command: 'importMedia', items });
-    project = response.project;
-    updateEditState(response.editState);
-    renderMedia();
-    if (response.skippedPaths?.length) {
-      const first = response.skippedPaths[0];
-      toast(`${response.skippedPaths.length} not imported: ${projectName(first.path)} (${SKIP_REASONS[first.reason] ?? first.reason})`, true);
-    }
-  } catch (error) {
-    toast(error.message, true);
-  }
-}
+// MARK: Media on the timeline
 
 /// Places media at `atFrame`, overwriting what is there, or with `ripple` inserts it and pushes later clips along.
-function addMedia(mediaIds, atFrame, trackIndex, ripple = false) {
-  return runEdit({ command: 'addToTimeline', mediaIds, frame: Math.max(0, atFrame), trackIndex, ripple });
+/// `segments` maps media ids to the [start, end] source seconds to place.
+function addMedia(mediaIds, atFrame, trackIndex, ripple = false, segments = undefined) {
+  return runEdit({ command: 'addToTimeline', mediaIds, frame: Math.max(0, atFrame), trackIndex, ripple, segments });
 }
 
 // Ctrl, the Mac's Cmd, held while dropping media ripple-inserts it.
 const isInsertDrop = (e) => e.ctrlKey || e.metaKey;
 const mediaDropFrame = (e) => Math.max(0, Math.round((e.clientX - $('ruler').getBoundingClientRect().left + scrollX) / pxPerFrame));
 
-$('timelineScroll').addEventListener('dragover', (e) => {
-  if (!timeline || !e.dataTransfer.types.includes(MEDIA_DRAG_TYPE)) return;
-  e.preventDefault();
-  e.dataTransfer.dropEffect = 'copy';
-  $('timelineScroll').classList.add('drop-target');
-  showMediaInsert(isInsertDrop(e) ? mediaDropFrame(e) : null);
-});
-$('timelineScroll').addEventListener('dragleave', () => {
-  $('timelineScroll').classList.remove('drop-target');
-  showMediaInsert(null);
-});
-$('timelineScroll').addEventListener('drop', (e) => {
-  $('timelineScroll').classList.remove('drop-target');
-  showMediaInsert(null);
-  const id = e.dataTransfer.getData(MEDIA_DRAG_TYPE);
-  if (!timeline || !id) return;
-  e.preventDefault();
-  const overTracks = e.clientY >= $('clips').getBoundingClientRect().top + DROP_ZONE_HEIGHT;
-  addMedia([id], mediaDropFrame(e), overTracks ? rowAtClientY(e.clientY) : undefined, isInsertDrop(e));
+// Media from the panel, or files from Explorer imported first, dropped on the timeline.
+appDrag.target('#timelineScroll', {
+  accepts: (p) => Boolean(timeline && (p.mediaIds?.length || p.files?.length)),
+  over: (e) => {
+    $('timelineScroll').classList.add('drop-target');
+    showMediaInsert(isInsertDrop(e) ? mediaDropFrame(e) : null);
+  },
+  leave: () => {
+    $('timelineScroll').classList.remove('drop-target');
+    showMediaInsert(null);
+  },
+  drop: async (e, p) => {
+    const at = mediaDropFrame(e), ripple = isInsertDrop(e);
+    const overTracks = e.clientY >= $('clips').getBoundingClientRect().top + DROP_ZONE_HEIGHT;
+    const track = overTracks ? rowAtClientY(e.clientY) : undefined;
+    const ids = p.files ? await importPaths(p.files, null) : p.mediaIds;
+    if (ids.length) addMedia(ids, at, track, ripple, p.segments);
+  },
 });
 
 // MARK: Inspector
@@ -339,6 +263,7 @@ function selectTimeline(id, tellEngine = true) {
   $('settingOutput').textContent = timeline.outputColorSpaceName;
   refreshCanvasSettings();
   renderTimelineTabs();
+  renderMedia();
   $('zoom').value = 0;
   // Not requestAnimationFrame: it is paused while the window is in the background.
   setTimeout(() => {
@@ -835,10 +760,32 @@ function pumpThumbnails() {
     thumbnailsInFlight++;
     invoke('thumbnail', { path: item.path, t: item.t, width: item.width, height: item.height })
       .then((pixels) => createImageBitmap(new ImageData(new Uint8ClampedArray(pixels), item.width, item.height)))
-      .then((bitmap) => { thumbnailCache.set(item.key, bitmap); evictThumbnails(); scheduleRedraw(); })
-      .catch(() => thumbnailCache.set(item.key, 'failed'))
+      .then((bitmap) => { settleThumbnail(item.key, bitmap); evictThumbnails(); scheduleRedraw(); })
+      .catch(() => settleThumbnail(item.key, 'failed'))
       .finally(() => { thumbnailsInFlight--; pumpThumbnails(); });
   }
+}
+
+/// Stores a decoded thumbnail, or with undefined forgets a dropped request, and answers anyone waiting on it.
+function settleThumbnail(key, value) {
+  if (value === undefined) thumbnailCache.delete(key); else thumbnailCache.set(key, value);
+  for (const resolve of thumbnailWaiters.get(key) ?? []) resolve(value instanceof ImageBitmap ? value : null);
+  thumbnailWaiters.delete(key);
+}
+
+/// One thumbnail through the same bounded cache and decode queue as the filmstrips; null when it can't be read.
+function cachedThumbnail(path, t, width, height) {
+  const key = `${path}|${t}|${width}x${height}`;
+  const cached = thumbnailCache.get(key);
+  if (cached instanceof ImageBitmap) return Promise.resolve(cached);
+  if (cached === 'failed') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    thumbnailWaiters.set(key, [...(thumbnailWaiters.get(key) ?? []), resolve]);
+    if (cached === 'pending') return;
+    thumbnailCache.set(key, 'pending');
+    thumbnailQueue.push({ key, path, t, width, height });
+    pumpThumbnails();
+  });
 }
 
 function evictThumbnails() {
@@ -1151,7 +1098,6 @@ $('zoom').addEventListener('input', () => {
 
 $('play').onclick = () => (playing ? stop() : play());
 $('homeOpen').onclick = () => browse().catch((error) => { $('homeError').textContent = error.message; });
-$('importMedia').onclick = importMedia;
 $('homeNew').onclick = () => newProject().catch((error) => { $('homeError').textContent = error.message; });
 $('toggleMedia').onclick = () => {
   $('workspace').classList.toggle('no-media');
@@ -1216,10 +1162,9 @@ function updateEditState(state) {
 }
 
 function applyEdit(response) {
-  const mediaIds = (p) => p?.media.map((m) => m.id).join('\n');
-  const mediaChanged = mediaIds(project) !== mediaIds(response.project);
+  const before = librarySignature(project);
   project = response.project;
-  if (mediaChanged) renderMedia();
+  if (librarySignature(project) !== before) renderMedia();
   if (!timeline) return;
   updateEditState(response.editState);
   if (response.changed) editGeneration++;

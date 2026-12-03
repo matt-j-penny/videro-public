@@ -181,18 +181,15 @@ public struct Engine {
                     throw EngineError(code: "invalid_request", message: "newProject requires path")
                 }
                 return EngineResponse(id: request.id, ok: true, project: try newProject(path: path))
-            case "importMedia":
-                guard let items = request.items, !items.isEmpty else {
-                    throw EngineError(code: "invalid_request", message: "importMedia requires items")
-                }
-                return try importMedia(items, requestId: request.id)
+            case let command where Self.mediaLibraryCommands.contains(command):
+                return try mediaLibraryCommand(line: line, command: command, requestId: request.id)
             case "addToTimeline":
                 guard let timelineId = request.timelineId, let mediaIds = request.mediaIds, !mediaIds.isEmpty,
                       let frame = request.frame, frame >= 0 else {
                     throw EngineError(code: "invalid_request", message: "addToTimeline requires timelineId, mediaIds and frame >= 0")
                 }
-                return try addToTimeline(timelineId: timelineId, mediaIds: mediaIds, frame: frame,
-                                         trackIndex: request.trackIndex, ripple: request.ripple ?? false, requestId: request.id)
+                return try addToTimeline(timelineId: timelineId, mediaIds: mediaIds, frame: frame, trackIndex: request.trackIndex,
+                                         ripple: request.ripple ?? false, segments: try Self.segments(request.segments), requestId: request.id)
             case "save":
                 try save()
                 return EngineResponse(id: request.id, ok: true, editState: editState)
@@ -273,8 +270,10 @@ public struct Engine {
                     entry.sourceHeight.flatMap { h in w > 0 && h > 0 ? Double(w) / Double(h) : nil }
                 }
                 return MediaSummary(id: entry.id, name: entry.name, type: entry.type.rawValue,
-                                    durationSeconds: entry.duration, path: path, sourceAspect: aspect)
+                                    durationSeconds: entry.duration, path: path, sourceAspect: aspect,
+                                    hasAudio: MediaInfo(entry: entry).hasAudio, folderId: entry.folderId)
             },
+            folders: manifest.folders,
             editState: editState
         )
     }
@@ -311,7 +310,8 @@ public struct Engine {
                     }
                 )
             },
-            markers: timeline.markers.sorted(by: TimelineMarker.displayOrder)
+            markers: timeline.markers.sorted(by: TimelineMarker.displayOrder),
+            folderId: timeline.folderId
         )
     }
 
@@ -386,10 +386,24 @@ public struct Engine {
         requestId: Int,
         _ change: (inout [Timeline]) throws -> Void
     ) throws -> EngineResponse {
+        try editDocument(timelineId: timelineId, actionName: actionName, requestId: requestId) { timelines, _ in try change(&timelines) }
+    }
+
+    /// Changes the timelines and the media library together as one undoable action made on `timelineId`.
+    mutating func editDocument(
+        timelineId: String,
+        actionName: String,
+        requestId: Int,
+        _ change: (inout [Timeline], inout MediaManifest) throws -> Void
+    ) throws -> EngineResponse {
         guard file != nil else { throw EngineError(code: "no_project", message: "Open a project first") }
-        let before = file!.timelines
-        try change(&file!.timelines)
-        let changed = history.record(actionName, timelineId: timelineId, before: before, after: file!.timelines)
+        let before = EditHistory.Snapshot(timelines: file!.timelines, manifest: manifest)
+        var timelines = before.timelines, library = before.manifest
+        try change(&timelines, &library)
+        file!.timelines = timelines
+        manifest = library
+        let changed = history.record(actionName, timelineId: timelineId, before: before,
+                                     after: EditHistory.Snapshot(timelines: timelines, manifest: library))
         if changed { edited = true }
         return EngineResponse(id: requestId, ok: true, changed: changed, project: projectSummary(), editState: editState)
     }
@@ -704,12 +718,13 @@ public struct Engine {
         return timeline
     }
 
-    mutating func restore(_ snapshot: (timelines: [Timeline], timelineId: String, actionName: String)?, requestId: Int) throws -> EngineResponse {
+    mutating func restore(_ snapshot: (state: EditHistory.Snapshot, timelineId: String, actionName: String)?, requestId: Int) throws -> EngineResponse {
         guard file != nil else { throw EngineError(code: "no_project", message: "Open a project first") }
         guard let snapshot else {
             return EngineResponse(id: requestId, ok: true, changed: false, project: projectSummary(), editState: editState)
         }
-        file!.timelines = snapshot.timelines
+        file!.timelines = snapshot.state.timelines
+        manifest = snapshot.state.manifest
         activateTimeline(snapshot.timelineId)
         edited = true
         var response = EngineResponse(id: requestId, ok: true, changed: true, project: projectSummary(), editState: editState)
@@ -760,25 +775,6 @@ public struct Engine {
         return try open(path: url.path)
     }
 
-    /// Adds files to the media library, referenced where they are, as the Mac does.
-    private mutating func importMedia(_ items: [ImportItem], requestId: Int) throws -> EngineResponse {
-        guard file != nil, let projectURL else { throw EngineError(code: "no_project", message: "Open a project first") }
-        var skipped: [SkippedPath] = []
-        for item in items {
-            switch Self.libraryEntry(for: item, projectURL: projectURL) {
-            case .entry(let entry):
-                manifest.entries.append(entry)
-                edited = true
-            case .skipped(let reason):
-                skipped.append(SkippedPath(path: item.path, reason: reason.rawValue))
-            }
-        }
-        var response = EngineResponse(id: requestId, ok: true, changed: skipped.count < items.count,
-                                      project: projectSummary(), editState: editState)
-        response.skippedPaths = skipped
-        return response
-    }
-
     enum LibraryImport {
         enum SkipReason: String { case unsupportedType = "unsupported_type", missing, unreadable }
         case entry(MediaManifestEntry)
@@ -800,15 +796,26 @@ public struct Engine {
             ? .project(relativePath: String(url.path.dropFirst(packagePath.count + 1)))
             : .external(absolutePath: url.path)
         return .entry(MediaManifestEntry(
-            id: UUID().uuidString, name: url.lastPathComponent, type: type, source: source, duration: duration,
+            id: UUID().uuidString, name: url.deletingPathExtension().lastPathComponent, type: type, source: source, duration: duration,
             sourceWidth: item.width, sourceHeight: item.height, sourceFPS: item.fps,
             hasAudio: type == .audio ? true : (item.hasAudio ?? false)
         ))
     }
 
+    /// Source-second ranges from `[start, end]` pairs; each must be finite with end after start.
+    static func segments(_ raw: [String: [Double]]?) throws -> [String: ClosedRange<Double>] {
+        try (raw ?? [:]).mapValues { pair in
+            guard pair.count == 2, pair.allSatisfy(\.isFinite), pair[0] >= 0, pair[1] > pair[0] else {
+                throw EngineError(code: "invalid_request", message: "A segment is [start, end] in source seconds with end after start")
+            }
+            return pair[0]...pair[1]
+        }
+    }
+
     /// Places media one after another from `frame`, overwriting what is there, as one undoable edit.
     private mutating func addToTimeline(
-        timelineId: String, mediaIds: [String], frame: Int, trackIndex: Int?, ripple: Bool, requestId: Int
+        timelineId: String, mediaIds: [String], frame: Int, trackIndex: Int?, ripple: Bool,
+        segments: [String: ClosedRange<Double>], requestId: Int
     ) throws -> EngineResponse {
         let entries = Dictionary(manifest.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let media = mediaIds.compactMap { entries[$0].map(MediaInfo.init(entry:)) }
@@ -821,7 +828,11 @@ public struct Engine {
             var next = try timeline(timelineId)
             // As the Mac drops: visual media on the visual track, audio-only media on the audio track, both at `frame`.
             for group in [media.filter { $0.type != .audio }, media.filter { $0.type == .audio }] where !group.isEmpty {
-                let specs = group.map { RippleInsertSpec(media: $0, durationFrames: next.clipDurationFrames(for: $0)) }
+                let specs = group.map { item in
+                    let segment = segments[item.id]
+                    return RippleInsertSpec(media: item, durationFrames: next.clipDurationFrames(for: item, segment: segment),
+                                            trimStartFrame: segment.map { secondsToFrame(seconds: $0.lowerBound, fps: next.fps) })
+                }
                 let duration = specs.reduce(0) { $0 + $1.durationFrames }
                 let index = Self.targetTrack(for: group[0], requested: trackIndex, in: &next, startFrame: frame, duration: duration)
                 switch next.rippleInsertClips(specs, trackIndex: index, atFrame: frame,
@@ -837,10 +848,12 @@ public struct Engine {
         var response = try edit(timelineId: timelineId, actionName: actionName, requestId: requestId) { timeline in
             var cursor = frame
             for item in media {
-                let duration = timeline.clipDurationFrames(for: item)
+                let segment = segments[item.id]
+                let duration = timeline.clipDurationFrames(for: item, segment: segment)
                 let index = Self.targetTrack(for: item, requested: trackIndex, in: &timeline, startFrame: cursor, duration: duration)
                 timeline.clearRegion(trackIndex: index, start: cursor, end: cursor + duration, pruning: false)
-                placed += timeline.placeClip(media: item, trackIndex: index, startFrame: cursor, durationFrames: duration)
+                placed += timeline.placeClip(media: item, trackIndex: index, startFrame: cursor, durationFrames: duration,
+                                             sourceSegment: segment)
                 cursor += duration
             }
         }
