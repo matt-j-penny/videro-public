@@ -8,7 +8,7 @@ const indexTab = {
   // 'automatic', 'transcript', or a caption group id, as the Mac's TranscriptIndexSource.
   source: 'automatic',
   reply: null, needed: [], stale: true, loadSeq: 0, jumpPending: false,
-  transcribeSeq: 0, transcribing: false, note: null, model: null,
+  transcribeSeq: 0, transcribing: false, note: null,
   query: '', searchOpen: false, statusFilter: null,
   transcriptRows: [], markerRows: new Map(),
   thumbnails: new Map(), thumbnailQueue: [], thumbnailBusy: false,
@@ -22,7 +22,7 @@ const indexVisible = () => !$('indexSection').hidden;
 // MARK: Lifecycle
 
 function indexProjectOpened() {
-  Object.assign(indexTab, { mode: 'transcript', source: 'automatic', reply: null, needed: [], stale: true, note: null, model: null, transcribing: false });
+  Object.assign(indexTab, { mode: 'transcript', source: 'automatic', reply: null, needed: [], stale: true, note: null, transcribing: false });
   indexTab.loadSeq++;
   indexTab.transcribeSeq++;
   resetIndexSearch();
@@ -150,21 +150,15 @@ function transcribePanel() {
   const source = el('div', 'index-transcribe-row');
   source.append(el('span', 'row-label', 'Source'), el('span', 'value-field', reply && !reply.hasSpeechSource ? 'No audio' : 'Auto'));
   const footer = el('div', 'index-transcribe-footer');
-  const model = indexTab.model;
-  const note = model ? (model.state === 'downloading' ? `Downloading the speech model… ${Math.round(model.fraction * 100)}%`
-    : model.state === 'failed' ? `The speech model didn’t download: ${model.message}` : 'Transcripts need the on-device speech model (490 MB).')
-    : indexTab.note;
-  footer.append(el('span', 'index-transcribe-note', note ?? ''));
-  const button = el('button', 'capsule small prominent');
-  if (model) {
-    button.textContent = model.state === 'downloading' ? 'Cancel' : 'Download';
-    button.onclick = downloadSpeechModel;
+  footer.append(el('span', 'index-transcribe-note', (speechModel.status ? speechModelNote() : indexTab.note) ?? ''));
+  if (speechModel.status) {
+    footer.append(speechModelButton());
   } else {
-    button.textContent = 'Transcribe';
+    const button = el('button', 'capsule small prominent', 'Transcribe');
     button.disabled = indexTab.transcribing || !reply?.hasSpeechSource;
     button.onclick = transcribeTimeline;
+    footer.append(button);
   }
-  footer.append(button);
   panel.append(source, footer);
   if (indexTab.transcribing) {
     const overlay = el('div', 'index-transcribing');
@@ -180,40 +174,70 @@ async function transcribeTimeline() {
   Object.assign(indexTab, { transcribing: true, note: null });
   renderIndex();
   try {
-    if (indexTab.needed.length) await invoke('transcribe_to_cache', { jobs: indexTab.needed });
-    if (seq !== indexTab.transcribeSeq || timeline?.id !== timelineId) return;
-    await loadIndexTranscript();
-    if (indexTab.reply?.transcript?.rows.length) indexTab.source = 'transcript';
-    else indexTab.note = 'No speech detected.';
+    if (await transcribeJobs(indexTab.needed) && seq === indexTab.transcribeSeq && timeline?.id === timelineId) {
+      await loadIndexTranscript();
+      if (indexTab.reply?.transcript?.rows.length) indexTab.source = 'transcript';
+      else indexTab.note = 'No speech detected.';
+    }
   } catch (error) {
-    if (seq !== indexTab.transcribeSeq) return;
-    const message = String(error.message ?? error);
-    if (message.startsWith('model_not_installed')) indexTab.model = { state: 'notInstalled' };
-    else indexTab.note = message;
+    if (seq === indexTab.transcribeSeq) indexTab.note = String(error.message ?? error);
   } finally {
     if (seq === indexTab.transcribeSeq) indexTab.transcribing = false;
   }
   if (indexVisible()) renderIndex();
 }
 
+// MARK: Speech model, shared with the Captions tab
+
+/// The on-device speech model's state while it is missing: notInstalled, downloading with a fraction, or failed.
+const speechModel = { status: null, listeners: [] };
+
+/// Transcribes `jobs` into the app's transcript cache; false when the speech model has to be downloaded first.
+async function transcribeJobs(jobs) {
+  try {
+    if (jobs.length) await invoke('transcribe_to_cache', { jobs });
+    return true;
+  } catch (error) {
+    if (!String(error.message ?? error).startsWith('model_not_installed')) throw error;
+    setSpeechModel({ state: 'notInstalled' });
+    return false;
+  }
+}
+
+function setSpeechModel(status) {
+  speechModel.status = status;
+  for (const listener of speechModel.listeners) listener();
+}
+
+function speechModelNote() {
+  const model = speechModel.status;
+  return model.state === 'downloading' ? `Downloading the speech model… ${Math.round(model.fraction * 100)}%`
+    : model.state === 'failed' ? `The speech model didn’t download: ${model.message}` : 'Transcripts need the on-device speech model (490 MB).';
+}
+
+/// Download, or Cancel while downloading.
+function speechModelButton() {
+  const button = el('button', 'capsule small prominent', speechModel.status.state === 'downloading' ? 'Cancel' : 'Download');
+  button.onclick = downloadSpeechModel;
+  return button;
+}
+
 async function downloadSpeechModel() {
-  if (indexTab.model?.state === 'downloading') { invoke('transcription_model_cancel'); return; }
-  indexTab.model = { state: 'downloading', fraction: 0 };
-  renderIndex();
+  if (speechModel.status?.state === 'downloading') { invoke('transcription_model_cancel'); return; }
+  setSpeechModel({ state: 'downloading', fraction: 0 });
   try {
     const status = await invoke('transcription_model_install');
-    indexTab.model = status.state === 'installed' ? null : status;
+    setSpeechModel(status.state === 'installed' ? null : status);
   } catch (error) {
-    indexTab.model = String(error).startsWith('cancelled') ? { state: 'notInstalled' } : { state: 'failed', message: String(error) };
+    setSpeechModel(String(error).startsWith('cancelled') ? { state: 'notInstalled' } : { state: 'failed', message: String(error) });
   }
-  if (indexVisible()) renderIndex();
 }
 
 window.__TAURI__.event.listen('transcription-model-progress', ({ payload }) => {
-  if (indexTab.model?.state !== 'downloading' || payload.state !== 'downloading') return;
-  indexTab.model = payload;
-  if (indexVisible() && indexTab.mode === 'transcript') renderIndex();
+  if (speechModel.status?.state === 'downloading' && payload.state === 'downloading') setSpeechModel(payload);
 });
+
+speechModel.listeners.push(() => { if (indexVisible() && indexTab.mode === 'transcript') renderIndex(); });
 
 /// Called on every playhead redraw: lights the phrase under the playhead and follows the timeline selection.
 function syncIndexPlayhead() {

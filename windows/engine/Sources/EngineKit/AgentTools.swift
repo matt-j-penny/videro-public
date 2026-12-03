@@ -141,18 +141,20 @@ extension Engine {
             return try commit(try TextTools.updateText(project, args, measure: measurer(requestId)), project: project, requestId: requestId)
         case .addCaptions:
             let request = try CaptionTools.request(project, args)
-            guard let scope = request.scope else {
-                throw ToolError("add_captions: subtitle files can't be placed as captions in Videro for Windows yet. Omit subtitleMediaRef to caption spoken audio.")
+            if case .subtitle(let mediaRef) = request.source {
+                do {
+                    return try commit(try subtitleCaptionEdit(mediaRef: mediaRef, project: project, requestId: requestId),
+                                      project: project, requestId: requestId)
+                } catch let error as EngineError {
+                    let hint = error.code == "not_subtitle" ? " Omit subtitleMediaRef to caption spoken audio." : ""
+                    throw ToolError("add_captions: \(error.message)\(hint)")
+                }
             }
             if let language = request.language { throw ToolError("add_captions: language '\(language)' can't be forced here; transcription detects it.") }
             if request.censorProfanity { throw ToolError("add_captions: censorProfanity isn't available here; on-device transcription can't mask profanity yet.") }
-            let session = TranscriptSession(language: nil, scope: scope, project: project)
-            switch try cachedTranscripts(for: session, project: project, directory: transcriptDirectory) {
+            switch try captionEdit(request, project: project, directory: transcriptDirectory, requestId: requestId) {
             case .missing(let jobs): return transcriptsRequired(jobs, requestId: requestId)
-            case .found(let set):
-                let measure = measurer(requestId)
-                let specs = try CaptionSpecBuilder.build(try CaptionTools.specInput(project, request, transcripts: set), measure: measure)
-                return try commit(try CaptionTools.captionEdit(project, request, specs: specs, measure: measure), project: project, requestId: requestId)
+            case .edit(let edit): return try commit(edit, project: project, requestId: requestId)
             }
         case .removeWords:
             let request = try TranscriptTools.removeWordsRequest(args)
@@ -242,7 +244,7 @@ extension Engine {
     }
 
     /// Records the edit as one undoable action and reports what changed in get_timeline shapes.
-    private mutating func commit(_ edit: AgentEdit, project: AgentProjectState, requestId: Int) throws -> EngineResponse {
+    mutating func commit(_ edit: AgentEdit, project: AgentProjectState, requestId: Int) throws -> EngineResponse {
         let snapshot = MutationReceipt.snapshot(project.timeline)
         let receipt = MutationReceipt.json(edit.timeline, since: snapshot, touched: edit.touched, extra: edit.extra, notes: edit.notes)
         guard let index = file?.timelines.firstIndex(where: { $0.id == edit.timeline.id }) else {
@@ -293,7 +295,7 @@ extension Engine {
         return needed.isEmpty ? .found(set) : .missing(needed)
     }
 
-    private func transcriptsRequired(_ jobs: [TranscriptJob], requestId: Int) -> EngineResponse {
+    func transcriptsRequired(_ jobs: [TranscriptJob], requestId: Int) -> EngineResponse {
         var response = EngineResponse.failure(requestId, EngineError(code: "transcripts_required", message: "Transcribe \(jobs.count) file(s), then call again"))
         response.transcriptsNeeded = jobs
         return response

@@ -8,7 +8,7 @@ const FILTER_TYPES = [['video', 'Video'], ['audio', 'Audio'], ['image', 'Image']
 const MATTE_ASPECTS = ['Project', '16:9', '9:16', '1:1', '4:3', '9:14', '2.4:1'];
 const TYPE_ICONS = { video: 'film', audio: 'waveform', image: 'photo', subtitle: 'quote', lottie: 'sparkles' };
 const IMPORT_EXTENSIONS = ['mov', 'mp4', 'm4v', 'mp3', 'wav', 'aac', 'm4a', 'aiff', 'aif', 'aifc', 'caf', 'flac',
-  'png', 'jpg', 'jpeg', 'tiff', 'heic', 'webp'];
+  'png', 'jpg', 'jpeg', 'tiff', 'heic', 'webp', 'srt', 'vtt'];
 const LIBRARY_PREFS_KEY = 'videro.mediaPanel';
 const LIBRARY_TOAST_SECONDS = 4;
 const SEARCH_DEBOUNCE_MS = 250;

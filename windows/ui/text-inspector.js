@@ -1,6 +1,8 @@
 // Content inspector tab for text clips, as the Mac's TextTab: the text, its style, and the Outline, Shadow and
 // Background groups. Style edits go through the engine's `text` command with VideroCore's text rules; size, position,
 // tilt, rotation and opacity through `setClipProperty`. Values always come back from the engine.
+// The style rows are built on a form, as the Mac's TextStyleControls, so the Captions tab edits its style with them too:
+// `send(change, live)` and `cancel()` take the edit, and `updaters` get each styled target's `fields` and `fillMode`.
 
 const textUI = { layout: null, specs: {}, fonts: null, clipIds: [], texts: [], values: [], key: '', request: 0, updaters: [] };
 
@@ -10,6 +12,7 @@ function sendStyle(change, live = false) {
 }
 
 const cancelText = () => inspectorCancel(textUI.clipIds);
+const clipTextForm = { send: sendStyle, cancel: cancelText, updaters: textUI.updaters };
 const sameValue = (values) => values.length > 0 && values.every((v) => JSON.stringify(v) === JSON.stringify(values[0]));
 const hex = ({ r, g, b }) => `#${[r, g, b].map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}`;
 const rgbOf = (value) => ({ r: parseInt(value.slice(1, 3), 16) / 255, g: parseInt(value.slice(3, 5), 16) / 255, b: parseInt(value.slice(5, 7), 16) / 255 });
@@ -45,35 +48,48 @@ async function loadTextLayout() {
 
 // MARK: Building
 
-function textGroup(root, title) {
+/// A titled group; given `collapsed`, its title and chevron show and hide the body.
+function textGroup(root, title, collapsed) {
   const group = element('div', 'group');
-  const header = element('div', 'group-header', title);
+  const header = element('div', 'group-header');
+  const label = element('span', 'text-group-title', title);
   const body = element('div', 'group-body');
+  header.append(label);
   group.append(header, body);
   root.append(group);
+  if (collapsed !== undefined) {
+    const chevron = element('span', 'chevron');
+    header.prepend(chevron);
+    const apply = () => {
+      body.hidden = collapsed;
+      chevron.innerHTML = iconSVG(collapsed ? 'chevronRight' : 'chevronDown', 11);
+    };
+    for (const target of [chevron, label]) target.addEventListener('click', () => { collapsed = !collapsed; apply(); });
+    apply();
+  }
   return [group, body, header];
 }
 
 function buildTextInspector() {
-  const root = $('textInspector'), groups = textUI.layout.groups;
+  const root = $('textInspector'), groups = textUI.layout.groups, form = clipTextForm;
   root.replaceChildren();
 
   const [, textBody] = textGroup(root, 'Text');
   buildContent(textBody);
 
   const [, style] = textGroup(root, 'Style');
-  buildFontRow(style);
-  buildTraitsRow(style, groups.traits);
+  buildFontRow(form, style);
+  buildTraitsRow(form, style, groups.traits);
   const size = inspectorRow(style, 'Size', () => setClipProperty(textUI.clipIds, 'textSize', { reset: true }, false));
   clipPropertyField(size, 'textSize', 'textSize', { range: 'textSize', unit: 'pt' });
   const sizeKeyframes = keyframeStrip(size, 'scale');
   textUI.updaters.push((texts, values) => sizeKeyframes(values));
-  styleNumberRow(style, 'Width', 'widthScale', { scale: 100, unit: '%' });
-  styleNumberRow(style, 'Height', 'heightScale', { scale: 100, unit: '%' });
-  styleNumberRow(style, 'Tracking', 'tracking', { digits: 1, step: 0.5, unit: 'pt' });
-  styleNumberRow(style, 'Line Spacing', 'lineSpacing', { digits: 1, step: 0.5, unit: 'pt' });
-  buildMenuRow(style, 'Font Case', 'fontCase', textUI.layout.fontCases);
-  buildAlignmentRow(style);
+  styleNumberRow(form, style, 'Width', 'widthScale', { scale: 100, unit: '%' });
+  styleNumberRow(form, style, 'Height', 'heightScale', { scale: 100, unit: '%' });
+  styleNumberRow(form, style, 'Tracking', 'tracking', { digits: 1, step: 0.5, unit: 'pt' });
+  styleNumberRow(form, style, 'Line Spacing', 'lineSpacing', { digits: 1, step: 0.5, unit: 'pt' });
+  buildMenuRow(form, style, 'Font Case', 'fontCase', textUI.layout.fontCases);
+  buildAlignmentRow(form, style);
   const position = inspectorRow(style, 'Position', () => setClipProperty(textUI.clipIds, 'position', { reset: true }, false));
   clipPropertyField(position, 'position', 'x', { range: 'position', scale: () => timeline.width, unit: 'X' }, 'x');
   clipPropertyField(position, 'position', 'y', { range: 'position', scale: () => timeline.height, unit: 'Y' }, 'y');
@@ -83,35 +99,41 @@ function buildTextInspector() {
   const rotation = inspectorRow(style, 'Rotation', () => setClipProperty(textUI.clipIds, 'rotation', { reset: true }, false));
   clipPropertyField(rotation, 'rotation', 'rotation', { range: 'rotation', unit: '°' });
   buildFillRow(style);
-  const color = colorRow(style, 'Color', 'color', true);
+  const color = colorRow(form, style, 'Color', 'color', true);
   textUI.updaters.push((texts) => {
     color.hidden = !sameValue(texts.map((t) => t.fillMode)) || texts[0].fillMode === 'inverted';
   });
   const opacity = inspectorRow(style, 'Opacity', () => setClipProperty(textUI.clipIds, 'opacity', { reset: true }, false));
   clipPropertyField(opacity, 'opacity', 'opacity', { range: 'opacity', scale: 100, unit: '%' });
-  styleNumberRow(style, 'Blur', 'blur', { unit: 'px' });
+  styleNumberRow(form, style, 'Blur', 'blur', { unit: 'px' });
 
-  const outline = toggleGroup(root, 'Outline', groups.outline, 'outlineEnabled');
-  colorRow(outline, 'Color', 'outlineColor', true);
-  styleNumberRow(outline, 'Width', 'outlineWidth', { digits: 1, step: 0.5, unit: 'pt' });
+  buildEffectGroups(form, root);
+}
 
-  const shadow = toggleGroup(root, 'Shadow', groups.shadow, 'shadowEnabled');
-  colorRow(shadow, 'Color', 'shadowColor', false);
-  styleNumberRow(shadow, 'Opacity', 'shadowOpacity', { scale: 100, unit: '%' });
-  styleNumberRow(shadow, 'Offset X', 'shadowOffsetX', { digits: 1, unit: 'pt' });
-  styleNumberRow(shadow, 'Offset Y', 'shadowOffsetY', { digits: 1, unit: 'pt' });
-  styleNumberRow(shadow, 'Blur', 'shadowBlur', { unit: 'pt' });
+/// Outline, Shadow and Background; `collapsed` makes them collapsible, as the Captions tab's are.
+function buildEffectGroups(form, root, collapsed) {
+  const groups = textUI.layout.groups;
+  const outline = toggleGroup(form, root, 'Outline', groups.outline, 'outlineEnabled', collapsed);
+  colorRow(form, outline, 'Color', 'outlineColor', true);
+  styleNumberRow(form, outline, 'Width', 'outlineWidth', { digits: 1, step: 0.5, unit: 'pt' });
 
-  const background = toggleGroup(root, 'Background', groups.background, 'backgroundEnabled');
-  colorRow(background, 'Color', 'backgroundColor', false);
-  styleNumberRow(background, 'Opacity', 'backgroundOpacity', { scale: 100, unit: '%' });
-  styleNumberRow(background, 'Padding X', 'backgroundPaddingX', { unit: 'pt' });
-  styleNumberRow(background, 'Padding Y', 'backgroundPaddingY', { unit: 'pt' });
-  styleNumberRow(background, 'Center X', 'backgroundOffsetX', { unit: 'pt' });
-  styleNumberRow(background, 'Center Y', 'backgroundOffsetY', { unit: 'pt' });
-  styleNumberRow(background, 'Corner Radius', 'backgroundCornerRadius', { unit: 'pt' });
-  colorRow(background, 'Outline Color', 'backgroundOutlineColor', true);
-  styleNumberRow(background, 'Outline Width', 'backgroundOutlineWidth', { digits: 1, step: 0.5, unit: 'pt' });
+  const shadow = toggleGroup(form, root, 'Shadow', groups.shadow, 'shadowEnabled', collapsed);
+  colorRow(form, shadow, 'Color', 'shadowColor', false);
+  styleNumberRow(form, shadow, 'Opacity', 'shadowOpacity', { scale: 100, unit: '%' });
+  styleNumberRow(form, shadow, 'Offset X', 'shadowOffsetX', { digits: 1, unit: 'pt' });
+  styleNumberRow(form, shadow, 'Offset Y', 'shadowOffsetY', { digits: 1, unit: 'pt' });
+  styleNumberRow(form, shadow, 'Blur', 'shadowBlur', { unit: 'pt' });
+
+  const background = toggleGroup(form, root, 'Background', groups.background, 'backgroundEnabled', collapsed);
+  colorRow(form, background, 'Color', 'backgroundColor', false);
+  styleNumberRow(form, background, 'Opacity', 'backgroundOpacity', { scale: 100, unit: '%' });
+  styleNumberRow(form, background, 'Padding X', 'backgroundPaddingX', { unit: 'pt' });
+  styleNumberRow(form, background, 'Padding Y', 'backgroundPaddingY', { unit: 'pt' });
+  styleNumberRow(form, background, 'Center X', 'backgroundOffsetX', { unit: 'pt' });
+  styleNumberRow(form, background, 'Center Y', 'backgroundOffsetY', { unit: 'pt' });
+  styleNumberRow(form, background, 'Corner Radius', 'backgroundCornerRadius', { unit: 'pt' });
+  colorRow(form, background, 'Outline Color', 'backgroundOutlineColor', true);
+  styleNumberRow(form, background, 'Outline Width', 'backgroundOutlineWidth', { digits: 1, step: 0.5, unit: 'pt' });
 }
 
 function buildContent(body) {
@@ -139,12 +161,12 @@ function buildContent(body) {
 }
 
 /// A style number row; `spec` as scrubField's without the range, which comes from the engine's field spec.
-function styleNumberRow(body, label, field, spec) {
-  const controls = inspectorRow(body, label, () => sendStyle({ kind: 'reset', fields: [field] }));
+function styleNumberRow(form, body, label, field, spec) {
+  const controls = inspectorRow(body, label, () => form.send({ kind: 'reset', fields: [field] }));
   const range = textUI.specs[field];
   const update = scrubField(controls, { ...spec, min: () => range.min, max: () => range.max },
-    (value, live) => sendStyle({ kind: 'field', field, value }, live), cancelText);
-  textUI.updaters.push((texts) => update(texts.map((t) => t.fields[field])));
+    (value, live) => form.send({ kind: 'field', field, value }, live), form.cancel);
+  form.updaters.push((texts) => update(texts.map((t) => t.fields[field])));
 }
 
 /// A field for one setClipProperty property; `key` reads it from clipProperties, `param` names its value.
@@ -155,8 +177,8 @@ function clipPropertyField(controls, property, key, spec, param = 'value') {
   textUI.updaters.push((texts, values) => update(values.map((v) => v[key])));
 }
 
-function buildFontRow(body) {
-  const controls = inspectorRow(body, 'Font', () => sendStyle({ kind: 'reset', fields: ['fontName'] }));
+function buildFontRow(form, body) {
+  const controls = inspectorRow(body, 'Font', () => form.send({ kind: 'reset', fields: ['fontName'] }));
   const picker = element('div', 'text-font');
   const button = element('button', 'value-field menu-value text-font-button');
   const menu = element('div', 'menu text-font-menu');
@@ -171,7 +193,7 @@ function buildFontRow(body) {
     menu.hidden = true;
     document.removeEventListener('pointerdown', outside, true);
     document.removeEventListener('keydown', escape, true);
-    if (previewing && !picked) cancelText();
+    if (previewing && !picked) form.cancel();
   }
   async function fill() {
     textUI.fonts ??= await invoke('font_families');
@@ -185,11 +207,11 @@ function buildFontRow(body) {
         item.style.font = cssFont({ fontName: name, isBold: false, isItalic: false }, 13);
         item.addEventListener('pointerenter', () => {
           previewing = true;
-          sendStyle({ kind: 'field', field: 'fontName', value: name }, true);
+          form.send({ kind: 'field', field: 'fontName', value: name }, true);
         });
         item.addEventListener('click', () => {
           picked = true;
-          sendStyle({ kind: 'field', field: 'fontName', value: name });
+          form.send({ kind: 'field', field: 'fontName', value: name });
           close();
         });
         menu.append(item);
@@ -212,15 +234,15 @@ function buildFontRow(body) {
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', escape, true);
   });
-  textUI.updaters.push((texts) => {
+  form.updaters.push((texts) => {
     const names = texts.map((t) => t.fields.fontName);
     current = sameValue(names) ? names[0] : '';
     button.textContent = current || '—';
   });
 }
 
-function buildTraitsRow(body, traits) {
-  const controls = inspectorRow(body, 'Style', () => sendStyle({ kind: 'reset', fields: traits }));
+function buildTraitsRow(form, body, traits) {
+  const controls = inspectorRow(body, 'Style', () => form.send({ kind: 'reset', fields: traits }));
   const strip = element('div', 'segmented text-traits');
   controls.append(strip);
   const labels = { bold: ['B', 'Bold'], italic: ['I', 'Italic'], underline: ['U', 'Underline'],
@@ -231,8 +253,8 @@ function buildTraitsRow(body, traits) {
     button.title = title;
     strip.append(button);
     let on = false;
-    button.addEventListener('click', () => sendStyle({ kind: 'field', field, value: !on }));
-    textUI.updaters.push((texts) => {
+    button.addEventListener('click', () => form.send({ kind: 'field', field, value: !on }));
+    form.updaters.push((texts) => {
       on = texts.length > 0 && texts.every((t) => t.fields[field]);
       button.classList.toggle('active', on);
     });
@@ -240,11 +262,11 @@ function buildTraitsRow(body, traits) {
 }
 
 /// A menu of NamedValues for a text field such as fontCase.
-function buildMenuRow(body, label, field, options) {
-  const controls = inspectorRow(body, label, () => sendStyle({ kind: 'reset', fields: [field] }));
+function buildMenuRow(form, body, label, field, options) {
+  const controls = inspectorRow(body, label, () => form.send({ kind: 'reset', fields: [field] }));
   const select = menuSelect(controls, options);
-  select.addEventListener('change', () => sendStyle({ kind: 'field', field, value: select.value }));
-  textUI.updaters.push((texts) => {
+  select.addEventListener('change', () => form.send({ kind: 'field', field, value: select.value }));
+  form.updaters.push((texts) => {
     const values = texts.map((t) => t.fields[field]);
     select.value = sameValue(values) ? values[0] : '';
   });
@@ -260,17 +282,17 @@ function menuSelect(controls, options) {
   return select;
 }
 
-function buildAlignmentRow(body) {
-  const controls = inspectorRow(body, 'Alignment', () => sendStyle({ kind: 'reset', fields: ['alignment'] }));
+function buildAlignmentRow(form, body) {
+  const controls = inspectorRow(body, 'Alignment', () => form.send({ kind: 'reset', fields: ['alignment'] }));
   const strip = element('div', 'segmented text-alignment');
   controls.append(strip);
   for (const [value, icon, title] of [['left', 'textAlignLeft', 'Left'], ['center', 'textAlignCenter', 'Center'], ['right', 'textAlignRight', 'Right']]) {
     const button = element('button');
     button.innerHTML = iconSVG(icon, 12);
     button.title = title;
-    button.addEventListener('click', () => sendStyle({ kind: 'field', field: 'alignment', value }));
+    button.addEventListener('click', () => form.send({ kind: 'field', field: 'alignment', value }));
     strip.append(button);
-    textUI.updaters.push((texts) => {
+    form.updaters.push((texts) => {
       button.classList.toggle('active', texts.length > 0 && texts.every((t) => t.fields.alignment === value));
     });
   }
@@ -287,19 +309,19 @@ function buildFillRow(body) {
 }
 
 /// A color well, plus an opacity field when the color keeps its own alpha. Returns the row.
-function colorRow(body, label, field, withAlpha) {
-  const controls = inspectorRow(body, label, () => sendStyle({ kind: 'reset', fields: [field] }));
+function colorRow(form, body, label, field, withAlpha) {
+  const controls = inspectorRow(body, label, () => form.send({ kind: 'reset', fields: [field] }));
   const well = element('input', 'text-swatch');
   well.type = 'color';
   controls.append(well);
   let colors = [];
   const first = () => colors[0] ?? { r: 1, g: 1, b: 1, a: 1 };
-  const send = (live) => sendStyle({ kind: 'field', field, value: { ...rgbOf(well.value), a: first().a } }, live);
+  const send = (live) => form.send({ kind: 'field', field, value: { ...rgbOf(well.value), a: first().a } }, live);
   well.addEventListener('input', () => send(true));
   well.addEventListener('change', () => send(false));
   const updateAlpha = withAlpha && scrubField(controls, { min: () => 0, max: () => 1, scale: 100, unit: '%' },
-    (a, live) => sendStyle({ kind: 'field', field, value: { ...first(), a } }, live), cancelText);
-  textUI.updaters.push((texts) => {
+    (a, live) => form.send({ kind: 'field', field, value: { ...first(), a } }, live), form.cancel);
+  form.updaters.push((texts) => {
     colors = texts.map((t) => t.fields[field]);
     well.value = hex(first());
     well.classList.toggle('mixed', !sameValue(colors.map(hex)));
@@ -309,19 +331,18 @@ function colorRow(body, label, field, withAlpha) {
 }
 
 /// Outline, Shadow or Background: a header switch for `enabledField`, a group reset, and rows shown for color fills only.
-function toggleGroup(root, title, fields, enabledField) {
-  const [group, body, header] = textGroup(root, title);
-  header.textContent = '';
+function toggleGroup(form, root, title, fields, enabledField, collapsed) {
+  const [group, body, header] = textGroup(root, title, collapsed);
   const toggle = element('input', 'adjust-check');
   toggle.type = 'checkbox';
   toggle.title = `Enable ${title}`;
   const reset = element('button', 'icon-button small');
   reset.innerHTML = iconSVG('undo', 11);
   reset.title = `Reset ${title}`;
-  header.append(element('span', 'text-group-title', title), reset, toggle);
-  toggle.addEventListener('change', () => sendStyle({ kind: 'field', field: enabledField, value: toggle.checked }));
-  reset.addEventListener('click', () => sendStyle({ kind: 'reset', fields }));
-  textUI.updaters.push((texts) => {
+  header.append(reset, toggle);
+  toggle.addEventListener('change', () => form.send({ kind: 'field', field: enabledField, value: toggle.checked }));
+  reset.addEventListener('click', () => form.send({ kind: 'reset', fields }));
+  form.updaters.push((texts) => {
     group.hidden = !texts.every((t) => t.fillMode === 'color');
     const enabled = texts.map((t) => t.fields[enabledField]);
     toggle.checked = enabled.length > 0 && enabled.every(Boolean);

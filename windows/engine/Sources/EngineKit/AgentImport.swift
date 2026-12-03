@@ -74,8 +74,8 @@ extension Engine {
     }
 
     private static func requireImportable(_ type: ClipType) throws {
-        if type == .lottie || type == .subtitle {
-            throw ToolError("import_media: \(type == .lottie ? "Lottie" : "subtitle") files can't be imported in Videro for Windows yet.")
+        if type == .lottie {
+            throw ToolError("import_media: Lottie files can't be imported in Videro for Windows yet.")
         }
     }
 }

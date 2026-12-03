@@ -93,6 +93,7 @@ async function loadProject(request) {
   for (const item of thumbnailQueue.splice(0)) settleThumbnail(item.key, undefined);
   libraryProjectOpened();
   indexProjectOpened();
+  captionsProjectOpened();
   homeProjectOpened(path);
   document.title = `${projectName(path)} — Videro`;
   $('projectTitle').textContent = projectName(path);
@@ -110,9 +111,26 @@ async function loadProject(request) {
 // MARK: Media on the timeline
 
 /// Places media at `atFrame`, overwriting what is there, or with `ripple` inserts it and pushes later clips along.
-/// `segments` maps media ids to the [start, end] source seconds to place.
+/// `segments` maps media ids to the [start, end] source seconds to place. Subtitle files become captions instead, as on the Mac.
 function addMedia(mediaIds, atFrame, trackIndex, ripple = false, segments = undefined) {
-  return runEdit({ command: 'addToTimeline', mediaIds, frame: Math.max(0, atFrame), trackIndex, ripple, segments });
+  const subtitles = new Set(project.media.filter((m) => m.type === 'subtitle').map((m) => m.id));
+  placeSubtitleCaptions(mediaIds.filter((id) => subtitles.has(id)));
+  const media = mediaIds.filter((id) => !subtitles.has(id));
+  if (media.length) runEdit({ command: 'addToTimeline', mediaIds: media, frame: Math.max(0, atFrame), trackIndex, ripple, segments });
+}
+
+/// Each subtitle file's cues as a caption group on a new top track, one undo step per file.
+async function placeSubtitleCaptions(mediaIds) {
+  for (const mediaId of mediaIds) {
+    const name = project.media.find((m) => m.id === mediaId)?.name ?? '';
+    try {
+      stop();
+      applyEdit(await engine({ command: 'addSubtitleCaptions', timelineId: timeline.id, mediaId }));
+    } catch (error) {
+      libraryToast(error.message.startsWith('offline:') ? `Can't add captions — ${engineMessage(error)}`
+        : `Can't add captions from "${name}" — ${engineMessage(error)}`, 'warning');
+    }
+  }
 }
 
 // Ctrl, the Mac's Cmd, held while dropping media ripple-inserts it.
@@ -266,6 +284,7 @@ function selectTimeline(id, tellEngine = true) {
   renderTimelineTabs();
   renderMedia();
   indexTimelineChanged(true);
+  captionsTimelineChanged();
   $('zoom').value = 0;
   // Not requestAnimationFrame: it is paused while the window is in the background.
   setTimeout(() => {
@@ -301,6 +320,7 @@ function layoutPreview() {
   const even = (n) => Math.max(2, Math.round(n / 2) * 2);
   const width = even(Math.min(MAX_DECODE_WIDTH, w * (window.devicePixelRatio || 1)));
   const height = even(width / aspect);
+  layoutCaptionPreview();
   if (width !== decodeWidth || height !== decodeHeight) {
     decodeWidth = width; decodeHeight = height;
     canvas.width = width; canvas.height = height;
@@ -543,6 +563,7 @@ function layoutTimeline() {
 function drawTimeline() {
   if (!timeline) return;
   syncInspector();
+  syncCaptionSelection();
   committedSpans = previewTimeline
     ? new Map(timeline.tracks.flatMap((t) => t.clips.map((c) => [c.id, `${c.startFrame}:${c.durationFrames}`])))
     : null;
@@ -1189,6 +1210,7 @@ function applyEdit(response) {
   selection = new Set([...selection].filter((id) => ids.has(id)));
   markersChanged();
   indexTimelineChanged(false);
+  captionsTimelineChanged();
   sourceTimeCache.clear();
   audioPlanCache = null;
   $('duration').textContent = timeline.durationTimecode;

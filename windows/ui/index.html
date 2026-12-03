@@ -107,6 +107,7 @@
       <button class="title-tab active" data-section="mediaSection">Media</button>
       <button class="title-tab" data-section="templatesSection">Templates</button>
       <button class="title-tab" data-section="indexSection">Index</button>
+      <button class="title-tab" data-section="captionsSection">Captions</button>
     </div>
     <div class="panel-section" id="mediaSection">
       <div class="library-toolbar">
@@ -158,6 +159,18 @@
       </div>
       <div class="index-body" id="indexBody"></div>
     </div>
+    <div class="panel-section" id="captionsSection" hidden>
+      <div class="captions-body" id="captionsBody"></div>
+      <div class="captions-footer">
+        <span class="captions-note" id="captionsNote" hidden></span>
+        <div class="captions-actions">
+          <span id="captionsModel"></span>
+          <button class="capsule small prominent" id="captionsGenerate">Generate</button>
+          <button class="capsule small captions-agent" id="captionsAgent" title="Let Agent create captions for you. Choose a predefined task, or ask Agent in the chat."></button>
+        </div>
+      </div>
+      <div class="captions-generating" id="captionsGenerating" hidden><span class="library-spinner"></span><span>Transcribing…</span></div>
+    </div>
   </section>
   <section class="card" id="previewCard">
     <div class="panel-header">
@@ -167,7 +180,7 @@
       <span class="spacer"></span>
       <button class="icon-button small dim" disabled data-icon="ellipsis"></button>
     </div>
-    <div id="stage"><canvas id="preview"></canvas><div id="toast" hidden></div></div>
+    <div id="stage"><canvas id="preview"></canvas><div id="captionPreview" hidden><canvas></canvas><div class="caption-preview-handle"></div><span class="caption-preview-tag">Preview</span></div><div id="toast" hidden></div></div>
     <div id="scrubBar"><div class="scrub-track"><div class="scrub-progress" id="scrubProgress"></div><div class="scrub-thumb" id="scrubThumb"></div></div></div>
     <div class="transport">
       <div class="transport-timecode"><span id="timecode" class="tc-current">00:00:00:00</span><span class="tc-sep"> / </span><span id="duration" class="tc-duration">00:00:00:00</span></div>
@@ -456,6 +469,7 @@
 <script src="media-panel.js"></script>
 <script src="templates.js"></script>
 <script src="index-tab.js"></script>
+<script src="captions-tab.js"></script>
 <script src="project-settings.js"></script>
 <script src="home.js"></script>
 <script src="updates.js"></script>

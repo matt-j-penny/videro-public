@@ -25,6 +25,19 @@ public struct CaptionToolRequest {
     }
 }
 
+extension CaptionToolRequest {
+    /// The Captions tab's request: its own style, center and limits, in the transcription's detected language.
+    public init(
+        scope: TranscriptionScope, style: TextStyle, center: (x: Double, y: Double), animation: TextAnimation,
+        maxWords: Int?, maxCharacters: Int?, gapSettings: CaptionGapSettings
+    ) {
+        self.init(
+            source: .speech(scope), style: style, center: center, animation: animation, maxWords: maxWords,
+            maxCharacters: maxCharacters, gapSettings: gapSettings, censorProfanity: false, language: nil, transform: nil
+        )
+    }
+}
+
 /// add_captions: captions from transcripts the host provides, on their own track.
 public enum CaptionTools {
     private static let allowedKeys: Set<String> = [

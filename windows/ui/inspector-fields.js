@@ -59,10 +59,12 @@ function inspectorRow(parent, label, onReset) {
 
 /// A number field whose label scrubs: dragging sends live values, release or a typed value commits.
 /// `spec`: min and max in engine units, `scale` (a number or function) to display units, `digits`, `unit`,
-/// `step` display units per pixel. Returns its update, which takes each target clip's value; differing values show as mixed.
+/// `step` display units per pixel, `format` display text in place of the number when it returns one.
+/// Returns its update, which takes each target clip's value; differing values show as mixed.
 function scrubField(parent, spec, send, onCancel) {
   const digits = spec.digits ?? 0, step = spec.step ?? 1;
   const scaleOf = () => (typeof spec.scale === 'function' ? spec.scale() : spec.scale ?? 1);
+  const text = (v) => spec.format?.(v) ?? (v * scaleOf()).toFixed(digits);
   const label = element('label', 'number-field scrub-field');
   const input = element('input');
   input.spellcheck = false;
@@ -71,7 +73,7 @@ function scrubField(parent, spec, send, onCancel) {
   if (spec.unit) label.append(element('span', null, spec.unit));
   parent.append(label);
   const clamp = (v) => Math.min(spec.max(), Math.max(spec.min(), v));
-  const show = (v) => { input.value = (v * scaleOf()).toFixed(digits); };
+  const show = (v) => { input.value = text(v); };
   let drag = null;
   label.addEventListener('pointerdown', (e) => {
     if (document.activeElement === input || input.disabled || e.button !== 0) return;
@@ -111,7 +113,7 @@ function scrubField(parent, spec, send, onCancel) {
   return (values) => {
     const same = values.length > 0 && values.every((v) => v === values[0]);
     input.dataset.value = same ? values[0] : '';
-    input.dataset.shown = same ? (values[0] * scaleOf()).toFixed(digits) : '—';
+    input.dataset.shown = same ? text(values[0]) : '—';
     if (document.activeElement !== input && !drag) input.value = input.dataset.shown;
   };
 }

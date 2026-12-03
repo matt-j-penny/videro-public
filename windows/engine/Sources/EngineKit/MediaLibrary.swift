@@ -180,7 +180,7 @@ extension Engine {
     /// Imports files and folder trees as one undo step: folders become media folders, files keep their name without the extension.
     private mutating func importPaths(_ paths: [String], into folderId: String?, requestId: Int) throws -> EngineResponse {
         let projectURL = projectURL!
-        // ponytail: Lottie and subtitle files need their own parsers on Windows; libraryEntry skips them as unsupported.
+        // ponytail: Lottie files need their own parser on Windows; libraryEntry skips them as unsupported.
         let plan = MediaImportScanner.scan(roots: paths.map { .init(url: URL(fileURLWithPath: $0), parentFolderId: folderId) },
                                            isLottie: { _ in true })
         let probes = plan.files.isEmpty ? [] : try probe(plan.files.map(\.url.path), requestId: requestId)

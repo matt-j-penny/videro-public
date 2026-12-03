@@ -290,3 +290,13 @@
   --marker-status-resolved: var(--status-success);
 }
 :root[data-appearance="light"] { --marker-status-open: #ffcc00; }
+
+/* Captions tab (AppTheme.Caption, CaptionPresetGallery, CaptionPreviewOverlay). */
+:root {
+  --caption-center-snap-value: 0.5;
+  --caption-center-snap-threshold: 0.02;
+  --caption-cell-width: 84px;
+  --caption-cell-height: 48px;
+  --caption-drag-min-size: 30px;
+  --caption-preview-canvas: #000;
+}

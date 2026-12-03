@@ -177,6 +177,8 @@ public struct EngineResponse: Encodable, Sendable {
     public var library: MediaLibraryReply?
     /// timelineTranscript: the Index tab's transcripts.
     public var transcriptIndex: TranscriptIndexReply?
+    /// Captions tab commands.
+    public var captions: CaptionsReply?
 
     static func failure(_ id: Int?, _ error: EngineError) -> EngineResponse {
         EngineResponse(id: id, ok: false, error: error.code, message: error.message)

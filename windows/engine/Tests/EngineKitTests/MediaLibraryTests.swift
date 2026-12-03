@@ -87,6 +87,21 @@ struct MediaLibraryTests {
         #expect(undone.project?.media.isEmpty == true && undone.project?.folders.isEmpty == true)
     }
 
+    @Test func subtitleFilesImportLastingUntilTheirLastCue() throws {
+        var f = try Fixture()
+        defer { f.remove() }
+        let srt = f.dir.appendingPathComponent("Interview.srt"), broken = f.dir.appendingPathComponent("Broken.vtt")
+        try Data("1\n00:00:01,000 --> 00:00:04,500\nHello.\n".utf8).write(to: srt)
+        try Data("00:00.000 --> 00:01.000\nNo header.".utf8).write(to: broken)
+
+        let imported = f.send("importMedia", ["paths": [srt.path, broken.path]])
+        let media = try #require(imported.project?.media)
+        #expect(media.map(\.name) == ["Interview"] && media[0].type == "subtitle" && media[0].durationSeconds == 4.5)
+        #expect(imported.skippedPaths?.map(\.reason) == ["unreadable"] && f.engine.history.undoStack.count == 1)
+        let placed = f.send("addToTimeline", ["timelineId": f.timelineId, "mediaIds": [media[0].id], "frame": 0])
+        #expect(placed.error == "refused")
+    }
+
     @Test func deletingAFolderTakesItsMediaAndClipsInOneUndoStep() throws {
         var f = try Fixture()
         defer { f.remove() }

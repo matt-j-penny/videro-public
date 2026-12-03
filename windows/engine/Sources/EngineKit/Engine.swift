@@ -185,6 +185,8 @@ public struct Engine {
                 return try mediaLibraryCommand(line: line, command: command, requestId: request.id)
             case let command where Self.transcriptIndexCommands.contains(command):
                 return try transcriptIndexCommand(line: line, requestId: request.id)
+            case let command where Self.captionsCommands.contains(command):
+                return try captionsCommand(line: line, command: command, requestId: request.id)
             case "addToTimeline":
                 guard let timelineId = request.timelineId, let mediaIds = request.mediaIds, !mediaIds.isEmpty,
                       let frame = request.frame, frame >= 0 else {
@@ -786,12 +788,18 @@ public struct Engine {
     /// The library entry for a probed file, referencing it where it is, or why it can't be imported.
     static func libraryEntry(for item: ImportItem, projectURL: URL) -> LibraryImport {
         let url = URL(fileURLWithPath: item.path).standardizedFileURL
-        // ponytail: Lottie and subtitle import need their own parsers; video, image and audio only for now.
-        guard let type = ClipType(fileExtension: url.pathExtension.lowercased()), type != .lottie, type != .subtitle else {
+        // ponytail: Lottie import needs its own parser; video, image, audio and subtitles only for now.
+        guard let type = ClipType(fileExtension: url.pathExtension.lowercased()), type != .lottie else {
             return .skipped(.unsupportedType)
         }
         guard FileManager.default.fileExists(atPath: url.path) else { return .skipped(.missing) }
-        let duration = type == .image ? Defaults.imageDurationSeconds : (item.durationSeconds ?? 0)
+        let duration: Double
+        switch type {
+        case .image: duration = Defaults.imageDurationSeconds
+        // A subtitle file lasts until its last cue ends, as on the Mac; one that doesn't parse is unreadable.
+        case .subtitle: duration = (try? SubtitleFileParser.parse(contentsOf: url))?.map(\.endSeconds).max() ?? 0
+        default: duration = item.durationSeconds ?? 0
+        }
         guard duration.isFinite, duration > 0 else { return .skipped(.unreadable) }
         let packagePath = projectURL.standardizedFileURL.path
         let source: MediaSource = url.path.hasPrefix(packagePath + "/")
@@ -823,6 +831,9 @@ public struct Engine {
         let media = mediaIds.compactMap { entries[$0].map(MediaInfo.init(entry:)) }
         guard media.count == mediaIds.count else {
             throw EngineError(code: "media_not_found", message: "Unknown media id")
+        }
+        guard !media.contains(where: { $0.type == .subtitle }) else {
+            throw EngineError(code: "refused", message: "Subtitle files are placed as captions with addSubtitleCaptions")
         }
         let actionName = media.count > 1 ? "Add Clips" : "Add Clip"
         var placed: [String] = []
@@ -894,10 +905,9 @@ public struct Engine {
             let mediaType = clip.mediaType.rawValue
             let placement = Self.placement(of: clip, at: frame, in: timeline)
             if clip.mediaType == .text {
-                let style = clip.textStyleAt(frame: frame).scaledVisualStyle
                 let fillMode = clip.textFillMode ?? .color
                 var layer = FrameLayer(clipId: clip.id, mediaType: mediaType, status: .ready, placement: placement)
-                layer.text = TextLayer(content: style.displayText(clip.textContent ?? ""), style: fillMode.drawnStyle(style),
+                layer.text = TextLayer(drawing: clip.textContent ?? "", style: clip.textStyleAt(frame: frame).scaledVisualStyle,
                                        fillMode: fillMode, matteColor: fillMode == .footage ? (clip.textStyle ?? TextStyle()).color : nil)
                 return layer
             }
