@@ -56,17 +56,6 @@ extension EditorViewModel {
         }
     }
 
-    @discardableResult
-    func applyShifts(_ shifts: [ClipShift]) -> Int {
-        timeline.applyShifts(shifts)
-    }
-
-    private func applyRippledMarkers(_ next: [TimelineMarker]) {
-        guard rippleTimelineMarkers, next != timeline.markers else { return }
-        timeline.markers = next
-        timelineMarkerPreview = nil
-    }
-
     /// Ripple-delete timeline-frame `ranges` anchored to `anchorClipId`
     func rippleDeleteRanges(anchorClipId: String, ranges: [FrameRange]) -> RippleRangesOutcome {
         guard let anchorLoc = findClip(id: anchorClipId) else {
@@ -120,31 +109,31 @@ extension EditorViewModel {
         selectedGap = nil
     }
 
-    /// Ripple insert: add clips at `atFrame` and push everything past it right by the
-    /// insertion's duration on the target track and every sync-locked track.
+    /// Ripple insert: add clips at `atFrame` and push everything past it right by the insertion's duration
+    /// on the target track, its linked-audio track and every sync-locked track.
     @discardableResult
     func rippleInsertClips(assets: [MediaAsset], trackIndex: Int, atFrame: Int, segments: [String: ClosedRange<Double>] = [:]) -> [String] {
-        guard timeline.tracks.indices.contains(trackIndex) else { return [] }
-        if let reason = multicamManualRippleViolation(shiftingTrackIds: timeline.rippleInsertShiftingTrackIds(trackIndex: trackIndex), atFrame: atFrame) {
+        let specs = assets.map { asset in
+            let segment = segments[asset.id]
+            return RippleInsertSpec(
+                media: MediaInfo(asset: asset),
+                durationFrames: clipDurationFrames(for: asset, segment: segment),
+                trimStartFrame: segment.map { secondsToFrame(seconds: $0.lowerBound, fps: timeline.fps) }
+            )
+        }
+        var next = timeline
+        switch next.rippleInsertClips(specs, trackIndex: trackIndex, atFrame: atFrame,
+                                      ripplingMarkers: rippleTimelineMarkers, multicamGroups: multicamGroups) {
+        case .refused(let reason):
             refuseRipple(reason: reason)
             return []
+        case .inserted(let created):
+            guard !created.isEmpty else { return [] }
+            assets.forEach(prepareMediaVisuals(for:))
+            if next.markers != timeline.markers { timelineMarkerPreview = nil }
+            withTimelineSwap(actionName: "Ripple Insert Clips") { timeline = next }
+            return created
         }
-        var created: [String] = []
-        withTimelineSwap(actionName: "Ripple Insert Clips") {
-            let totalPush = assets.reduce(0) { $0 + clipDurationFrames(for: $1, segment: segments[$1.id]) }
-
-            for ti in timeline.tracks.indices where ti == trackIndex || timeline.tracks[ti].syncLocked {
-                applyShifts(RippleEngine.computeRipplePush(
-                    clips: timeline.tracks[ti].clips,
-                    insertFrame: atFrame,
-                    pushAmount: totalPush
-                ))
-            }
-            applyRippledMarkers(RippleEngine.rippleMarkers(timeline.markers, openingAt: atFrame, by: totalPush))
-            created = createClips(from: assets, trackIndex: trackIndex, startFrame: atFrame, segments: segments)
-            sortClips(trackIndex: trackIndex)
-        }
-        return created
     }
 
     struct RippleInsertPreviewPlan: Equatable {
@@ -232,10 +221,6 @@ extension EditorViewModel {
     }
 
     // MARK: - Multicam atomicity
-
-    func multicamManualRippleViolation(shiftingTrackIds: Set<String>, atFrame frame: Int) -> String? {
-        timeline.multicamManualRippleViolation(shiftingTrackIds: shiftingTrackIds, atFrame: frame, groups: multicamGroups)
-    }
 
     func multicamAtomicityViolation(shiftingTrackIds: Set<String>) -> String? {
         timeline.multicamAtomicityViolation(shiftingTrackIds: shiftingTrackIds, groups: multicamGroups)
