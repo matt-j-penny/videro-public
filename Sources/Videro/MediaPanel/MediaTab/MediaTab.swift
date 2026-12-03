@@ -754,7 +754,7 @@ struct MediaTab: View {
         panel.message = L10n.string("Select media files or folders to import")
         var types: [UTType] = [.movie, .image, .audio, .json]
         if let lottie = UTType(filenameExtension: "lottie") { types.append(lottie) }
-        types.append(contentsOf: SubtitleFileParser.contentTypes)
+        types.append(contentsOf: SubtitleFileParser.fileExtensions.compactMap { UTType(filenameExtension: $0) })
         panel.allowedContentTypes = types
         panel.begin { response in
             guard response == .OK else { return }

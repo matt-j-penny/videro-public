@@ -1,7 +1,6 @@
-import CoreGraphics
 import Foundation
 import Testing
-@testable import Videro
+@testable import VideroCore
 
 @Suite struct SubtitleFileParserTests {
     @Test func parsesSRTToleratingBOMCRLFDotMillisMissingIndicesAndOutOfOrderCues() throws {
@@ -84,35 +83,19 @@ import Testing
         #expect(SubtitleFileParser.Format(fileExtension: "vtt") == .webVTT)
         #expect(SubtitleFileParser.Format(fileExtension: "mov") == nil)
     }
-}
 
-@Suite struct SubtitleCueSpecTests {
-    private func build(_ cues: [SubtitleCue]) async throws -> [TextClipSpec] {
-        try CaptionSpecBuilder.build(
-            cues: cues, fps: 30, canvasWidth: 1920, canvasHeight: 1080,
-            style: .caption, center: (0.5, 0.9), measure: TextLayout.measure
-        )
-    }
+    @Test func readsAFileByItsExtensionFallingBackToLatin1() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("subtitles-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let srt = dir.appendingPathComponent("Café.SRT")
+        try Data("1\n00:00:01,000 --> 00:00:02,000\nCaf\u{E9}\n".utf8).write(to: srt)
+        try Data([0x31, 0x0A] + Array("00:00:01,000 --> 00:00:02,000\nCaf".utf8) + [0xE9, 0x0A]).write(to: dir.appendingPathComponent("latin.srt"))
 
-    @Test func convertsCueSecondsToFramesInOneGroupClampingSubFrameCues() async throws {
-        let specs = try await build([
-            SubtitleCue(text: "one", startSeconds: 1.0, endSeconds: 2.5),
-            SubtitleCue(text: "blip", startSeconds: 3.0, endSeconds: 3.01),
-        ])
-        #expect(specs.map(\.startFrame) == [30, 90])
-        #expect(specs.map(\.durationFrames) == [45, 1])
-        #expect(specs.allSatisfy { $0.transform != nil })
-        let groupId = try #require(specs.first?.captionGroupId)
-        #expect(specs.allSatisfy { $0.captionGroupId == groupId })
-    }
-
-    @Test func resolvesOverlapsWithoutClosingGaps() async throws {
-        let specs = try await build([
-            SubtitleCue(text: "overlapping", startSeconds: 0, endSeconds: 1.0),
-            SubtitleCue(text: "next", startSeconds: 0.9, endSeconds: 2.0),
-            SubtitleCue(text: "after gap", startSeconds: 2.2, endSeconds: 3.0),
-        ])
-        #expect(specs.map(\.startFrame) == [0, 27, 66])
-        #expect(specs.map(\.durationFrames) == [27, 33, 24])
+        #expect(try SubtitleFileParser.parse(contentsOf: srt) == [SubtitleCue(text: "Café", startSeconds: 1, endSeconds: 2)])
+        #expect(try SubtitleFileParser.parse(contentsOf: dir.appendingPathComponent("latin.srt")).map(\.text) == ["Café"])
+        #expect(throws: SubtitleFileParser.ParseError.unsupportedFileType("txt")) {
+            try SubtitleFileParser.parse(contentsOf: dir.appendingPathComponent("notes.txt"))
+        }
     }
 }

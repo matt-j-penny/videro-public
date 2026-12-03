@@ -1,12 +1,11 @@
 import Foundation
-import UniformTypeIdentifiers
 
 /// Parses SRT and WebVTT subtitle files into plain-text cues.
-enum SubtitleFileParser {
-    enum Format: Sendable {
+public enum SubtitleFileParser {
+    public enum Format: Sendable {
         case srt, webVTT
 
-        init?(fileExtension: String) {
+        public init?(fileExtension: String) {
             switch fileExtension.lowercased() {
             case "srt": self = .srt
             case "vtt": self = .webVTT
@@ -15,13 +14,13 @@ enum SubtitleFileParser {
         }
     }
 
-    enum ParseError: LocalizedError, Equatable {
+    public enum ParseError: LocalizedError, Equatable {
         case unsupportedFileType(String)
         case missingWebVTTHeader
         case malformedCue(line: Int)
         case noCues
 
-        var errorDescription: String? {
+        public var errorDescription: String? {
             switch self {
             case .unsupportedFileType(let ext): "Unsupported subtitle file type “.\(ext)”. Use SRT or WebVTT."
             case .missingWebVTTHeader: "Not a WebVTT file — the WEBVTT header is missing."
@@ -31,12 +30,15 @@ enum SubtitleFileParser {
         }
     }
 
-    static var contentTypes: [UTType] {
-        ["srt", "vtt"].compactMap { UTType(filenameExtension: $0) }
-    }
+    public static let fileExtensions = ["srt", "vtt"]
 
     @concurrent
-    static func parseFile(at url: URL) async throws -> [SubtitleCue] {
+    public static func parseFile(at url: URL) async throws -> [SubtitleCue] {
+        try parse(contentsOf: url)
+    }
+
+    /// Reads and parses the file on the calling thread.
+    public static func parse(contentsOf url: URL) throws -> [SubtitleCue] {
         guard let format = Format(fileExtension: url.pathExtension) else {
             throw ParseError.unsupportedFileType(url.pathExtension)
         }
@@ -46,7 +48,7 @@ enum SubtitleFileParser {
         return try parse(contents, format: format)
     }
 
-    static func parse(_ contents: String, format: Format) throws -> [SubtitleCue] {
+    public static func parse(_ contents: String, format: Format) throws -> [SubtitleCue] {
         var normalized = contents
         if normalized.hasPrefix("\u{FEFF}") { normalized.removeFirst() }
         let lines = normalized
@@ -122,7 +124,7 @@ enum SubtitleFileParser {
         return Double(hours) * 3600 + Double(minutes) * 60 + Double(seconds) + Double(milliseconds) / 1000
     }
 
-    static func plainText(_ line: String) -> String {
+    private static func plainText(_ line: String) -> String {
         var text = line.replacing(/<[^>]*>|\{[^}]*\}/, with: "")
         // `&amp;` decodes last so `&amp;lt;` yields the literal `&lt;`.
         for (entity, value) in [
