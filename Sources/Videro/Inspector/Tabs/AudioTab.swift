@@ -35,10 +35,7 @@ extension InspectorView {
             clips: audios,
             property: .volume,
             onReset: {
-                commitPropertiesToClips(audios, actionName: "Reset Volume") { clip in
-                    clip.volume = 1
-                    clip.volumeTrack = nil
-                }
+                commitPropertiesToClips(audios, actionName: "Reset Volume") { $0.resetVolume() }
             }
         )
     }
@@ -118,9 +115,8 @@ extension InspectorView {
 
     @ViewBuilder
     private func fadeRow(label: String, clips: [Clip], edge: FadeEdge) -> some View {
-        let fps = Double(max(1, editor.timeline.fps))
-        let single = clips.count == 1 ? clips.first : nil
-        let maxSeconds = single.map { Double($0.durationFrames) / fps } ?? 60.0
+        let fps = editor.timeline.fps
+        let maxSeconds = Clip.fadeLimitSeconds(of: clips, fps: fps)
         let actionName = edge == .left ? "Change Fade In" : "Change Fade Out"
         propertyRow(
             label: label,
@@ -132,20 +128,18 @@ extension InspectorView {
             reservesKeyframeControls: true
         ) {
             ScrubbableNumberField(
-                value: sharedClipValue(clips) { clip in
-                    Double(clip.fadeFrames(edge)) / fps
-                },
+                value: sharedClipValue(clips) { $0.fadeSeconds(edge, fps: fps) },
                 range: 0...maxSeconds,
                 format: "%.2f",
                 valueSuffix: " s",
                 dragSensitivity: 0.02,
                 fieldWidth: AppTheme.EditorPanel.numericFieldWidth,
                 onChanged: { seconds in
-                    let frames = Int((seconds * fps).rounded())
+                    let frames = Clip.fadeFrames(seconds: seconds, fps: fps)
                     for c in clips { editor.applyFade(clipId: c.id, edge: edge, frames: frames) }
                 }
             ) { seconds in
-                let frames = Int((seconds * fps).rounded())
+                let frames = Clip.fadeFrames(seconds: seconds, fps: fps)
                 commitToClips(clips, actionName: actionName) { c in
                     editor.commitFade(clipId: c.id, edge: edge, frames: frames)
                 }

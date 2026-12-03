@@ -138,27 +138,7 @@ extension EditorViewModel {
         guard let clip = clipFor(id: clipId) else { return }
         let f = frame ?? currentFrame
         guard clip.contains(timelineFrame: f) else { return }
-        commitClipProperty(clipId: clipId, actionName: "Add Keyframe") { clip in
-            switch property {
-            case .opacity:
-                clip.upsertKeyframe(in: \.opacityTrack, frame: f, value: clip.rawOpacityAt(frame: f))
-            case .position:
-                let tl = clip.topLeftAt(frame: f)
-                clip.upsertKeyframe(in: \.positionTrack, frame: f, value: AnimPair(a: tl.x, b: tl.y))
-            case .scale:
-                let sz = clip.sizeAt(frame: f)
-                clip.upsertKeyframe(in: \.scaleTrack, frame: f, value: AnimPair(a: sz.width, b: sz.height))
-            case .rotation:
-                clip.upsertKeyframe(in: \.rotationTrack, frame: f, value: clip.rotationAt(frame: f))
-            case .crop:
-                clip.upsertKeyframe(in: \.cropTrack, frame: f, value: clip.cropAt(frame: f))
-            case .blur:
-                clip.upsertBlurKeyframe(frame: f, value: clip.blurRadius(at: f))
-            case .volume:
-                let currentDb = clip.volumeTrack?.sample(at: f - clip.startFrame, fallback: 0) ?? 0
-                clip.upsertKeyframe(in: \.volumeTrack, frame: f, value: currentDb)
-            }
-        }
+        commitClipProperty(clipId: clipId, actionName: "Add Keyframe") { $0.stampKeyframe(for: property, at: f) }
     }
 
     func removeKeyframe(clipId: String, property: AnimatableProperty, at frame: Int) {
@@ -296,51 +276,27 @@ extension EditorViewModel {
     }
 
     func resetTextSize(clipIds: [String], defaultSize: Double) {
+        let canvasW = Double(timeline.width)
+        let canvasH = Double(timeline.height)
         commitClipProperties(clipIds: clipIds, actionName: "Reset Text Size") { clip in
-            guard clip.mediaType == .text else { return }
-            clip.scaleTrack = nil
-            self.writeTextSize(into: &clip, value: defaultSize)
+            clip.resetTextSize(to: defaultSize, canvasWidth: canvasW, canvasHeight: canvasH, measure: TextLayout.measure)
         }
     }
 
     private func writeTextSize(into clip: inout Clip, value: Double) {
-        guard clip.mediaType == .text, value.isFinite, value > 0 else { return }
-        var style = clip.textStyle ?? TextStyle()
-        if clip.scaleTrack?.isActive == true {
-            guard style.fontSize.isFinite, style.fontSize > 0 else { return }
-            writeScale(into: &clip, newScale: value / style.fontSize)
-        } else {
-            let staticScale = style.fontScale.isFinite && style.fontScale > 0
-                ? style.fontScale
-                : TextStyle().fontScale
-            style.fontSize = value / staticScale
-            clip.textStyle = style
-            _ = fitTextClipToContentIfNeeded(
-                &clip,
-                canvasW: Double(timeline.width),
-                canvasH: Double(timeline.height)
-            )
-        }
+        clip.setTextSize(
+            value,
+            at: activeFrame,
+            canvasWidth: Double(timeline.width),
+            canvasHeight: Double(timeline.height),
+            measure: TextLayout.measure
+        )
     }
 
     private func writeScale(into clip: inout Clip, newScale: Double) {
         guard newScale.isFinite, newScale > 0 else { return }
         if clip.mediaType == .text {
-            guard clip.scaleTrack?.isActive == true,
-                  clip.contains(timelineFrame: activeFrame) else { return }
-            let baseScale = clip.textStyle?.fontScale ?? TextStyle().fontScale
-            guard baseScale.isFinite, baseScale > 0,
-                  clip.transform.width.isFinite, clip.transform.width > 0,
-                  clip.transform.height.isFinite, clip.transform.height > 0 else { return }
-            let ratio = newScale / baseScale
-            clip.upsertKeyframe(
-                in: \.scaleTrack,
-                frame: activeFrame,
-                value: AnimPair(
-                    a: clip.transform.width * ratio,
-                    b: clip.transform.height * ratio
-                )
-            )
+            clip.setTextScale(newScale, at: activeFrame)
             return
         }
         clip.setScale(newScale, at: activeFrame, canvasAspect: mediaCanvasAspect(for: clip) ?? 1.0)

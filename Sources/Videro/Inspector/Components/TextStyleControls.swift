@@ -73,7 +73,7 @@ struct TextStyleControls<AfterAlignment: View, AfterColor: View>: View {
                 if keyframeClips.isEmpty {
                     numberRow(
                         label: L10n.string("Size"),
-                        range: 12...300,
+                        range: TextStyle.fontSizeRange,
                         format: "%.0f",
                         suffix: " pt",
                         fitToContent: true,
@@ -102,7 +102,7 @@ struct TextStyleControls<AfterAlignment: View, AfterColor: View>: View {
                 )
                 numberRow(
                     label: L10n.string("Tracking"),
-                    range: -20...100,
+                    range: TextStyle.trackingRange,
                     format: "%.1f",
                     suffix: " pt",
                     fitToContent: true,
@@ -110,7 +110,7 @@ struct TextStyleControls<AfterAlignment: View, AfterColor: View>: View {
                 )
                 numberRow(
                     label: L10n.string("Line Spacing"),
-                    range: -100...300,
+                    range: TextStyle.lineSpacingRange,
                     format: "%.1f",
                     suffix: " pt",
                     fitToContent: true,
@@ -129,7 +129,7 @@ struct TextStyleControls<AfterAlignment: View, AfterColor: View>: View {
                 afterColor()
                 numberRow(
                     label: L10n.string("Blur"),
-                    range: 0...100,
+                    range: TextStyle.blurRange,
                     format: "%.0f",
                     suffix: " px",
                     keyPath: \.blur
@@ -268,7 +268,7 @@ struct TextStyleControls<AfterAlignment: View, AfterColor: View>: View {
             )
             numberRow(
                 label: L10n.string("Width"),
-                range: 0...40,
+                range: TextStyle.outlineWidthRange,
                 format: "%.1f",
                 suffix: " pt",
                 fitToContent: true,
@@ -294,7 +294,7 @@ struct TextStyleControls<AfterAlignment: View, AfterColor: View>: View {
             )
             numberRow(
                 label: L10n.string("Opacity"),
-                range: 0...1,
+                range: TextStyle.colorOpacityRange,
                 displayMultiplier: 100,
                 format: "%.0f",
                 suffix: "%",
@@ -302,14 +302,14 @@ struct TextStyleControls<AfterAlignment: View, AfterColor: View>: View {
             )
             pairRow(
                 label: L10n.string("Offset"),
-                range: -200...200,
+                range: TextStyle.shadowOffsetRange,
                 fitToContent: true,
                 xKeyPath: \.shadow.offsetX,
                 yKeyPath: \.shadow.offsetY
             )
             numberRow(
                 label: L10n.string("Blur"),
-                range: 0...100,
+                range: TextStyle.shadowBlurRange,
                 format: "%.1f",
                 suffix: " pt",
                 fitToContent: true,
@@ -335,7 +335,7 @@ struct TextStyleControls<AfterAlignment: View, AfterColor: View>: View {
             )
             numberRow(
                 label: L10n.string("Opacity"),
-                range: 0...1,
+                range: TextStyle.colorOpacityRange,
                 displayMultiplier: 100,
                 format: "%.0f",
                 suffix: "%",
@@ -343,20 +343,20 @@ struct TextStyleControls<AfterAlignment: View, AfterColor: View>: View {
             )
             pairRow(
                 label: L10n.string("Padding"),
-                range: 0...300,
+                range: TextStyle.backgroundPaddingRange,
                 fitToContent: true,
                 xKeyPath: \.background.paddingX,
                 yKeyPath: \.background.paddingY
             )
             pairRow(
                 label: L10n.string("Center"),
-                range: -500...500,
+                range: TextStyle.backgroundCenterRange,
                 xKeyPath: \.background.offsetX,
                 yKeyPath: \.background.offsetY
             )
             numberRow(
                 label: L10n.string("Corner Radius"),
-                range: 0...300,
+                range: TextStyle.cornerRadiusRange,
                 format: "%.1f",
                 suffix: " pt",
                 keyPath: \.background.cornerRadius
@@ -368,7 +368,7 @@ struct TextStyleControls<AfterAlignment: View, AfterColor: View>: View {
             )
             numberRow(
                 label: L10n.string("Outline Width"),
-                range: 0...40,
+                range: TextStyle.outlineWidthRange,
                 format: "%.1f",
                 suffix: " pt",
                 keyPath: \.background.outlineWidth

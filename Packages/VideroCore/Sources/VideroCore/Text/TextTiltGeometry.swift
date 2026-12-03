@@ -1,14 +1,14 @@
-import CoreGraphics
+import Foundation
 
-struct TextTiltCorners {
-    let topLeft: CGPoint
-    let topRight: CGPoint
-    let bottomRight: CGPoint
-    let bottomLeft: CGPoint
+public struct TextTiltCorners: Sendable {
+    public let topLeft: CGPoint
+    public let topRight: CGPoint
+    public let bottomRight: CGPoint
+    public let bottomLeft: CGPoint
 
-    var points: [CGPoint] { [topLeft, topRight, bottomRight, bottomLeft] }
+    public var points: [CGPoint] { [topLeft, topRight, bottomRight, bottomLeft] }
 
-    func contains(_ point: CGPoint) -> Bool {
+    public func contains(_ point: CGPoint) -> Bool {
         let quad = points
         var hasPositive = false
         var hasNegative = false
@@ -24,13 +24,16 @@ struct TextTiltCorners {
 }
 
 /// Projective X/Y tilt plus Z rotation, in top-left canvas coordinates.
-enum TextTiltGeometry {
-    static func corners(
+public enum TextTiltGeometry {
+    public static func corners(
         of rect: CGRect,
         around pivot: CGPoint,
         transform: Transform,
         canvasSize: CGSize
     ) -> TextTiltCorners {
+        // Stored members only: CGRect's minX and friends live in CoreGraphics, which Windows lacks.
+        let minX = rect.origin.x, minY = rect.origin.y
+        let maxX = minX + rect.size.width, maxY = minY + rect.size.height
         let (sinX, cosX) = sinCos(transform.rotationX)
         let (sinY, cosY) = sinCos(transform.rotationY)
         let (sinZ, cosZ) = sinCos(transform.rotation)
@@ -38,10 +41,10 @@ enum TextTiltGeometry {
         let canvasExtent = max(canvasSize.width, canvasSize.height)
         guard canvasExtent.isFinite, canvasExtent > 0 else {
             return TextTiltCorners(
-                topLeft: CGPoint(x: rect.minX, y: rect.minY),
-                topRight: CGPoint(x: rect.maxX, y: rect.minY),
-                bottomRight: CGPoint(x: rect.maxX, y: rect.maxY),
-                bottomLeft: CGPoint(x: rect.minX, y: rect.maxY)
+                topLeft: CGPoint(x: minX, y: minY),
+                topRight: CGPoint(x: maxX, y: minY),
+                bottomRight: CGPoint(x: maxX, y: maxY),
+                bottomLeft: CGPoint(x: minX, y: maxY)
             )
         }
         // Focal length is rect-independent so every surface shares one projection.
@@ -74,15 +77,15 @@ enum TextTiltGeometry {
         }
 
         return TextTiltCorners(
-            topLeft: project(CGPoint(x: rect.minX, y: rect.minY)),
-            topRight: project(CGPoint(x: rect.maxX, y: rect.minY)),
-            bottomRight: project(CGPoint(x: rect.maxX, y: rect.maxY)),
-            bottomLeft: project(CGPoint(x: rect.minX, y: rect.maxY))
+            topLeft: project(CGPoint(x: minX, y: minY)),
+            topRight: project(CGPoint(x: maxX, y: minY)),
+            bottomRight: project(CGPoint(x: maxX, y: maxY)),
+            bottomLeft: project(CGPoint(x: minX, y: maxY))
         )
     }
 
     private static func sinCos(_ degrees: Double) -> (sin: CGFloat, cos: CGFloat) {
-        let radians = CGFloat(degrees * .pi / 180)
-        return (sin(radians), cos(radians))
+        let radians = degrees * .pi / 180
+        return (CGFloat(sin(radians)), CGFloat(cos(radians)))
     }
 }

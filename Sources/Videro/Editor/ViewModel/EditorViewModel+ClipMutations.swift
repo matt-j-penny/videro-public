@@ -311,9 +311,7 @@ extension EditorViewModel {
         let canvasW = Double(timeline.width)
         let canvasH = Double(timeline.height)
         applyClipProperty(clipId: clipId, rebuild: true) { clip in
-            clip.textContent = content
-            clip.pruneWordStyles()
-            _ = self.fitTextClipToContentIfNeeded(&clip, canvasW: canvasW, canvasH: canvasH)
+            clip.setTextContent(content, canvasWidth: canvasW, canvasHeight: canvasH, measure: TextLayout.measure)
         }
     }
 
@@ -321,9 +319,7 @@ extension EditorViewModel {
         let canvasW = Double(timeline.width)
         let canvasH = Double(timeline.height)
         commitClipProperty(clipId: clipId, actionName: "Change Text") { clip in
-            clip.textContent = content
-            clip.pruneWordStyles()
-            _ = self.fitTextClipToContentIfNeeded(&clip, canvasW: canvasW, canvasH: canvasH)
+            clip.setTextContent(content, canvasWidth: canvasW, canvasHeight: canvasH, measure: TextLayout.measure)
         }
     }
 
@@ -344,14 +340,13 @@ extension EditorViewModel {
         let canvasW = Double(timeline.width)
         let canvasH = Double(timeline.height)
         applyClipProperties(clipIds: clipIds, rebuild: true) { clip in
-            var style = clip.textStyle ?? TextStyle()
-            let blur = style.blur
-            modify(&style)
-            clip.textStyle = style
-            if style.blur != blur { clip.setBlurKeyframeTrack(nil) }
-            if fitToContent {
-                _ = self.fitTextClipToContentIfNeeded(&clip, canvasW: canvasW, canvasH: canvasH)
-            }
+            clip.editTextStyle(
+                fitToContent: fitToContent,
+                canvasWidth: canvasW,
+                canvasHeight: canvasH,
+                measure: TextLayout.measure,
+                modify
+            )
         }
     }
 
@@ -372,14 +367,13 @@ extension EditorViewModel {
         let canvasW = Double(timeline.width)
         let canvasH = Double(timeline.height)
         commitClipProperties(clipIds: clipIds) { clip in
-            var style = clip.textStyle ?? TextStyle()
-            let blur = style.blur
-            modify(&style)
-            clip.textStyle = style
-            if style.blur != blur { clip.setBlurKeyframeTrack(nil) }
-            if fitToContent {
-                _ = self.fitTextClipToContentIfNeeded(&clip, canvasW: canvasW, canvasH: canvasH)
-            }
+            clip.editTextStyle(
+                fitToContent: fitToContent,
+                canvasWidth: canvasW,
+                canvasHeight: canvasH,
+                measure: TextLayout.measure,
+                modify
+            )
         }
     }
 

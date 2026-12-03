@@ -255,7 +255,7 @@ struct KeyframePropertyValueFields: View {
             (Clip.rotationRange, 1, "%.0f", "°", 1, "Change Rotation")
         case .scale:
             clips.allSatisfy { $0.mediaType == .text }
-                ? (12...300, 1, "%.0f", " pt", 1, "Change Text Size")
+                ? (TextStyle.fontSizeRange, 1, "%.0f", " pt", 1, "Change Text Size")
                 : (Clip.scaleRange, 100, "%.0f", "%", 1, "Change Scale")
         case .blur:
             (0...100, 1, "%.0f", " px", 1, "Change Blur")

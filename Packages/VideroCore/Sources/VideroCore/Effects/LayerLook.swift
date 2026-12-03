@@ -86,7 +86,7 @@ extension Clip {
             }
             effects += (self.effects ?? []).filter { $0.type != Effect.gaussianBlurType }.compactMap { LookEffect.resolve($0, atOffset: offset) }
             return LayerLook(crop: Crop(), effects: effects, masks: [], edgeRounding: 0, edgeSoftness: 0,
-                             blendMode: blendMode ?? .normal, spatialReferenceHeight: TextLayout.referenceCanvasHeight,
+                             blendMode: compositingBlendMode, spatialReferenceHeight: TextLayout.referenceCanvasHeight,
                              frameOffset: offset)
         }
         let masks = (self.masks ?? []).filter { !$0.isInert }.map { mask in
@@ -100,7 +100,7 @@ extension Clip {
             masks: masks,
             edgeRounding: edgeRounding.isFinite ? min(1, max(0, edgeRounding)) : 0,
             edgeSoftness: edgeSoftness.isFinite ? min(1, max(0, edgeSoftness)) : 0,
-            blendMode: blendMode ?? .normal,
+            blendMode: compositingBlendMode,
             spatialReferenceHeight: nil,
             frameOffset: offset
         )

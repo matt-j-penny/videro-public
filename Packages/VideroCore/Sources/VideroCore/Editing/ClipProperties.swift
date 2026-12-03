@@ -71,4 +71,67 @@ extension Clip {
             transform.height = height
         }
     }
+
+    public mutating func resetVolume() {
+        volume = 1
+        volumeTrack = nil
+    }
+
+    public mutating func resetOpacity() {
+        opacity = 1
+        opacityTrack = nil
+    }
+
+    public mutating func resetPosition() {
+        transform.centerX = Transform().centerX
+        transform.centerY = Transform().centerY
+        positionTrack = nil
+    }
+
+    public mutating func resetRotation() {
+        transform.rotation = Transform().rotation
+        rotationTrack = nil
+    }
+
+    public mutating func resetTilt() {
+        transform.rotationX = 0
+        transform.rotationY = 0
+    }
+
+    /// Adds a keyframe holding the property's current value at `frame`; outside the clip nothing changes.
+    public mutating func stampKeyframe(for property: AnimatableProperty, at frame: Int) {
+        guard contains(timelineFrame: frame) else { return }
+        switch property {
+        case .opacity:
+            upsertKeyframe(in: \.opacityTrack, frame: frame, value: rawOpacityAt(frame: frame))
+        case .position:
+            let topLeft = topLeftAt(frame: frame)
+            upsertKeyframe(in: \.positionTrack, frame: frame, value: AnimPair(a: topLeft.x, b: topLeft.y))
+        case .scale:
+            let size = sizeAt(frame: frame)
+            upsertKeyframe(in: \.scaleTrack, frame: frame, value: AnimPair(a: size.width, b: size.height))
+        case .rotation:
+            upsertKeyframe(in: \.rotationTrack, frame: frame, value: rotationAt(frame: frame))
+        case .crop:
+            upsertKeyframe(in: \.cropTrack, frame: frame, value: cropAt(frame: frame))
+        case .blur:
+            upsertBlurKeyframe(frame: frame, value: blurRadius(at: frame))
+        case .volume:
+            upsertKeyframe(in: \.volumeTrack, frame: frame, value: volumeTrack?.sample(at: frame - startFrame, fallback: 0) ?? 0)
+        }
+    }
+
+    /// The longest fade the inspector offers, in seconds: one clip's length, or a minute across several.
+    public static func fadeLimitSeconds(of clips: [Clip], fps: Int) -> Double {
+        clips.count == 1 ? Double(clips[0].durationFrames) / Double(max(1, fps)) : 60
+    }
+
+    /// A fade length in seconds as whole frames at `fps`.
+    public static func fadeFrames(seconds: Double, fps: Int) -> Int {
+        Int((seconds * Double(max(1, fps))).rounded())
+    }
+
+    public func fadeSeconds(_ edge: FadeEdge, fps: Int) -> Double {
+        Double(fadeFrames(edge)) / Double(max(1, fps))
+    }
 }

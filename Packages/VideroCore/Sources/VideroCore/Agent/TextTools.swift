@@ -405,7 +405,7 @@ public enum TextTools {
 
         return ParsedTextStylePatch(
             fontName: try optionalString(args, key: "fontName", path: path),
-            fontSize: try optionalNumber(args, key: "fontSize", path: path, range: 12...300),
+            fontSize: try optionalNumber(args, key: "fontSize", path: path, range: TextStyle.fontSizeRange),
             widthScale: try optionalNumber(args, key: "widthScale", path: path, range: TextStyle.axisScaleRange),
             heightScale: try optionalNumber(args, key: "heightScale", path: path, range: TextStyle.axisScaleRange),
             isBold: try optionalBool(args, key: "bold", path: path),
@@ -413,15 +413,15 @@ public enum TextTools {
             isUnderlined: try optionalBool(args, key: "underline", path: path),
             isStruckThrough: try optionalBool(args, key: "strikethrough", path: path),
             isOverlined: try optionalBool(args, key: "overline", path: path),
-            tracking: try optionalNumber(args, key: "tracking", path: path, range: -20...100),
-            lineSpacing: try optionalNumber(args, key: "lineSpacing", path: path, range: -100...300),
+            tracking: try optionalNumber(args, key: "tracking", path: path, range: TextStyle.trackingRange),
+            lineSpacing: try optionalNumber(args, key: "lineSpacing", path: path, range: TextStyle.lineSpacingRange),
             fontCase: try parseFontCase(args, path: path),
             color: try optionalColor(args, key: "color", path: path)?.value,
             alignment: try parseTextAlignment(args, path: path),
             outline: outline,
             shadow: shadow,
             background: background,
-            blur: try optionalNumber(args, key: "blur", path: path, range: 0...100)
+            blur: try optionalNumber(args, key: "blur", path: path, range: TextStyle.blurRange)
         )
     }
 
@@ -432,7 +432,7 @@ public enum TextTools {
         return .init(
             enabled: try optionalBool(args, key: "enabled", path: path),
             color: try optionalColor(args, key: "color", path: path)?.value,
-            width: try optionalNumber(args, key: "width", path: path, range: 0...40)
+            width: try optionalNumber(args, key: "width", path: path, range: TextStyle.outlineWidthRange)
         )
     }
 
@@ -440,14 +440,14 @@ public enum TextTools {
         guard let raw else { return nil }
         guard let args = raw as? [String: Any] else { throw ToolError("\(path): expected object") }
         try validateUnknownKeys(args, allowed: ["enabled", "color", "opacity", "offset", "blur"], path: path)
-        let offset = try optionalPair(args, key: "offset", path: path, range: -200...200)
+        let offset = try optionalPair(args, key: "offset", path: path, range: TextStyle.shadowOffsetRange)
         return .init(
             enabled: try optionalBool(args, key: "enabled", path: path),
             color: try optionalColor(args, key: "color", path: path),
-            opacity: try optionalNumber(args, key: "opacity", path: path, range: 0...1),
+            opacity: try optionalNumber(args, key: "opacity", path: path, range: TextStyle.colorOpacityRange),
             offsetX: offset?.x,
             offsetY: offset?.y,
-            blur: try optionalNumber(args, key: "blur", path: path, range: 0...100)
+            blur: try optionalNumber(args, key: "blur", path: path, range: TextStyle.shadowBlurRange)
         )
     }
 
@@ -459,21 +459,21 @@ public enum TextTools {
             allowed: ["enabled", "color", "opacity", "padding", "center", "cornerRadius", "outline"],
             path: path
         )
-        let padding = try optionalPair(args, key: "padding", path: path, range: 0...300)
-        let center = try optionalPair(args, key: "center", path: path, range: -500...500)
+        let padding = try optionalPair(args, key: "padding", path: path, range: TextStyle.backgroundPaddingRange)
+        let center = try optionalPair(args, key: "center", path: path, range: TextStyle.backgroundCenterRange)
         let outline = try optionalObject(args, key: "outline", path: path)
         if let outline { try validateUnknownKeys(outline, allowed: ["color", "width"], path: "\(path).outline") }
         return .init(
             enabled: try optionalBool(args, key: "enabled", path: path),
             color: try optionalColor(args, key: "color", path: path),
-            opacity: try optionalNumber(args, key: "opacity", path: path, range: 0...1),
+            opacity: try optionalNumber(args, key: "opacity", path: path, range: TextStyle.colorOpacityRange),
             paddingX: padding?.x,
             paddingY: padding?.y,
             offsetX: center?.x,
             offsetY: center?.y,
-            cornerRadius: try optionalNumber(args, key: "cornerRadius", path: path, range: 0...300),
+            cornerRadius: try optionalNumber(args, key: "cornerRadius", path: path, range: TextStyle.cornerRadiusRange),
             outlineColor: try outline.flatMap { try optionalColor($0, key: "color", path: "\(path).outline")?.value },
-            outlineWidth: try outline.flatMap { try optionalNumber($0, key: "width", path: "\(path).outline", range: 0...40) }
+            outlineWidth: try outline.flatMap { try optionalNumber($0, key: "width", path: "\(path).outline", range: TextStyle.outlineWidthRange) }
         )
     }
 

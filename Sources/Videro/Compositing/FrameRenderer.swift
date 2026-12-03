@@ -74,12 +74,7 @@ enum FrameRenderer {
                 continue
             }
 
-            let mode: BlendMode
-            if case .text = layer.source, layer.clip.textFillMode == .inverted {
-                mode = .difference
-            } else {
-                mode = layer.clip.blendMode ?? .normal
-            }
+            let mode = layer.clip.compositingBlendMode
             // Source-over bakes opacity into alpha; blend modes apply it as a fade of
             // the blend RESULT (Photoshop/Premiere semantics), so don't bake it there.
             let isNormal = mode.ciFilterName == nil
@@ -113,9 +108,7 @@ enum FrameRenderer {
         renderSize: CGSize
     ) -> CIImage? {
         var clip = layer.clip
-        var style = clip.textStyle ?? TextStyle()
-        style.color = .init(r: 1, g: 1, b: 1, a: 1)
-        clip.textStyle = style
+        clip.textStyle = TextFillMode.footage.drawnStyle(clip.textStyle ?? TextStyle())
         guard let image = TextFrameRenderer.image(clip: clip, frame: frame, renderSize: renderSize) else {
             return nil
         }
@@ -278,13 +271,7 @@ enum FrameRenderer {
         let alpha = min(1.0, max(0.0, clip.opacityAt(frame: frame)))
         guard alpha > 0 else { return nil }
         if clip.textFillMode == .inverted {
-            var style = clip.textStyle ?? TextStyle()
-            style.color = .init(r: 1, g: 1, b: 1, a: 1)
-            style.border.enabled = false
-            style.shadow.enabled = false
-            style.background.color.a = 0
-            style.background.outlineColor.a = 0
-            clip.textStyle = style
+            clip.textStyle = TextFillMode.inverted.drawnStyle(clip.textStyle ?? TextStyle())
         }
         guard var image = TextFrameRenderer.image(clip: clip, frame: frame, renderSize: renderSize)?
             .unpremultiplyingAlpha() else { return nil }

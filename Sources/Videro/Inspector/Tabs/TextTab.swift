@@ -4,8 +4,6 @@ struct TextTab: View {
     let clips: [Clip]
     @Environment(EditorViewModel.self) private var editor
 
-    private static let defaults = TextStyle()
-
     private var clip: Clip { clips[0] }
     private var clipIds: [String] { clips.map(\.id) }
     private var isBatch: Bool { clips.count > 1 }
@@ -15,11 +13,7 @@ struct TextTab: View {
     }
 
     private var styleDefaults: TextStyle {
-        var defaults = Self.defaults
-        if fillMode == .footage {
-            defaults.color = TextFillMode.defaultFootageMatteColor
-        }
-        return defaults
+        (fillMode ?? .color).styleDefaults
     }
 
     private var showsColorControl: Bool {
@@ -105,10 +99,7 @@ struct TextTab: View {
         InspectorRow(
             label: L10n.string("Opacity"),
             onReset: {
-                editor.commitClipProperties(clipIds: clipIds) {
-                    $0.opacity = 1
-                    $0.opacityTrack = nil
-                }
+                editor.commitClipProperties(clipIds: clipIds) { $0.resetOpacity() }
             }
         ) {
             KeyframePropertyValueFields(
@@ -124,11 +115,7 @@ struct TextTab: View {
         InspectorRow(
             label: L10n.string("Position"),
             onReset: {
-                editor.commitClipProperties(clipIds: clipIds) {
-                    $0.transform.centerX = Transform().centerX
-                    $0.transform.centerY = Transform().centerY
-                    $0.positionTrack = nil
-                }
+                editor.commitClipProperties(clipIds: clipIds) { $0.resetPosition() }
             }
         ) {
             KeyframePropertyValueFields(
@@ -143,10 +130,7 @@ struct TextTab: View {
         InspectorRow(
             label: L10n.string("Tilt"),
             onReset: {
-                editor.commitClipProperties(clipIds: clipIds, actionName: "Reset Text Tilt") {
-                    $0.transform.rotationX = 0
-                    $0.transform.rotationY = 0
-                }
+                editor.commitClipProperties(clipIds: clipIds, actionName: "Reset Text Tilt") { $0.resetTilt() }
             }
         ) {
             HStack(spacing: AppTheme.Spacing.sm) {
@@ -181,10 +165,7 @@ struct TextTab: View {
         InspectorRow(
             label: L10n.string("Rotation"),
             onReset: {
-                editor.commitClipProperties(clipIds: clipIds, actionName: "Reset Rotation") {
-                    $0.transform.rotation = Transform().rotation
-                    $0.rotationTrack = nil
-                }
+                editor.commitClipProperties(clipIds: clipIds, actionName: "Reset Rotation") { $0.resetRotation() }
             }
         ) {
             KeyframePropertyValueFields(
