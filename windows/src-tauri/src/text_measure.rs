@@ -5,7 +5,7 @@ use rustybuzz::ttf_parser::Tag;
 use rustybuzz::{Face, UnicodeBuffer, Variation};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// The preview's line height, as a multiple of the font size.
@@ -156,8 +156,32 @@ impl Fonts {
         resolved
     }
 
+    /// The font menu's families, as on the Mac: the bundled ones, then every other system family, each sorted.
+    pub fn families(&self) -> (Vec<String>, Vec<String>) {
+        let featured: BTreeSet<String> = self.bundled().iter().map(|b| b.family.clone()).collect();
+        let system: BTreeSet<String> = self
+            .system_db()
+            .faces()
+            .filter_map(|face| face.families.first().map(|(name, _)| name.clone()))
+            .filter(|name| !name.starts_with('.') && !featured.contains(name))
+            .collect();
+        (featured.into_iter().collect(), system.into_iter().collect())
+    }
+
+    fn bundled(&self) -> &[Bundled] {
+        self.bundled.get_or_init(|| load_bundled((self.load)()))
+    }
+
+    fn system_db(&self) -> &fontdb::Database {
+        self.system.get_or_init(|| {
+            let mut db = fontdb::Database::new();
+            db.load_system_fonts();
+            db
+        })
+    }
+
     fn bundled_face(&self, family: &str, weight: u16, italic: bool) -> Option<Arc<Resolved>> {
-        let bundled = self.bundled.get_or_init(|| load_bundled((self.load)()));
+        let bundled = self.bundled();
         let candidates: Vec<&Bundled> = bundled.iter().filter(|b| b.family == family).collect();
         let styled: Vec<&Bundled> = candidates.iter().copied().filter(|b| b.italic == italic).collect();
         let pool = if styled.is_empty() { candidates } else { styled };
@@ -171,11 +195,7 @@ impl Fonts {
     }
 
     fn system_face(&self, family: &str, weight: u16, italic: bool) -> Option<Arc<Resolved>> {
-        let db = self.system.get_or_init(|| {
-            let mut db = fontdb::Database::new();
-            db.load_system_fonts();
-            db
-        });
+        let db = self.system_db();
         let family = match family {
             "sans-serif" => fontdb::Family::SansSerif,
             "serif" => fontdb::Family::Serif,

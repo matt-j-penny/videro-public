@@ -20,6 +20,7 @@ mod waveform;
 use ffmpeg_next as ffmpeg;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -336,6 +337,13 @@ fn bundled_fonts(app: &AppHandle) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
+/// The Text inspector's font menu: bundled families, then the system's others.
+#[tauri::command(async)]
+fn font_families(fonts: State<'_, Arc<text_measure::Fonts>>) -> serde_json::Value {
+    let (featured, all) = fonts.families();
+    serde_json::json!({ "featured": featured, "all": all })
+}
+
 fn main() {
     ffmpeg::init().expect("failed to initialize ffmpeg");
     tauri::Builder::default()
@@ -366,7 +374,8 @@ fn main() {
         .manage(agent::Connector::default())
         .setup(|app| {
             let handle = app.handle().clone();
-            let fonts = text_measure::Fonts::new(move || bundled_fonts(&handle));
+            let fonts = Arc::new(text_measure::Fonts::new(move || bundled_fonts(&handle)));
+            app.manage(fonts.clone());
             let vad_model = transcription_model_dir(app.handle()).map(|dir| transcribe::vad_model(&dir)).unwrap_or_default();
             let notify = app.handle().clone();
             let analysis = audio_analysis::AudioAnalysis::new(vad_model, move || {
@@ -391,7 +400,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            engine_request, media_frame, thumbnail, waveform, launch_project, audio_play, audio_stop, audio_position,
+            engine_request, font_families, media_frame, thumbnail, waveform, launch_project, audio_play, audio_stop, audio_position,
             probe_media, export_media_frame, export_capabilities, export_enqueue, export_jobs, export_frame,
             export_render_done, export_render_failed, export_cancel_job, export_remove_job, export_clear_finished, export_cancel_all,
             transcription_model_status, transcription_model_install, transcription_model_cancel, transcribe_media,
