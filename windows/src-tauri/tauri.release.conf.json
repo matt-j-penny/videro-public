@@ -1,3 +1,11 @@
 {
-  "bundle": { "active": true, "targets": ["nsis"] }
+  "build": {
+    "beforeBuildCommand": "node scripts/copy-fonts.mjs && node scripts/stage-windows-runtime.mjs stage",
+    "beforeBundleCommand": "node scripts/stage-windows-runtime.mjs verify"
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "resources": { "runtime/": "" }
+  }
 }

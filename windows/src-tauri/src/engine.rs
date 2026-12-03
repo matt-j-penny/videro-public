@@ -1,6 +1,6 @@
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::Mutex;
 
@@ -28,29 +28,35 @@ pub struct Engine {
     host: Host,
 }
 
-pub fn engine_path() -> PathBuf {
-    if let Some(path) = std::env::var_os("VIDERO_ENGINE_PATH") {
-        return PathBuf::from(path);
-    }
-    let name = if cfg!(windows) { "videro-engine.exe" } else { "videro-engine" };
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../engine/.build/release").join(name)
+/// The engine's file name; `bundle.externalBin` installs it beside the app's executable in every build.
+const ENGINE_NAME: &str = "videro-engine";
+
+fn sidecar_beside(exe: &Path) -> PathBuf {
+    exe.with_file_name(format!("{ENGINE_NAME}{}", std::env::consts::EXE_SUFFIX))
 }
 
-fn spawn() -> Result<Process, String> {
-    let path = engine_path();
-    let mut cmd = Command::new(&path);
+/// A command that runs the engine sidecar without a console window.
+pub fn command() -> Result<Command, String> {
+    let exe = tauri::utils::platform::current_exe().map_err(|e| format!("engine_unavailable: {e}"))?;
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut cmd = Command::new(sidecar_beside(&exe));
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         // CREATE_NO_WINDOW: no console window for the engine.
         cmd.creation_flags(0x0800_0000);
     }
+    Ok(cmd)
+}
+
+fn spawn() -> Result<Process, String> {
+    let mut cmd = command()?;
     let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()
-        .map_err(|e| format!("engine_unavailable: cannot start {}: {e}", path.display()))?;
+        .map_err(|e| format!("engine_unavailable: cannot start {}: {e}", cmd.get_program().to_string_lossy()))?;
     let stdin = child.stdin.take().unwrap();
     let stdout = BufReader::new(child.stdout.take().unwrap());
     Ok(Process { child, stdin, stdout, next_id: 1 })
@@ -140,5 +146,19 @@ mod tests {
         assert!(stopped.unwrap_err().starts_with("engine_unavailable"));
         let stray = exchange(&mut Vec::new(), &mut Cursor::new("{\"id\":2}\n"), &request, &echo_host());
         assert_eq!(stray.unwrap_err(), "engine_protocol: response id mismatch");
+    }
+
+    #[test]
+    fn the_engine_is_the_sidecar_beside_the_executable() {
+        let exe = Path::new("Videro").join("videro.exe");
+        let expected = format!("videro-engine{}", std::env::consts::EXE_SUFFIX);
+        assert_eq!(sidecar_beside(&exe), Path::new("Videro").join(expected));
+    }
+
+    #[test]
+    fn the_bundle_installs_the_engine_under_the_name_the_app_runs() {
+        let config: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let bins = config["bundle"]["externalBin"].as_array().unwrap();
+        assert!(bins.iter().any(|bin| Path::new(bin.as_str().unwrap()).file_name().unwrap() == ENGINE_NAME));
     }
 }

@@ -40,4 +40,6 @@ AUDIO_SUITE_*
 windows/node_modules/
 windows/src-tauri/target/
 windows/src-tauri/gen/
+windows/src-tauri/binaries/
+windows/src-tauri/runtime/
 windows/ui/fonts/

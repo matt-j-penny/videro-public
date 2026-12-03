@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -371,12 +371,7 @@ impl ExportQueue {
 
     /// Packages the project with `videro-engine package`, which reports staging, progress and the result as JSON lines.
     fn run_package(&self, app: &AppHandle, id: &str, request: &Value) -> Result<Done, String> {
-        let mut cmd = Command::new(engine::engine_path());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x0800_0000);
-        }
+        let mut cmd = engine::command()?;
         let mut child = cmd.arg("package").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn()
             .map_err(|e| format!("engine_unavailable: {e}"))?;
         let mut stdin = child.stdin.take().ok_or("engine_unavailable")?;

@@ -8,24 +8,55 @@ Windows editor for `.videro` projects: opens a project, shows its timelines, pre
 
 ## Build and run
 
-Requirements: Swift 6.2, Rust, Node.js, and FFmpeg with its development libraries.
+Requirements: Swift 6.2 or later, Rust, Node.js 20 or later, and FFmpeg with its development libraries.
 
 - macOS: `brew install ffmpeg`.
 - Windows:
   - Install Visual Studio 2022 Build Tools with "Desktop development with C++".
   - Install the Swift toolchain: `winget install --id Swift.Toolchain -e`.
-  - Install LLVM: `winget install LLVM.LLVM`.
-  - Install a shared FFmpeg build (for example from gyan.dev) and set `FFMPEG_DIR` to its folder.
+  - Install LLVM: `winget install LLVM.LLVM`, and set `LIBCLANG_PATH` to `C:\Program Files\LLVM\bin`.
+  - Install a shared FFmpeg build, set `FFMPEG_DIR` to its folder and add its `bin` folder to `PATH`.
+
+Build the engine first; `cargo` refuses to build the app without it:
 
 ```bash
-cd windows/engine && swift build -c release
+swift build -c release --package-path windows/engine
 ```
 
 ```bash
 cd windows && npm install && npx tauri dev --release
 ```
 
-`VIDERO_ENGINE_PATH` overrides where the app looks for the engine binary. A `.videro` path passed on the command line opens at launch.
+The engine is a Tauri sidecar (`bundle.externalBin`). `build.rs` copies `engine/.build/release/videro-engine` to `src-tauri/binaries/videro-engine-<target triple>`, Tauri copies it beside the app's executable, and the app runs the `videro-engine` beside its own executable. That holds for `tauri dev`, `cargo run`, `cargo test`, the Mac bundle (`Contents/MacOS`) and the Windows install folder. Rebuild the app after rebuilding the engine. A `.videro` path passed on the command line opens at launch.
+
+## Windows release
+
+The installer is built on Windows with the toolchain CI uses:
+
+| Tool | Version |
+|---|---|
+| Swift | 6.4.3 (`swift-6.4.3-release`); its runtime DLLs ship with the app |
+| FFmpeg | BtbN `ffmpeg-n9.1-latest-win64-lgpl-shared-9.1`: LGPL, shared libraries |
+| Rust | stable, `x86_64-pc-windows-msvc` |
+| Node.js | 20 or later |
+| Visual Studio 2022 Build Tools | "Desktop development with C++"; its VC++ runtime ships with the app |
+| LLVM | for bindgen (`LIBCLANG_PATH`) |
+
+```powershell
+$env:FFMPEG_DIR = "C:\ffmpeg\ffmpeg-n9.1-latest-win64-lgpl-shared-9.1"
+$env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
+cd windows
+npm install
+npx tauri build --config src-tauri/tauri.release.conf.json
+```
+
+The installer is `src-tauri/target/release/bundle/nsis/Videro_<version>_x64-setup.exe`; publish it from the Mac as described in Updates. The release config:
+
+1. Before building, runs `copy-fonts.mjs`, then `stage-windows-runtime.mjs stage`: builds the engine in release, then copies every FFmpeg DLL from `%FFMPEG_DIR%\bin` and every DLL the engine and those DLLs import, followed transitively, into `src-tauri/runtime`. Swift runtime DLLs come from the folder on `PATH` holding `swiftCore.dll` (or `SWIFT_RUNTIME_DIR`), the VC++ runtime from Visual Studio's redistributable folder found with `vswhere` (or `VC_REDIST_DIR`). An import found nowhere stops the build. `stage --dry-run` lists the files without building or copying.
+2. Installs `src-tauri/runtime` into the install folder (`bundle.resources`), so every DLL sits beside `videro.exe` and `videro-engine.exe`.
+3. Before bundling, runs `stage-windows-runtime.mjs verify`: every DLL the built `videro.exe`, `videro-engine.exe` and the staged DLLs import must be staged or come with Windows.
+
+The installer also installs Skills and Templates beside the executable and the WebView2 runtime when Windows lacks it. sherpa-onnx and ONNX Runtime are linked into `videro.exe`, and fonts are compiled into its assets. The speech and VAD models are not bundled: they download on first use, as below. Nothing is written to the install folder: settings, the project registry, profiles, the agent CLIs' working folders, the speech model and samples are in the app data folder (`%APPDATA%\com.videro.windows`), transcripts in the cache folder, and API keys in Windows Credential Manager.
 
 ## Editing
 
@@ -113,7 +144,7 @@ Videro updates itself as the Mac does with Sparkle, through `tauri-plugin-update
 - The update sheet shows the release notes, then Skip This Version, Remind Me Later or Install Update; it downloads with progress (Cancel stops it), then Install and Relaunch runs the NSIS installer in passive mode, which closes Videro and reopens the new version. With unsaved changes it asks to save first, and a failed save stops the install.
 - Settings › General › Software Update holds Check for Updates; a found update opens in the main window's sheet.
 - Development and unbundled runs (`tauri dev`, `cargo run`) never check: only an NSIS install can replace itself.
-- Installers are signed with the Tauri updater key; its public key is `plugins.updater.pubkey` in `tauri.conf.json`. Build the installer on Windows with `npx tauri build --config src-tauri/tauri.release.conf.json`, then publish it from the Mac that holds the key with `node windows/scripts/release-windows.mjs <Videro_<version>_x64-setup.exe> --notes "…"` (`--dry-run` signs and prints `latest.json` without uploading).
+- Installers are signed with the Tauri updater key; its public key is `plugins.updater.pubkey` in `tauri.conf.json`. Build the installer on Windows as in Windows release, then publish it from the Mac that holds the key with `node windows/scripts/release-windows.mjs <Videro_<version>_x64-setup.exe> --notes "…"` (`--dry-run` signs and prints `latest.json` without uploading).
 
 ## Templates
 
@@ -143,7 +174,7 @@ cd windows/src-tauri && cargo test --release
 ```
 
 ```bash
-node --test windows/scripts/release-windows.test.mjs
+node --test windows/scripts/release-windows.test.mjs windows/scripts/stage-windows-runtime.test.mjs
 ```
 
 The real-model test is opt-in; point it at an installed model folder and a clip with two sentences and a pause between them:

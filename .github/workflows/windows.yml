@@ -55,6 +55,7 @@ jobs:
 
   app:
     name: Windows app
+    needs: core-and-engine
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -62,6 +63,11 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: videro-engine-windows
+          path: windows/engine/.build/release
 
       - name: Install FFmpeg
         run: |
@@ -87,6 +93,10 @@ jobs:
       - name: Test
         working-directory: windows/src-tauri
         run: cargo test --release
+
+      - name: Test scripts
+        working-directory: windows
+        run: node --test scripts/stage-windows-runtime.test.mjs
 
       - name: Build
         working-directory: windows/src-tauri

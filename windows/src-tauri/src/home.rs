@@ -2,7 +2,7 @@ use crate::engine;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
@@ -15,12 +15,7 @@ static CATALOG: OnceLock<Value> = OnceLock::new();
 /// Runs one `videro-engine home` request: VideroCore's rules for the home screen and Settings, off the project's engine.
 pub fn request(request: Value) -> Result<Value, String> {
     let _guard = HOME_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut command = Command::new(engine::engine_path());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000);
-    }
+    let mut command = engine::command()?;
     let mut child = command
         .arg("home")
         .stdin(Stdio::piped())
@@ -69,9 +64,7 @@ pub fn user_skills_dir() -> Option<PathBuf> {
 }
 
 pub fn bundled_skills_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
-    let shipped = app.path().resource_dir().ok().map(|dir| dir.join("Skills"));
-    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../Sources/Videro/Resources/Skills");
-    shipped.into_iter().chain([repo]).find(|dir| dir.is_dir())
+    app.path().resource_dir().ok().map(|dir| dir.join("Skills")).filter(|dir| dir.is_dir())
 }
 
 #[tauri::command(async)]

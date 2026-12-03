@@ -262,14 +262,10 @@ fn transcribe_jobs<R: Runtime>(app: &AppHandle<R>, jobs: &Value) -> Result<(), S
 
 /// Playbook folders for read_skill: the user's own skills first (shared with the Mac app), then the ones Videro ships.
 fn skill_directories<R: Runtime>(app: &AppHandle<R>) -> Vec<String> {
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
-    let shipped = app.path().resource_dir().ok().map(|dir| dir.join("Skills"));
-    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../Sources/Videro/Resources/Skills");
-    home.map(|h| h.join(".videro").join("skills"))
-        .into_iter()
-        .chain(shipped)
-        .chain([repo])
+    crate::home::user_skills_dir()
         .filter(|dir| dir.is_dir())
+        .into_iter()
+        .chain(crate::home::bundled_skills_dir(app))
         .map(|dir| dir.to_string_lossy().into_owned())
         .collect()
 }
@@ -520,12 +516,7 @@ pub fn agent_send(
     if running.is_some() {
         return Err("chat_busy".into());
     }
-    let mut cmd = Command::new(engine::engine_path());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000);
-    }
+    let mut cmd = engine::command()?;
     let mut child = cmd
         .arg(subcommand)
         .stdin(Stdio::piped())
