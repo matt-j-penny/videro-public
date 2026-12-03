@@ -9,8 +9,7 @@ struct ClipSettingsSnapshot: Sendable {
 
 extension EditorViewModel {
     func copiedClipSettings(for mediaType: ClipType) -> ClipSettingsSnapshot? {
-        let sources = clipClipboard.map(\.clip).filter { $0.mediaType == mediaType }
-        guard sources.count == 1, let source = sources.first else { return nil }
+        guard let source = clipClipboard.settingsSource(for: mediaType) else { return nil }
         return ClipSettingsSnapshot(sourceClipId: source.id, clip: source)
     }
 
@@ -36,9 +35,7 @@ extension EditorViewModel {
     }
 
     func compatibleClipSettingsTargets(in clipIds: [String], for snapshot: ClipSettingsSnapshot) -> [String] {
-        clipIds.filter {
-            $0 != snapshot.sourceClipId && clipFor(id: $0)?.mediaType == snapshot.mediaType
-        }
+        timeline.clipSettingsTargets(in: clipIds, from: snapshot.clip)
     }
 
     @discardableResult

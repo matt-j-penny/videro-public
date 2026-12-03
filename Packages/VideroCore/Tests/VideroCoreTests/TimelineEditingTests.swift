@@ -158,6 +158,45 @@ struct TimelineCollectionTests {
         #expect(carriers.allSatisfy { $0.sourceClipType == .sequence && $0.mediaRef == nest.child.id && $0.startFrame == 30 })
     }
 
+    @Test func decomposingATrimmedNestRestoresTheVisibleChildClipsInPlace() throws {
+        var timeline = Timeline(tracks: avPair(start: 30))
+        let nested = timeline.nestClips(ids: ["v", "a"], childName: "Nest 1")
+        let nest = try #require(nested)
+        for id in nest.carrierIds {
+            timeline.modifyClip(id: id) { $0.trimStartFrame = 10; $0.durationFrames = 30; $0.startFrame = 100 }
+        }
+        timeline.modifyClip(id: timeline.tracks[1].clips[0].id) { $0.volume = 0.5 }
+        let carrier = try #require(nest.carrierIds.first)
+
+        let decomposed = timeline.decomposeNest(clipId: carrier, resolve: { $0 == nest.child.id ? nest.child : nil })
+        let result = try #require(decomposed)
+        let clips = timeline.tracks.flatMap(\.clips)
+        #expect(Set(clips.map(\.id)) == Set(result.clipIds) && clips.count == 2)
+        #expect(clips.allSatisfy { $0.mediaRef == "m" && $0.startFrame == 100 && $0.durationFrames == 30 && $0.trimStartFrame == 10 })
+        #expect(clips[0].linkGroupId != nil && clips[0].linkGroupId == clips[1].linkGroupId && clips[0].linkGroupId != "g")
+        #expect(timeline.tracks.map(\.type) == [.video, .audio] && timeline.tracks[1].clips[0].volume == 0.5)
+        #expect(!result.discardedCarrierSettings)
+    }
+
+    @Test func decomposingReportsADroppedCarrierLookAndRefusesOrdinaryClips() throws {
+        var timeline = Timeline(tracks: avPair())
+        #expect(timeline.decomposeNest(clipId: "v", resolve: noNesting) == nil)
+        let nested = timeline.nestClips(ids: ["v", "a"], childName: "Nest 1")
+        let nest = try #require(nested)
+        let video = try #require(timeline.tracks[0].clips.first)
+        timeline.modifyClip(id: video.id) { $0.opacity = 0.5 }
+        let result = timeline.decomposeNest(clipId: video.id, resolve: { _ in nest.child })
+        #expect(result?.discardedCarrierSettings == true)
+    }
+
+    @Test func pasteSettingsTakesTheOnlyCopiedClipOfATypeAndSkipsItself() throws {
+        let timeline = Timeline(tracks: avPair() + [Track(type: .video, clips: [Clip(id: "w", mediaRef: "m", startFrame: 60, durationFrames: 10)])])
+        let entries = timeline.clipboardEntries(for: ["v", "a"])
+        let source = try #require(entries.settingsSource(for: .video))
+        #expect(timeline.clipSettingsTargets(in: ["v", "a", "w"], from: source) == ["w"])
+        #expect(timeline.clipboardEntries(for: ["v", "w"]).settingsSource(for: .video) == nil)
+    }
+
     @Test func selectForwardOnTrackIncludesLinkedPartners() {
         let timeline = Timeline(tracks: [
             Track(type: .video, clips: [

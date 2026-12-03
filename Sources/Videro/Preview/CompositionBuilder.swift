@@ -751,6 +751,7 @@ enum CompositionBuilder {
         // Group layer for one segment window; empty children still render (nest gaps are opaque black).
         func nestGroupPlan(carrier: Clip, depth: Int, window: Range<Int>) -> LayerPlan? {
             guard let flat = flattened(for: carrier, depth: depth) else { return nil }
+            let childCanvas = CGSize(width: flat.childWidth, height: flat.childHeight)
             var children: [LayerPlan] = []
             for childClips in flat.videoTracks.reversed() {
                 var prevEnd = Int.min
@@ -758,7 +759,7 @@ enum CompositionBuilder {
                     let overlapsWindow = clip.startFrame < window.upperBound && clip.endFrame > window.lowerBound
                     if clip.mediaType == .text {
                         guard overlapsWindow, !(clip.textContent ?? "").isEmpty else { continue }
-                        children.append(LayerPlan(source: .text, clip: clip, natSize: flat.childCanvas, preferredTransform: .identity))
+                        children.append(LayerPlan(source: .text, clip: clip, natSize: childCanvas, preferredTransform: .identity))
                     } else if clip.mediaType == .sequence {
                         guard clip.startFrame >= prevEnd else { continue }
                         prevEnd = clip.endFrame
@@ -772,8 +773,8 @@ enum CompositionBuilder {
                     }
                 }
             }
-            return LayerPlan(source: .group(children: children, canvas: flat.childCanvas),
-                             clip: carrier, natSize: flat.childCanvas, preferredTransform: .identity)
+            return LayerPlan(source: .group(children: children, canvas: childCanvas),
+                             clip: carrier, natSize: childCanvas, preferredTransform: .identity)
         }
 
         // Child clip boundaries: segments scope decoder demand to what's visible.

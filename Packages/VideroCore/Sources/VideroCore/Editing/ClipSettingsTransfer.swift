@@ -55,7 +55,20 @@ extension Clip {
     }
 }
 
+extension Array where Element == ClipClipboardEntry {
+    /// The clip Paste Settings copies onto `mediaType` clips: the only copied clip of that type.
+    public func settingsSource(for mediaType: ClipType) -> Clip? {
+        let sources = map(\.clip).filter { $0.mediaType == mediaType }
+        return sources.count == 1 ? sources[0] : nil
+    }
+}
+
 extension Timeline {
+    /// The clips of `clipIds` Paste Settings changes: those sharing `source`'s media type, other than the source.
+    public func clipSettingsTargets(in clipIds: [String], from source: Clip) -> [String] {
+        clipIds.filter { $0 != source.id && clip(id: $0)?.mediaType == source.mediaType }
+    }
+
     /// Applies `source`'s static settings to `targetClipIds` (deduplicated). Every target must share its media type;
     /// the source itself is left as it is.
     @discardableResult
