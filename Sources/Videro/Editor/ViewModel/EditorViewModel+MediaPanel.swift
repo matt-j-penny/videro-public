@@ -119,36 +119,25 @@ extension EditorViewModel {
             applyMediaPanelSelection([contextKey], anchor: contextKey)
         }
 
-        let folderIds = Set(selectedFolderIds.filter { folder(id: $0) != nil })
-        let deletedFolderIds = folderIdsIncludingDescendants(folderIds)
-        let assetIds = Set(selectedMediaAssetIds.filter { id in
-            guard let asset = mediaAssetsById[id] else { return false }
-            return asset.folderId.map { !deletedFolderIds.contains($0) } ?? true
-        })
-
-        let selectedTimelines = selectedTimelineIds.intersection(Set(timelines.map(\.id)))
-        let timelineIds = timelines.filter { selectedTimelines.contains($0.id) }
-            .prefix(max(0, timelines.count - 1)).map(\.id)
-        if selectedTimelines.count > timelineIds.count {
+        let deletion = MediaLibraryDeletion(
+            folderIds: selectedFolderIds, mediaIds: selectedMediaAssetIds, timelineIds: selectedTimelineIds,
+            manifest: mediaManifest, timelines: timelines
+        )
+        if deletion.keepsLastTimeline {
             mediaPanelToast = MediaPanelToast(message: L10n.string("Can't delete every timeline — the project needs at least one."))
         }
 
-        let itemCount = folderIds.count + assetIds.count + timelineIds.count
-        guard itemCount > 0 else { return }
-        let actionName = mediaPanelDeleteActionName(
-            folderCount: folderIds.count,
-            assetCount: assetIds.count,
-            timelineCount: timelineIds.count
-        )
+        guard deletion.itemCount > 0 else { return }
+        let actionName = deletion.actionName
         let selectionBefore = mediaPanelSelectionSnapshot()
 
         undo.perform(actionName) {
             undo.register(actionName, withTarget: self) { vm in
                 vm.restoreMediaPanelSelection(selectionBefore, actionName: actionName)
             }
-            if !folderIds.isEmpty { deleteFolders(ids: folderIds) }
-            if !assetIds.isEmpty { deleteMediaAssets(ids: assetIds) }
-            for id in timelineIds { deleteTimeline(id) }
+            if !deletion.folderIds.isEmpty { deleteFolders(ids: deletion.folderIds) }
+            if !deletion.mediaIds.isEmpty { deleteMediaAssets(ids: deletion.mediaIds) }
+            for id in deletion.timelineIds { deleteTimeline(id) }
         }
 
         pruneMediaPanelSelectionAnchor()
@@ -231,12 +220,5 @@ extension EditorViewModel {
         undo.register(actionName, withTarget: self) { vm in
             vm.restoreMediaPanelSelection(inverse, actionName: actionName)
         }
-    }
-
-    private func mediaPanelDeleteActionName(folderCount: Int, assetCount: Int, timelineCount: Int) -> String {
-        guard folderCount + assetCount + timelineCount == 1 else { return "Delete Media Items" }
-        if folderCount == 1 { return "Delete Folder" }
-        if timelineCount == 1 { return "Delete Timeline" }
-        return "Delete Media"
     }
 }

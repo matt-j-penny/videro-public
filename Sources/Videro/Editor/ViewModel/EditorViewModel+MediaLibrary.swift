@@ -24,108 +24,6 @@ enum MediaPanelItemKey {
     }
 }
 
-private struct MediaImportPlan: Sendable {
-    enum Parent: Sendable {
-        case existingFolderId(String?)
-        case plannedFolder(Int)
-    }
-
-    struct Folder: Sendable {
-        let name: String
-        let parent: Parent
-    }
-
-    struct File: Sendable {
-        let url: URL
-        let type: ClipType
-        let name: String
-        let parent: Parent
-    }
-
-    var folders: [Folder] = []
-    var files: [File] = []
-    var rejectedUnsupportedNames: [String] = []
-    var rejectedLottieNames: [String] = []
-}
-
-private enum MediaImportScanner {
-    struct Root: Sendable {
-        let url: URL
-        let parentFolderId: String?
-    }
-
-    static func scan(roots: [Root]) -> MediaImportPlan {
-        var plan = MediaImportPlan()
-        for root in roots {
-            let parent = MediaImportPlan.Parent.existingFolderId(root.parentFolderId)
-            if isDirectory(root.url) {
-                scanFolder(at: root.url, parent: parent, into: &plan)
-            } else {
-                scanFile(at: root.url, parent: parent, isRootItem: true, into: &plan)
-            }
-        }
-        return plan
-    }
-
-    static func isDirectory(_ url: URL) -> Bool {
-        (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
-    }
-
-    private static func scan(entries: [URL], parent: MediaImportPlan.Parent, into plan: inout MediaImportPlan) {
-        let sorted = entries.sorted {
-            $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
-        }
-        for entry in sorted {
-            if isDirectory(entry) {
-                scanFolder(at: entry, parent: parent, into: &plan)
-            } else {
-                scanFile(at: entry, parent: parent, isRootItem: false, into: &plan)
-            }
-        }
-    }
-
-    private static func scanFolder(
-        at url: URL,
-        parent: MediaImportPlan.Parent,
-        into plan: inout MediaImportPlan
-    ) {
-        guard let entries = directoryEntries(at: url) else { return }
-        let folderIndex = plan.folders.count
-        plan.folders.append(.init(name: url.lastPathComponent, parent: parent))
-        scan(entries: entries, parent: .plannedFolder(folderIndex), into: &plan)
-    }
-
-    private static func directoryEntries(at url: URL) -> [URL]? {
-        try? FileManager.default.contentsOfDirectory(
-            at: url,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        )
-    }
-
-    private static func scanFile(
-        at url: URL,
-        parent: MediaImportPlan.Parent,
-        isRootItem: Bool,
-        into plan: inout MediaImportPlan
-    ) {
-        guard let type = ClipType(fileExtension: url.pathExtension.lowercased()) else {
-            if isRootItem { plan.rejectedUnsupportedNames.append(url.lastPathComponent) }
-            return
-        }
-        if type == .lottie, !LottieVideoGenerator.isLottie(at: url) {
-            plan.rejectedLottieNames.append(url.lastPathComponent)
-            return
-        }
-        plan.files.append(.init(
-            url: url,
-            type: type,
-            name: url.deletingPathExtension().lastPathComponent,
-            parent: parent
-        ))
-    }
-}
-
 extension EditorViewModel {
 
     func commitStagedProjectMedia(
@@ -312,7 +210,7 @@ extension EditorViewModel {
         let roots = urls.map { MediaImportScanner.Root(url: $0, parentFolderId: folderId) }
 
         let plan = await Task.detached(priority: .userInitiated) {
-            MediaImportScanner.scan(roots: roots)
+            MediaImportScanner.scan(roots: roots, isLottie: LottieVideoGenerator.isLottie(at:))
         }.value
         if let mutation {
             return try await mutation { self.applyMediaImportPlan(plan, restoringFrom: before, finalize: finalize) }
@@ -329,12 +227,12 @@ extension EditorViewModel {
         let importedAssets = undo.withoutRegistration {
             var folderIds = Array(repeating: "", count: plan.folders.count)
             for (index, folder) in plan.folders.enumerated() {
-                let parentId = parentFolderId(for: folder.parent, plannedFolderIds: folderIds)
+                let parentId = MediaImportPlan.folderId(for: folder.parent, plannedFolderIds: folderIds)
                 folderIds[index] = createFolder(name: folder.name, in: parentId)
             }
 
             let importedAssets = plan.files.map { file in
-                let folderId = parentFolderId(for: file.parent, plannedFolderIds: folderIds)
+                let folderId = MediaImportPlan.folderId(for: file.parent, plannedFolderIds: folderIds)
                 let asset = MediaAsset(url: file.url, type: file.type, name: file.name)
                 asset.folderId = folderId
                 return asset
@@ -377,15 +275,6 @@ extension EditorViewModel {
             }
         }
         return summary
-    }
-
-    private func parentFolderId(for parent: MediaImportPlan.Parent, plannedFolderIds: [String]) -> String? {
-        switch parent {
-        case .existingFolderId(let id):
-            id
-        case .plannedFolder(let index):
-            plannedFolderIds[index]
-        }
     }
 
     func dropPlaceholderAssets(for urls: [URL]) -> [MediaAsset] {

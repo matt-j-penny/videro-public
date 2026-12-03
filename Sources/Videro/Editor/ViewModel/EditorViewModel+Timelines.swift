@@ -250,18 +250,7 @@ extension EditorViewModel {
     /// Removes every clip referencing `assetIds` from every timeline; prunes emptied tracks.
     @discardableResult
     func removeClipsReferencingAssets(_ assetIds: Set<String>) -> Set<String> {
-        var removed: Set<String> = []
-        for i in timelines.indices {
-            var touched = false
-            for t in timelines[i].tracks.indices {
-                let hits = timelines[i].tracks[t].clips.filter { assetIds.contains($0.mediaRef) }
-                guard !hits.isEmpty else { continue }
-                removed.formUnion(hits.map(\.id))
-                timelines[i].tracks[t].clips.removeAll { assetIds.contains($0.mediaRef) }
-                touched = true
-            }
-            if touched { timelines[i].tracks.removeAll(where: \.clips.isEmpty) }
-        }
+        let removed = timelines.removeClips(referencingMedia: assetIds)
         selectedClipIds.subtract(removed)
         return removed
     }

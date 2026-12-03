@@ -60,23 +60,17 @@ extension EditorViewModel {
     }
 
     func deleteFolders(ids: Set<String>) {
-        guard !ids.isEmpty else { return }
-        let allFolderIds = MediaFolderIndex(mediaManifest.folders).idsIncludingDescendants(ids)
-        guard mediaManifest.folders.contains(where: { allFolderIds.contains($0.id) }) else { return }
+        guard mediaManifest.folders.contains(where: { ids.contains($0.id) }) else { return }
 
         let before = mediaLibraryUndoSnapshot()
-        let assetIdsToDelete = assetIds(inFolderIds: allFolderIds)
+        let removed = mediaManifest.removeFolders(ids)
+        let assetIdsToDelete = removed.mediaIds.union(assetIds(inFolderIds: removed.folderIds))
         let clipIdsToRemove = removeClipsReferencingAssets(assetIdsToDelete)
-
-        // Timelines are never cascade-deleted with their folder; reparent to root.
-        for i in timelines.indices where timelines[i].folderId.map(allFolderIds.contains) == true {
-            timelines[i].folderId = nil
-        }
+        timelines.moveToTopLevel(fromFolders: removed.folderIds)
 
         mediaAssets.removeAll { assetIdsToDelete.contains($0.id) }
         mediaManifest.entries.removeAll { assetIdsToDelete.contains($0.id) }
-        mediaManifest.folders.removeAll { allFolderIds.contains($0.id) }
-        selectedFolderIds.subtract(allFolderIds)
+        selectedFolderIds.subtract(removed.folderIds)
         selectedMediaAssetIds.subtract(assetIdsToDelete)
         for id in assetIdsToDelete { closePreviewTab(id: PreviewTab.mediaAssetTabId(for: id)) }
 
@@ -124,15 +118,9 @@ extension EditorViewModel {
 
     func moveFoldersToFolder(folderIds: Set<String>, parentFolderId: String?) {
         guard !folderIds.isEmpty else { return }
-        let folderIndex = MediaFolderIndex(mediaManifest.folders)
-        var changes: [ParentChange] = []
-        for id in folderIds {
-            guard let folder = folderIndex.folder(id: id) else { continue }
-            if folder.parentFolderId == parentFolderId { continue }
-            if let target = parentFolderId, folderIndex.isDescendant(folderId: target, of: id) { continue }
-            if id == parentFolderId { continue }
-            changes.append((id, parentFolderId))
-        }
+        let changes: [ParentChange] = MediaFolderIndex(mediaManifest.folders)
+            .movableFolderIds(folderIds, to: parentFolderId)
+            .map { ($0, parentFolderId) }
         guard !changes.isEmpty else { return }
         applyParentChanges(
             changes, actionName: "Move Folder",

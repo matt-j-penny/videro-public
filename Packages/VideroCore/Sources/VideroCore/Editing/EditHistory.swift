@@ -1,11 +1,22 @@
-/// Undo and redo as snapshots of every timeline, so project-wide changes such as fps undo as one step.
+/// Undo and redo as project snapshots: each action keeps the timelines and media library before and after it.
 public struct EditHistory: Sendable {
+    /// What an action can change: every timeline and the media library.
+    public struct Snapshot: Sendable, Equatable {
+        public var timelines: [Timeline]
+        public var manifest: MediaManifest
+
+        public init(timelines: [Timeline], manifest: MediaManifest) {
+            self.timelines = timelines
+            self.manifest = manifest
+        }
+    }
+
     public struct Entry: Sendable, Equatable {
         public let actionName: String
         /// The timeline the action was made on.
         public let timelineId: String
-        public let before: [Timeline]
-        public let after: [Timeline]
+        public let before: Snapshot
+        public let after: Snapshot
     }
 
     public static let defaultLimit = 100
@@ -21,9 +32,9 @@ public struct EditHistory: Sendable {
     public var undoActionName: String? { undoStack.last?.actionName }
     public var redoActionName: String? { redoStack.last?.actionName }
 
-    /// Records an edit; returns false and records nothing when no timeline changed.
+    /// Records an edit; returns false and records nothing when neither the timelines nor the media library changed.
     @discardableResult
-    public mutating func record(_ actionName: String, timelineId: String, before: [Timeline], after: [Timeline]) -> Bool {
+    public mutating func record(_ actionName: String, timelineId: String, before: Snapshot, after: Snapshot) -> Bool {
         guard before != after else { return false }
         undoStack.append(Entry(actionName: actionName, timelineId: timelineId, before: before, after: after))
         if undoStack.count > limit { undoStack.removeFirst(undoStack.count - limit) }
@@ -31,14 +42,14 @@ public struct EditHistory: Sendable {
         return true
     }
 
-    /// The entry to undo: restore its `before` timelines.
+    /// The entry to undo: restore its `before` snapshot.
     public mutating func undo() -> Entry? {
         guard let entry = undoStack.popLast() else { return nil }
         redoStack.append(entry)
         return entry
     }
 
-    /// The entry to redo: restore its `after` timelines.
+    /// The entry to redo: restore its `after` snapshot.
     public mutating func redo() -> Entry? {
         guard let entry = redoStack.popLast() else { return nil }
         undoStack.append(entry)

@@ -121,3 +121,11 @@ actor TranscriptCache {
         return SHA256.hash(data: Data(base.utf8)).map { String(format: "%02x", $0) }.joined().prefix(32).description
     }
 }
+
+extension TranscriptSearch {
+    /// Searches the transcripts cached on disk for `assets`.
+    static func search(query: String, assets: [(id: String, url: URL)], limit: Int = 20) -> [Hit] {
+        let urls = Dictionary(assets.map { ($0.id, $0.url) }, uniquingKeysWith: { first, _ in first })
+        return search(query: query, assetIds: assets.map(\.id), limit: limit) { urls[$0].flatMap(TranscriptCache.cachedOnDisk(for:)) }
+    }
+}

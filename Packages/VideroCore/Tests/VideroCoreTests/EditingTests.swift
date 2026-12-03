@@ -67,7 +67,9 @@ struct RemovingTests {
 
 @Suite("Edit history")
 struct EditHistoryTests {
-    private func timelines(_ name: String) -> [Timeline] { [Timeline(id: "t", name: name)] }
+    private func timelines(_ name: String) -> EditHistory.Snapshot {
+        EditHistory.Snapshot(timelines: [Timeline(id: "t", name: name)], manifest: MediaManifest())
+    }
 
     @Test func undoAndRedoWalkTheSnapshots() {
         var history = EditHistory()
@@ -75,10 +77,10 @@ struct EditHistoryTests {
         history.record("Remove Clip", timelineId: "t", before: timelines("b"), after: timelines("c"))
         #expect(history.undoActionName == "Remove Clip")
         let first = history.undo(), second = history.undo(), third = history.undo()
-        #expect(first?.before.first?.name == "b" && second?.before.first?.name == "a" && third == nil)
+        #expect(first?.before.timelines.first?.name == "b" && second?.before.timelines.first?.name == "a" && third == nil)
         #expect(history.redoActionName == "Split Clip")
         let redone = history.redo()
-        #expect(redone?.after.first?.name == "b" && redone?.timelineId == "t")
+        #expect(redone?.after.timelines.first?.name == "b" && redone?.timelineId == "t")
     }
 
     @Test func unchangedEditsAreNotRecorded() {
@@ -94,6 +96,16 @@ struct EditHistoryTests {
         _ = history.undo()
         history.record("Two", timelineId: "t", before: timelines("a"), after: timelines("c"))
         #expect(history.redoActionName == nil)
+    }
+
+    @Test func aMediaLibraryChangeIsRecorded() {
+        var history = EditHistory()
+        var after = timelines("a")
+        after.manifest.folders.append(MediaFolder(name: "B-roll"))
+        let recorded = history.record("New Folder", timelineId: "t", before: timelines("a"), after: after)
+        #expect(recorded)
+        let undone = history.undo()
+        #expect(undone?.before.manifest.folders.isEmpty == true)
     }
 
     @Test func keepsOnlyTheNewestEntriesUpToTheLimit() {
