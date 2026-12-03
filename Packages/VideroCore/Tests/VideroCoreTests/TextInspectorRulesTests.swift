@@ -57,6 +57,12 @@ struct TextInspectorRulesTests {
         #expect(values == [.flag(true), .number(12.5), .text("Inter"), .color(.init(r: 1, g: 0.5, b: 0, a: 1))])
     }
 
+    @Test func fieldValuesEncodeAsAnObjectKeyedByField() throws {
+        let fields: [TextStyleField: TextStyleFieldValue] = [.fontSize: .number(72)]
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(fields)) as? [String: Double]
+        #expect(json == ["fontSize": 72])
+    }
+
     @Test func staticBlurChangeDropsBlurKeyframes() {
         var clip = textClip()
         clip.upsertBlurKeyframe(frame: 0, value: 4)

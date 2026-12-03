@@ -193,6 +193,9 @@ public enum TextStyleField: String, CaseIterable, Codable, Sendable {
     }
 }
 
+// Without it a `[TextStyleField: …]` dictionary encodes as a key-value array rather than a JSON object.
+extension TextStyleField: CodingKeyRepresentable {}
+
 /// A text style field's value: a JSON number, boolean, string or `{r, g, b, a}` color.
 public enum TextStyleFieldValue: Codable, Sendable, Equatable {
     case number(Double)
