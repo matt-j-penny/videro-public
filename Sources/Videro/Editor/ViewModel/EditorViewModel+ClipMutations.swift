@@ -139,9 +139,19 @@ extension EditorViewModel {
 
     func registerTimelineSwap(undoState: Timeline, redoState: Timeline, actionName: String) {
         registerTimelineUndo(actionName) { vm in
+            let current = vm.timeline
             vm.timeline = undoState
-            vm.notifyTimelineChanged()
+            vm.notifyTimelineChanged(from: current)
             vm.registerTimelineSwap(undoState: redoState, redoState: undoState, actionName: actionName)
+        }
+    }
+
+    /// Text-only changes redraw visuals without rebuilding the composition, matching `commitClipProperties`.
+    func notifyTimelineChanged(from before: Timeline, refreshVisuals: Bool = true) {
+        if before.totalFrames == timeline.totalFrames, before.strippingTextClips() == timeline.strippingTextClips() {
+            videoEngine?.refreshVisuals()
+        } else {
+            notifyTimelineChanged(refreshVisuals: refreshVisuals)
         }
     }
 
@@ -153,7 +163,7 @@ extension EditorViewModel {
         guard before != after else { return }
         guard undo.isRegistrationEnabled else { return }
         registerTimelineSwap(undoState: before, redoState: after, actionName: actionName)
-        notifyTimelineChanged(refreshVisuals: refreshVisuals)
+        notifyTimelineChanged(from: before, refreshVisuals: refreshVisuals)
     }
 
     fileprivate func setClipSpeed(at loc: ClipLocation, newSpeed: Double, ripple: Bool = true) {
