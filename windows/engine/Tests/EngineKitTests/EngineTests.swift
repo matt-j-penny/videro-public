@@ -369,7 +369,7 @@ struct EngineAudioPlanTests {
         #expect(plan.segments.map(\.clipId) == ["steady", "faded"])
         #expect(plan.segments[0].gain == 0.5 && plan.segments[0].gains == nil && plan.segments[0].sourceStartSeconds == 0.5)
         let fadedGains = try #require(plan.segments[1].gains)
-        #expect(fadedGains.count == 30 && fadedGains[0] < fadedGains[9] && fadedGains[20] == 1)
+        #expect(fadedGains.count == 31 && fadedGains[0] < fadedGains[9] && fadedGains[20] == 1)
         #expect(plan.skipped.map { "\($0.clipId):\($0.reason.rawValue)" } == ["fast:speed", "offline:offline"])
     }
 }

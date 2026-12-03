@@ -128,12 +128,6 @@ extension AdjustReply {
     }
 }
 
-/// A live (uncommitted) look for a clip while a slider drags; ignored once the committed clip changes.
-struct LiveLook {
-    var base: Clip
-    var live: Clip
-}
-
 extension Engine {
     mutating func handleAdjustCommand(_ request: EngineRequest) throws -> EngineResponse {
         var response = EngineResponse(id: request.id, ok: true)
@@ -183,8 +177,6 @@ extension Engine {
             }
             return try adjust(timelineId: timelineId, clipIds: clipIds, frame: frame, change: change,
                               live: request.live ?? false, requestId: request.id)
-        case "adjustCancel":
-            for id in request.clipIds ?? [] { liveLooks[id] = nil }
         default:
             throw EngineError(code: "unknown_command", message: "Unknown command \(request.command)")
         }
@@ -212,12 +204,6 @@ extension Engine {
         return Data(px).base64EncodedString()
     }
 
-    /// The clip a frame shows: its live look while a drag of the same committed clip is under way.
-    func liveClip(_ committed: Clip) -> Clip {
-        guard let live = liveLooks[committed.id], live.base == committed else { return committed }
-        return live.live
-    }
-
     private mutating func adjust(
         timelineId: String, clipIds: [String], frame: Int, change: LookChange, live: Bool, requestId: Int
     ) throws -> EngineResponse {
@@ -241,28 +227,13 @@ extension Engine {
         if change.kind == .addMask { newMaskId = UUID().uuidString }
         let write: (inout Clip) throws -> Void = { clip in try Self.apply(change, to: &clip, frame: frame, newMaskId: newMaskId) }
 
+        var response = try editClips(timelineId: timelineId, clipIds: clipIds, actionName: change.actionName,
+                                     live: live, requestId: requestId, write)
         if live {
-            var looks: [ClipLookState] = []
-            for id in clipIds {
-                let base = timeline.clip(id: id)!
-                var changed = base
-                try write(&changed)
-                liveLooks[id] = LiveLook(base: base, live: changed)
-                looks.append(ClipLookState(changed, frame: frame))
-            }
-            var response = EngineResponse(id: requestId, ok: true)
-            response.adjust = AdjustReply(looks: looks)
-            return response
+            response.adjust = AdjustReply(looks: clipIds.compactMap { liveClips[$0].map { ClipLookState($0.live, frame: frame) } })
+        } else if let newMaskId {
+            response.adjust = AdjustReply(maskId: newMaskId)
         }
-        for id in clipIds { liveLooks[id] = nil }
-        var response = try edit(timelineId: timelineId, actionName: change.actionName, requestId: requestId) { timeline in
-            for ti in timeline.tracks.indices {
-                for ci in timeline.tracks[ti].clips.indices where clipIds.contains(timeline.tracks[ti].clips[ci].id) {
-                    try write(&timeline.tracks[ti].clips[ci])
-                }
-            }
-        }
-        if let newMaskId { response.adjust = AdjustReply(maskId: newMaskId) }
         return response
     }
 

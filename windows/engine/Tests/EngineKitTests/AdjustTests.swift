@@ -58,7 +58,7 @@ struct AdjustTests {
         let live = f.adjust(["kind": "params", "actionName": "Adjust Lift", "effectId": "color.wheels", "values": ["lift_x": 0.5, "lift_y": 0]], live: true)
         #expect(live.ok && live.changed == nil)
         #expect(f.look()?.effects.first?.wheels != nil)
-        _ = f.engine.handle(line: Fixture.line(["id": 5, "command": "adjustCancel", "clipIds": ["shot"]]))
+        _ = f.engine.handle(line: Fixture.line(["id": 5, "command": "inspectorCancel", "clipIds": ["shot"]]))
         #expect(f.look()?.effects.isEmpty == true)
         #expect(f.engine.editState.undoActionName == nil)
     }

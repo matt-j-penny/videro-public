@@ -12,8 +12,8 @@ public struct Engine {
     var lastTranscriptSession: TranscriptSession?
     /// The editor's Ripple Timeline Markers setting, which agent ripple edits follow.
     var ripplesMarkers = true
-    /// Adjust slider drags shown in the preview before they are committed.
-    var liveLooks: [String: LiveLook] = [:]
+    /// Inspector drags shown in the preview before they are committed.
+    var liveClips: [String: LiveClip] = [:]
     /// Timelines as they were when each queued video export was added, rendered by snapshot id.
     var exportSnapshots: [String: ExportSnapshot] = [:]
     /// Where callbacks such as text measurement go while a request is handled.
@@ -81,22 +81,26 @@ public struct Engine {
                 guard let timelineId = request.timelineId, let clipIds = request.clipIds, let frame = request.frame else {
                     throw EngineError(code: "invalid_request", message: "clipProperties requires timelineId, clipIds and frame")
                 }
-                var response = EngineResponse(id: request.id, ok: true)
-                response.clipProperties = try clipProperties(timelineId: timelineId, clipIds: clipIds, frame: frame)
-                let bounds = { (range: ClosedRange<Double>) in [range.lowerBound, range.upperBound] }
-                response.propertyRanges = [
-                    "opacity": bounds(Clip.opacityRange), "volumeDb": bounds(Clip.volumeDbRange), "position": bounds(Clip.positionRange),
-                    "rotation": bounds(Clip.rotationRange), "scale": bounds(Clip.scaleRange),
-                ]
-                return response
+                return try clipProperties(timelineId: timelineId, clipIds: clipIds, frame: frame, requestId: request.id)
             case "setClipProperty":
                 guard let timelineId = request.timelineId, let clipIds = request.clipIds, !clipIds.isEmpty,
                       let frame = request.frame, let property = request.property else {
                     throw EngineError(code: "invalid_request", message: "setClipProperty requires timelineId, clipIds, frame and property")
                 }
                 return try setClipProperty(timelineId: timelineId, clipIds: clipIds, frame: frame, property: property,
-                                           value: request.value, x: request.x, y: request.y,
-                                           preview: request.preview ?? false, requestId: request.id)
+                                           value: request.value, x: request.x, y: request.y, reset: request.reset ?? false,
+                                           live: request.live ?? false, requestId: request.id)
+            case "toggleKeyframe":
+                guard let timelineId = request.timelineId, let clipId = request.clipId, let frame = request.frame,
+                      let property = request.keyframeProperty.flatMap(AnimatableProperty.init(rawValue:)) else {
+                    throw EngineError(code: "invalid_request", message: "toggleKeyframe requires timelineId, clipId, frame and keyframeProperty")
+                }
+                return try toggleKeyframe(timelineId: timelineId, clipId: clipId, property: property, frame: frame, requestId: request.id)
+            case "inspectorCancel":
+                for id in request.clipIds ?? [] { liveClips[id] = nil }
+                return EngineResponse(id: request.id, ok: true)
+            case "textLayout", "clipTexts", "text":
+                return try handleTextCommand(request)
             case "listChats":
                 var response = EngineResponse(id: request.id, ok: true)
                 response.chats = try chats()
@@ -133,7 +137,7 @@ public struct Engine {
                                     transcriptDirectory: URL(fileURLWithPath: transcriptDirectory, isDirectory: true),
                                     skillDirectories: (request.skillDirectories ?? []).map { URL(fileURLWithPath: $0, isDirectory: true) },
                                     requestId: request.id)
-            case "adjustLayout", "lut", "clipLooks", "adjust", "adjustCancel":
+            case "adjustLayout", "lut", "clipLooks", "adjust":
                 return try handleAdjustCommand(request)
             case "exportOptions", "exportSummary", "prepareExport", "releaseExport":
                 return try handleExportCommand(request)
@@ -337,6 +341,44 @@ public struct Engine {
         }
     }
 
+    /// Applies `write` to each clip as one undoable action, or with `live` only shows it in the preview until committed.
+    mutating func editClips(
+        timelineId: String,
+        clipIds: [String],
+        actionName: String,
+        live: Bool,
+        requestId: Int,
+        _ write: (inout Clip) throws -> Void
+    ) throws -> EngineResponse {
+        let ids = Set(clipIds)
+        if live {
+            let timeline = try timeline(timelineId)
+            var staged: [String: LiveClip] = [:]
+            for id in ids {
+                guard let base = timeline.clip(id: id) else { throw EngineError(code: "clip_not_found", message: "No clip \(id)") }
+                var changed = base
+                try write(&changed)
+                staged[id] = LiveClip(base: base, live: changed)
+            }
+            liveClips.merge(staged) { $1 }
+            return EngineResponse(id: requestId, ok: true)
+        }
+        for id in ids { liveClips[id] = nil }
+        return try edit(timelineId: timelineId, actionName: actionName, requestId: requestId) { timeline in
+            for ti in timeline.tracks.indices {
+                for ci in timeline.tracks[ti].clips.indices where ids.contains(timeline.tracks[ti].clips[ci].id) {
+                    try write(&timeline.tracks[ti].clips[ci])
+                }
+            }
+        }
+    }
+
+    /// The clip a frame shows: its live version while a drag of the same committed clip is under way.
+    func liveClip(_ committed: Clip) -> Clip {
+        guard let live = liveClips[committed.id], live.base == committed else { return committed }
+        return live.live
+    }
+
     /// Changes any of the project's timelines as one undoable action made on `timelineId`.
     mutating func editProject(
         timelineId: String,
@@ -483,80 +525,165 @@ public struct Engine {
         return response
     }
 
-    private func clipProperties(timelineId: String, clipIds: [String], frame: Int) throws -> [ClipPropertyValues] {
+    private func clipProperties(timelineId: String, clipIds: [String], frame: Int, requestId: Int) throws -> EngineResponse {
         let timeline = try timeline(timelineId)
-        return try clipIds.map { id in
+        var response = EngineResponse(id: requestId, ok: true)
+        let audible = clipIds.compactMap { timeline.clip(id: $0) }.filter { $0.supportsKeyframes(for: .volume) }
+        let bounds = { (range: ClosedRange<Double>) in [range.lowerBound, range.upperBound] }
+        response.propertyRanges = [
+            "opacity": bounds(Clip.opacityRange), "volumeDb": bounds(Clip.volumeDbRange), "position": bounds(Clip.positionRange),
+            "rotation": bounds(Clip.rotationRange), "scale": bounds(Clip.scaleRange), "textSize": bounds(TextStyle.fontSizeRange),
+            "tilt": bounds(Transform.tiltRotationRange), "fade": [0, Clip.fadeLimitSeconds(of: audible, fps: timeline.fps)],
+        ]
+        response.clipProperties = try clipIds.map { id in
             guard let location = timeline.location(ofClip: id) else {
                 throw EngineError(code: "clip_not_found", message: "No clip \(id)")
             }
             let clip = timeline.tracks[location.trackIndex].clips[location.clipIndex]
             let topLeft = clip.supportsKeyframes(for: .position) ? clip.topLeftAt(frame: frame) : nil
+            let isText = clip.mediaType == .text, hasAudio = clip.supportsKeyframes(for: .volume)
+            let animated = [AnimatableProperty.opacity, .volume, .position, .rotation, .scale].filter { clip.hasActiveKeyframes(for: $0) }
             return ClipPropertyValues(
                 clipId: id,
                 opacity: clip.supportsKeyframes(for: .opacity) ? clip.rawOpacityAt(frame: frame) : nil,
-                volumeDb: clip.supportsKeyframes(for: .volume) ? clip.inspectorVolumeDb(at: frame) : nil,
+                volumeDb: hasAudio ? clip.inspectorVolumeDb(at: frame) : nil,
                 x: topLeft?.x,
                 y: topLeft?.y,
                 rotation: clip.supportsKeyframes(for: .rotation) ? clip.rotationAt(frame: frame) : nil,
-                scale: clip.supportsKeyframes(for: .scale) && clip.mediaType != .text ? clip.sizeAt(frame: frame).width : nil,
-                animated: [AnimatableProperty.opacity, .volume, .position, .rotation, .scale]
-                    .filter { clip.hasActiveKeyframes(for: $0) }.map(\.rawValue)
+                scale: clip.supportsKeyframes(for: .scale) && !isText ? clip.sizeAt(frame: frame).width : nil,
+                textSize: isText ? clip.textSize(at: frame) : nil,
+                tiltX: isText ? clip.transform.rotationX : nil,
+                tiltY: isText ? clip.transform.rotationY : nil,
+                fadeIn: hasAudio ? clip.fadeSeconds(.left, fps: timeline.fps) : nil,
+                fadeOut: hasAudio ? clip.fadeSeconds(.right, fps: timeline.fps) : nil,
+                animated: animated.map(\.rawValue),
+                keyframes: Dictionary(uniqueKeysWithValues: animated.map { ($0.rawValue, clip.keyframeFrames(for: $0).sorted()) }),
+                startFrame: clip.startFrame,
+                endFrame: clip.endFrame
             )
         }
+        return response
     }
 
-    /// Sets one inspector property on every clip, as one undo step; animated clips get a keyframe at `frame`.
+    /// Sets or resets one inspector property on every clip, as one undo step; animated clips get a keyframe at `frame`.
     private mutating func setClipProperty(
         timelineId: String, clipIds: [String], frame: Int, property: ClipProperty,
-        value: Double?, x: Double?, y: Double?, preview: Bool, requestId: Int
+        value: Double?, x: Double?, y: Double?, reset: Bool, live: Bool, requestId: Int
     ) throws -> EngineResponse {
         let timeline = try timeline(timelineId)
-        let animatable: AnimatableProperty
+        let clips = try clipIds.map { id in
+            guard let clip = timeline.clip(id: id) else { throw EngineError(code: "clip_not_found", message: "No clip \(id)") }
+            return clip
+        }
+        func number(_ range: ClosedRange<Double>, _ unit: String) throws -> Double {
+            guard let value, value.isFinite, range.contains(value) else {
+                throw EngineError(code: "invalid_value", message: "\(property.rawValue) must be between \(range.lowerBound) and \(range.upperBound)\(unit)")
+            }
+            return value
+        }
+        let canvasWidth = Double(timeline.width), canvasHeight = Double(timeline.height)
+        let measure = measurer(requestId)
+        let accepts: (Clip) -> Bool
         let actionName: String
-        let write: (inout Clip) -> Void
+        let write: (inout Clip) throws -> Void
         switch property {
         case .opacity:
-            guard let value, value.isFinite, Clip.opacityRange.contains(value) else {
-                throw EngineError(code: "invalid_value", message: "opacity must be between 0 and 1")
+            accepts = { $0.supportsKeyframes(for: .opacity) }
+            if reset {
+                (actionName, write) = ("Reset Opacity", { $0.resetOpacity() })
+            } else {
+                let value = try number(Clip.opacityRange, "")
+                (actionName, write) = ("Change Opacity", { $0.setOpacity(value, at: frame) })
             }
-            (animatable, actionName, write) = (.opacity, "Change Opacity", { $0.setOpacity(value, at: frame) })
         case .volume:
-            guard let value, value.isFinite, Clip.volumeDbRange.contains(value) else {
-                throw EngineError(code: "invalid_value", message: "volume must be between \(VolumeScale.floorDb) and \(VolumeScale.ceilingDb) dB")
+            accepts = { $0.supportsKeyframes(for: .volume) }
+            if reset {
+                (actionName, write) = ("Reset Volume", { $0.resetVolume() })
+            } else {
+                let value = try number(Clip.volumeDbRange, " dB")
+                (actionName, write) = ("Change Volume", { $0.setVolume(db: value, at: frame) })
             }
-            (animatable, actionName, write) = (.volume, "Change Volume", { $0.setVolume(db: value, at: frame) })
         case .position:
-            guard x != nil || y != nil, [x, y].allSatisfy({ $0.map { $0.isFinite && Clip.positionRange.contains($0) } ?? true }) else {
-                throw EngineError(code: "invalid_value", message: "position needs x or y between -10 and 10")
+            accepts = { $0.supportsKeyframes(for: .position) }
+            if reset {
+                (actionName, write) = ("Reset Position", { $0.resetPosition() })
+            } else {
+                guard x != nil || y != nil, [x, y].allSatisfy({ $0.map { $0.isFinite && Clip.positionRange.contains($0) } ?? true }) else {
+                    throw EngineError(code: "invalid_value", message: "position needs x or y between -10 and 10")
+                }
+                (actionName, write) = ("Change Position", { $0.setPosition(x: x, y: y, at: frame) })
             }
-            (animatable, actionName, write) = (.position, "Change Position", { $0.setPosition(x: x, y: y, at: frame) })
         case .rotation:
-            guard let value, value.isFinite, Clip.rotationRange.contains(value) else {
-                throw EngineError(code: "invalid_value", message: "rotation must be between -3600 and 3600 degrees")
+            accepts = { $0.supportsKeyframes(for: .rotation) }
+            if reset {
+                (actionName, write) = ("Reset Rotation", { $0.resetRotation() })
+            } else {
+                let value = try number(Clip.rotationRange, " degrees")
+                (actionName, write) = ("Change Rotation", { $0.setRotation(value, at: frame) })
             }
-            (animatable, actionName, write) = (.rotation, "Change Rotation", { $0.setRotation(value, at: frame) })
         case .scale:
-            guard let value, value.isFinite, Clip.scaleRange.contains(value) else {
-                throw EngineError(code: "invalid_value", message: "scale must be between 0.01 and 100 canvas widths")
+            accepts = { $0.supportsKeyframes(for: .scale) && $0.mediaType != .text }
+            guard !reset else { throw EngineError(code: "invalid_request", message: "scale has no reset") }
+            let value = try number(Clip.scaleRange, " canvas widths")
+            let aspects = Dictionary(uniqueKeysWithValues: clips.map { ($0.id, canvasAspect(of: $0, in: timeline) ?? 1) })
+            (actionName, write) = ("Change Scale", { $0.setScale(value, at: frame, canvasAspect: aspects[$0.id] ?? 1) })
+        case .textSize:
+            accepts = { $0.mediaType == .text }
+            if reset {
+                (actionName, write) = ("Reset Text Size", { clip in
+                    try clip.resetTextSize(to: (clip.textFillMode ?? .color).styleDefaults.fontSize,
+                                           canvasWidth: canvasWidth, canvasHeight: canvasHeight, measure: measure)
+                })
+            } else {
+                let value = try number(TextStyle.fontSizeRange, " pt")
+                (actionName, write) = ("Change Text Size", {
+                    try $0.setTextSize(value, at: frame, canvasWidth: canvasWidth, canvasHeight: canvasHeight, measure: measure)
+                })
             }
-            let aspects = Dictionary(uniqueKeysWithValues: clipIds.compactMap { id in
-                timeline.clip(id: id).map { (id, canvasAspect(of: $0, in: timeline) ?? 1) }
-            })
-            (animatable, actionName, write) = (.scale, "Change Scale", { $0.setScale(value, at: frame, canvasAspect: aspects[$0.id] ?? 1) })
+        case .tiltX, .tiltY:
+            accepts = { $0.mediaType == .text }
+            if reset {
+                (actionName, write) = ("Reset Text Tilt", { $0.resetTilt() })
+            } else {
+                let value = try number(Transform.tiltRotationRange, " degrees")
+                let axis: WritableKeyPath<Transform, Double> = property == .tiltX ? \.rotationX : \.rotationY
+                (actionName, write) = ("Change Text Tilt", { $0.transform[keyPath: axis] = value })
+            }
+        case .fadeIn, .fadeOut:
+            accepts = { $0.supportsKeyframes(for: .volume) }
+            let edge: FadeEdge = property == .fadeIn ? .left : .right
+            let label = property == .fadeIn ? "Fade In" : "Fade Out"
+            if reset {
+                (actionName, write) = ("Reset \(label)", { $0.setFade(edge, frames: 0) })
+            } else {
+                let seconds = try number(0...Clip.fadeLimitSeconds(of: clips, fps: timeline.fps), " seconds")
+                let frames = Clip.fadeFrames(seconds: seconds, fps: timeline.fps)
+                (actionName, write) = ("Change \(label)", { $0.setFade(edge, frames: frames) })
+            }
         }
-        var locations: [ClipLocation] = []
-        for id in clipIds {
-            guard let location = timeline.location(ofClip: id) else {
-                throw EngineError(code: "clip_not_found", message: "No clip \(id)")
-            }
-            let clip = timeline.tracks[location.trackIndex].clips[location.clipIndex]
-            guard clip.supportsKeyframes(for: animatable), property != .scale || clip.mediaType != .text else {
-                throw EngineError(code: "property_unsupported", message: "Clip \(id) has no \(property.rawValue)")
-            }
-            locations.append(location)
+        if let clip = clips.first(where: { !accepts($0) }) {
+            throw EngineError(code: "property_unsupported", message: "Clip \(clip.id) has no \(property.rawValue)")
         }
-        return try edit(timelineId: timelineId, actionName: actionName, requestId: requestId, preview: preview) { timeline in
-            for location in locations { write(&timeline.tracks[location.trackIndex].clips[location.clipIndex]) }
+        return try editClips(timelineId: timelineId, clipIds: clipIds, actionName: actionName, live: live, requestId: requestId, write)
+    }
+
+    /// Adds a keyframe holding the current value at `frame`, or removes the one already there.
+    private mutating func toggleKeyframe(
+        timelineId: String, clipId: String, property: AnimatableProperty, frame: Int, requestId: Int
+    ) throws -> EngineResponse {
+        guard let clip = try timeline(timelineId).clip(id: clipId) else {
+            throw EngineError(code: "clip_not_found", message: "No clip \(clipId)")
+        }
+        guard clip.supportsKeyframes(for: property), clip.contains(timelineFrame: frame) else {
+            throw EngineError(code: "property_unsupported", message: "Clip \(clipId) can't take a \(property.rawValue) keyframe at frame \(frame)")
+        }
+        if clip.keyframeFrames(for: property).contains(frame) {
+            return try editClips(timelineId: timelineId, clipIds: [clipId], actionName: "Delete Keyframe", live: false, requestId: requestId) {
+                $0.removeKeyframe(for: property, at: frame)
+            }
+        }
+        return try editClips(timelineId: timelineId, clipIds: [clipId], actionName: "Add Keyframe", live: false, requestId: requestId) {
+            $0.stampKeyframe(for: property, at: frame)
         }
     }
 
@@ -733,11 +860,13 @@ public struct Engine {
         let clips = timeline.visualClips(at: frame).map(liveClip)
         var layers = clips.map { clip -> FrameLayer in
             let mediaType = clip.mediaType.rawValue
-            let placement = Self.placement(of: clip, at: frame)
+            let placement = Self.placement(of: clip, at: frame, in: timeline)
             if clip.mediaType == .text {
                 let style = clip.textStyleAt(frame: frame).scaledVisualStyle
+                let fillMode = clip.textFillMode ?? .color
                 var layer = FrameLayer(clipId: clip.id, mediaType: mediaType, status: .ready, placement: placement)
-                layer.text = TextLayer(content: style.displayText(clip.textContent ?? ""), style: style)
+                layer.text = TextLayer(content: style.displayText(clip.textContent ?? ""), style: fillMode.drawnStyle(style),
+                                       fillMode: fillMode, matteColor: fillMode == .footage ? (clip.textStyle ?? TextStyle()).color : nil)
                 return layer
             }
             guard clip.mediaType == .video || clip.mediaType == .image else {
@@ -822,7 +951,8 @@ public struct Engine {
                       let sourceStart = clip.sourceSeconds(atTimelineFrame: clip.startFrame, fps: timeline.fps) else {
                     skipped.append(.init(clipId: clip.id, reason: .offline)); continue
                 }
-                let gains = (0..<clip.durationFrames).map { Float(clip.volumeAt(frame: clip.startFrame + $0)) }
+                // Through the clip's end frame, so a fade out reaches silence as the clip ends.
+                let gains = (0...clip.durationFrames).map { Float(clip.volumeAt(frame: clip.startFrame + $0)) }
                 let constant = gains.allSatisfy { $0 == gains.first }
                 segments.append(AudioSegment(
                     clipId: clip.id, path: url.path, startFrame: clip.startFrame, durationFrames: clip.durationFrames,
@@ -833,9 +963,20 @@ public struct Engine {
         return AudioPlan(timelineId: timeline.id, fps: timeline.fps, segments: segments, skipped: skipped)
     }
 
-    private static func placement(of clip: Clip, at frame: Int) -> Placement {
+    private static func placement(of clip: Clip, at frame: Int, in timeline: Timeline) -> Placement {
         let transform = clip.transformAt(frame: frame)
         let topLeft = transform.topLeft
+        var tiltCorners: [Double]?
+        if clip.mediaType == .text, transform.hasTiltRotation, timeline.width > 0, timeline.height > 0 {
+            let w = Double(timeline.width), h = Double(timeline.height)
+            let corners = TextTiltGeometry.corners(
+                of: CGRect(origin: CGPoint(x: 0, y: 0), size: CGSize(width: w, height: h)),
+                around: CGPoint(x: transform.centerX * w, y: transform.centerY * h),
+                transform: transform,
+                canvasSize: CGSize(width: w, height: h)
+            )
+            tiltCorners = corners.points.flatMap { [Double($0.x) / w, Double($0.y) / h] }
+        }
         return Placement(
             x: topLeft.x,
             y: topLeft.y,
@@ -844,7 +985,14 @@ public struct Engine {
             rotationDegrees: transform.rotation,
             flipHorizontal: transform.flipHorizontal,
             flipVertical: transform.flipVertical,
-            opacity: min(1, max(0, clip.opacityAt(frame: frame)))
+            opacity: min(1, max(0, clip.opacityAt(frame: frame))),
+            tiltCorners: tiltCorners
         )
     }
+}
+
+/// A clip's uncommitted state while an inspector control drags; ignored once the committed clip changes.
+struct LiveClip {
+    var base: Clip
+    var live: Clip
 }

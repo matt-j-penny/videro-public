@@ -237,7 +237,7 @@ extension Engine {
     }
 
     /// Text measurement by the host app, which owns the fonts its preview draws with.
-    private func measurer(_ requestId: Int) -> TextMeasurer {
+    func measurer(_ requestId: Int) -> TextMeasurer {
         { [host] in try host.measureText($0, requestId: requestId) }
     }
 

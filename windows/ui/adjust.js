@@ -26,7 +26,7 @@ function commitAdjust(change) {
   const done = adjustQueue.then(async () => {
     const response = await runEdit({ command: 'adjust', clipIds, frame, change });
     if (response) return response;
-    await engine({ command: 'adjustCancel', clipIds }).catch(() => {});
+    await engine({ command: 'inspectorCancel', clipIds }).catch(() => {});
     if (seq === liveSeq) refreshAdjust();
     requestFrame(frame);
     return null;
@@ -39,7 +39,7 @@ function commitAdjust(change) {
 function cancelLiveAdjust() {
   liveSeq++;
   const clipIds = adjustUI.clipIds;
-  adjustQueue = adjustQueue.then(() => engine({ command: 'adjustCancel', clipIds })).catch(() => {}).then(() => {
+  adjustQueue = adjustQueue.then(() => engine({ command: 'inspectorCancel', clipIds })).catch(() => {}).then(() => {
     refreshAdjust();
     requestFrame(frame);
   });

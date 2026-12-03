@@ -18,6 +18,12 @@ public struct EngineRequest: Decodable, Sendable {
     public var linked: Bool?
     /// Trim and move: return the result without applying or recording it.
     public var preview: Bool?
+    /// setClipProperty: put the property back to its default instead of setting `value`.
+    public var reset: Bool?
+    /// toggleKeyframe: the animatable property, as VideroCore names it.
+    public var keyframeProperty: String?
+    /// text: the Text inspector edit.
+    public var textChange: TextChange?
     /// Trim and move: snap the dragged edges to clip edges, markers and the playhead.
     public var snap: SnapRequest?
     public var fps: Int?
@@ -31,9 +37,9 @@ public struct EngineRequest: Decodable, Sendable {
     public var items: [ImportItem]?
     public var mediaIds: [String]?
     public var trackIndex: Int?
-    /// setClipProperty: opacity, volume or position.
     public var property: ClipProperty?
-    /// setClipProperty: opacity (0...1), volume in dB, rotation in degrees, or scale as width in canvas widths.
+    /// setClipProperty: opacity (0...1), volume in dB, rotation and tilt in degrees, scale as width in canvas widths,
+    /// text size in points, or a fade in seconds.
     public var value: Double?
     /// setClipProperty position: top-left in canvas fractions; a missing axis keeps its value.
     public var x: Double?
@@ -62,7 +68,7 @@ public struct EngineRequest: Decodable, Sendable {
     /// applyVoiceNote: the transcript to add to `marker`, and the colour dictated markers take.
     public var voiceNote: String?
     public var colorHex: String?
-    /// adjust: the Adjust inspector edit, and whether it is a live drag step rather than the committed edit.
+    /// adjust: the Adjust inspector edit. adjust, text and setClipProperty: a live drag step rather than the committed edit.
     public var change: LookChange?
     public var live: Bool?
     /// clipLooks: the effect ids of each Adjust section to report on.
@@ -74,7 +80,7 @@ public struct EngineRequest: Decodable, Sendable {
 }
 
 public enum ClipProperty: String, Decodable, Sendable {
-    case opacity, volume, position, rotation, scale
+    case opacity, volume, position, rotation, scale, textSize, tiltX, tiltY, fadeIn, fadeOut
 }
 
 /// A file to import with what probing found; numbers the probe could not read stay nil.
@@ -148,6 +154,8 @@ public struct EngineResponse: Encodable, Sendable {
     public var progress: Double?
     /// Adjust inspector commands.
     public var adjust: AdjustReply?
+    /// Text inspector commands.
+    public var text: TextReply?
     /// applyTimelineSettings: the canvas made, or that a preview would make.
     public var canvas: CanvasSettings?
     /// copyClips and cutClips: the copied clips as clipboard JSON, which paste takes back.
@@ -293,8 +301,11 @@ public struct FrameLayer: Encodable, Sendable {
 public struct TextLayer: Encodable, Sendable {
     /// Content with the style's letter case applied.
     public var content: String
-    /// Keyframed style at this frame, with its font scale already applied.
+    /// Keyframed style at this frame, with its font scale applied, as the glyphs draw: white for footage and inverted fills.
     public var style: TextStyle
+    public var fillMode: TextFillMode
+    /// Footage fill: the color covering the canvas outside the glyphs.
+    public var matteColor: TextStyle.RGBA?
 }
 
 /// Where a layer sits on the canvas, in fractions of canvas width and height from the top-left.
@@ -307,6 +318,9 @@ public struct Placement: Encodable, Sendable {
     public var flipHorizontal: Bool
     public var flipVertical: Bool
     public var opacity: Double
+    /// Tilted text: where the canvas-sized text raster's top-left, top-right, bottom-right and bottom-left corners land,
+    /// as x, y canvas fractions; it already includes the rotation.
+    public var tiltCorners: [Double]?
 }
 
 /// What the timeline mix plays: one segment per audible clip, with gain per timeline frame from VideroCore.
@@ -364,8 +378,19 @@ public struct ClipPropertyValues: Encodable, Sendable {
     public var rotation: Double?
     /// Width in canvas widths; nil for text, which sizes by font.
     public var scale: Double?
+    /// Text: size in points at the frame, and the static X and Y tilt in degrees.
+    public var textSize: Double?
+    public var tiltX: Double?
+    public var tiltY: Double?
+    /// Clips with audio: fade lengths in seconds.
+    public var fadeIn: Double?
+    public var fadeOut: Double?
     /// Properties with keyframes, where an edit sets a keyframe at the frame.
     public var animated: [String]
+    /// Timeline frames of each animated property's keyframes, in order.
+    public var keyframes: [String: [Int]]
+    public var startFrame: Int
+    public var endFrame: Int
 }
 
 public struct AgentToolReply: Encodable, Sendable {
