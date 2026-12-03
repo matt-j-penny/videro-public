@@ -92,6 +92,7 @@ async function loadProject(request) {
   sourceTimeCache.clear();
   for (const item of thumbnailQueue.splice(0)) settleThumbnail(item.key, undefined);
   libraryProjectOpened();
+  indexProjectOpened();
   homeProjectOpened(path);
   document.title = `${projectName(path)} — Videro`;
   $('projectTitle').textContent = projectName(path);
@@ -264,6 +265,7 @@ function selectTimeline(id, tellEngine = true) {
   refreshCanvasSettings();
   renderTimelineTabs();
   renderMedia();
+  indexTimelineChanged(true);
   $('zoom').value = 0;
   // Not requestAnimationFrame: it is paused while the window is in the background.
   setTimeout(() => {
@@ -313,15 +315,20 @@ async function layerImage(layer, width, height, command = 'media_frame') {
   return createImageBitmap(new ImageData(new Uint8ClampedArray(pixels), width, height));
 }
 
+/// Decodes a frame's layers at W×H with their fonts and looks ready to composite; failed decodes are null, listed in `failures`.
+async function loadFrameLayers(layers, W, H, failures = []) {
+  const [images] = await Promise.all([
+    Promise.all(layers.map((layer) => layerImage(layer, W, H).catch((error) => { failures.push(error); return null; }))),
+    loadTextFonts(layers, H),
+    LookGL.get()?.prepare(layers),
+  ]);
+  return images;
+}
+
 async function renderFrame(target) {
   const result = (await engine({ command: 'frame', timelineId: timeline.id, frame: target })).frame;
   const failures = [];
-  const [images] = await Promise.all([
-    Promise.all(result.layers.map((layer) =>
-      layerImage(layer, decodeWidth, decodeHeight).catch((error) => { failures.push(error); return null; }))),
-    loadTextFonts(result.layers, decodeHeight),
-    LookGL.get()?.prepare(result.layers),
-  ]);
+  const images = await loadFrameLayers(result.layers, decodeWidth, decodeHeight, failures);
   if (!timeline || result.timelineId !== timeline.id) return;
 
   compositeLayers($('preview').getContext('2d'), decodeWidth, decodeHeight, result.layers, images);
@@ -882,6 +889,7 @@ function drawPlayhead() {
   if (!timeline) return;
   syncInspector();
   syncAgentView();
+  syncIndexPlayhead();
   const canvas = $('overlay');
   const ctx = canvas.getContext('2d');
   const dpr = window.devicePixelRatio || 1;
@@ -1180,6 +1188,7 @@ function applyEdit(response) {
   const ids = new Set(timeline.tracks.flatMap((t) => t.clips.map((c) => c.id)));
   selection = new Set([...selection].filter((id) => ids.has(id)));
   markersChanged();
+  indexTimelineChanged(false);
   sourceTimeCache.clear();
   audioPlanCache = null;
   $('duration').textContent = timeline.durationTimecode;

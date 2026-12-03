@@ -29,7 +29,8 @@ extension Engine {
             guard let marker = request.marker else {
                 throw EngineError(code: "invalid_request", message: "updateMarker requires marker")
             }
-            return try changeMarkers(timelineId: timelineId, actionName: "Edit Marker", requestId: request.id, updates: [marker])
+            return try changeMarkers(timelineId: timelineId, actionName: try Self.markerActionName(request.markerChange),
+                                     requestId: request.id, updates: [marker])
         case "moveMarker":
             guard let markerId = request.markerId, let frame = request.frame else {
                 throw EngineError(code: "invalid_request", message: "moveMarker requires markerId and frame")
@@ -59,6 +60,18 @@ extension Engine {
             return response
         default:
             throw EngineError(code: "unknown_command", message: "Unknown command \(request.command)")
+        }
+    }
+
+    private static func markerActionName(_ change: String?) throws -> String {
+        switch change {
+        case nil: "Edit Marker"
+        case "color": "Change Marker Color"
+        case "status": "Change Marker Status"
+        case "comment": "Change Marker Comment"
+        case "time": "Move Marker"
+        case "duration": "Change Marker Duration"
+        case let other?: throw EngineError(code: "invalid_request", message: "Unknown markerChange \(other)")
         }
     }
 

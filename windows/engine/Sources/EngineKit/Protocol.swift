@@ -62,6 +62,8 @@ public struct EngineRequest: Decodable, Sendable {
     public var marker: TimelineMarker?
     public var markerId: String?
     public var markerIds: [String]?
+    /// updateMarker: the part the Index tab changed, which names the undo step: color, status, comment, time or duration.
+    public var markerChange: String?
     /// moveMarker: `frame` is the marker's new end rather than its new start (Alt-drag).
     public var movingEnd: Bool?
     /// setRipplesMarkers: whether ripple edits move markers after the edit point.
@@ -143,7 +145,7 @@ public struct EngineResponse: Encodable, Sendable {
     public var chats: [ChatSummary]?
     /// callTool: what the tool returned for the agent.
     public var toolResult: AgentToolReply?
-    /// callTool failed with transcripts_required: transcribe these, then call again.
+    /// callTool failed with transcripts_required, or timelineTranscript lacks these: transcribe them, then ask again.
     public var transcriptsNeeded: [TranscriptJob]?
     /// addMarker: the marker created.
     public var markerId: String?
@@ -173,6 +175,8 @@ public struct EngineResponse: Encodable, Sendable {
     public var exportSummary: ExportSummary?
     /// Media library commands: what was made or found.
     public var library: MediaLibraryReply?
+    /// timelineTranscript: the Index tab's transcripts.
+    public var transcriptIndex: TranscriptIndexReply?
 
     static func failure(_ id: Int?, _ error: EngineError) -> EngineResponse {
         EngineResponse(id: id, ok: false, error: error.code, message: error.message)

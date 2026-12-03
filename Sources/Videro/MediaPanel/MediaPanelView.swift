@@ -22,7 +22,7 @@ struct MediaPanelView: View {
     @Environment(EditorViewModel.self) private var editor
     @State private var section: MediaPanelSection = .media
     @State private var indexSection: IndexBrowserSection = .transcript
-    @State private var indexTranscript: EditorViewModel.TimelineTranscriptDocument?
+    @State private var indexTranscript: TimelineTranscriptDocument?
     @State private var indexSource: TranscriptIndexSource = .automatic
 
     var body: some View {

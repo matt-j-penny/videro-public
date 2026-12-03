@@ -120,6 +120,7 @@ function selectMediaSection(sectionId) {
     $(tab.dataset.section).hidden = tab.dataset.section !== sectionId;
   }
   if (sectionId === 'templatesSection') loadTemplates();
+  if (sectionId === 'indexSection') showIndexTab();
 }
 
 for (const tab of document.querySelectorAll('#mediaCard .title-tab')) tab.onclick = () => selectMediaSection(tab.dataset.section);

@@ -62,6 +62,7 @@ const ICON_PATHS = {
   filter: '<path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3" fill="none"/>',
   photo: '<rect x="2" y="3" width="12" height="10" rx="1.5" fill="none"/><circle cx="5.8" cy="6.3" r="1.1" class="f"/><path d="m2.5 11.5 3.5-3 2.5 2 2-1.5 3 2.5" fill="none"/>',
   doc: '<path d="M4 1.8h5l3 3v9.4H4z" fill="none"/><path d="M9 1.8v3h3" fill="none"/>',
+  playheadJump: '<path d="M2 10.5h12M8 4.5v9" fill="none"/><path d="M5.8 2h4.4L8 4.6z" class="f"/>',
 };
 
 function iconSVG(name, size = 13) {

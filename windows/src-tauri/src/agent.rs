@@ -239,19 +239,48 @@ pub fn call_tool<R: Runtime>(app: &AppHandle<R>, name: &str, arguments: &Value) 
 }
 
 fn transcribe_jobs<R: Runtime>(app: &AppHandle<R>, jobs: &Value) -> Result<(), String> {
-    let model = transcribe::model_dir(app)?;
+    match transcribe_into_cache(app, jobs, |name| {
+        let _ = app.emit("agent-transcribing", name);
+    }) {
+        Ok(()) => {
+            let _ = app.emit("agent-transcribing", "");
+            Ok(())
+        }
+        Err(CacheTranscriptionError::ModelMissing(deepgram_failed)) => {
+            let _ = app.emit("agent-needs-speech-model", ());
+            Err(match deepgram_failed {
+                None => "Transcription needs Videro's on-device speech model, which isn't downloaded. Ask the user to download it from the Agent panel, then try again.".into(),
+                Some(name) => format!("Deepgram couldn't transcribe {name}, and the on-device speech model isn't downloaded."),
+            })
+        }
+        Err(CacheTranscriptionError::Failed(message)) => Err(message),
+    }
+}
+
+/// Why media couldn't be transcribed into the cache.
+pub enum CacheTranscriptionError {
+    /// The on-device model is needed and not downloaded; names the file Deepgram failed on when it was tried first.
+    ModelMissing(Option<String>),
+    Failed(String),
+}
+
+/// Transcribes each `{path, outPath}` job into its cache file: Deepgram when a key is stored, on-device when it isn't or Deepgram fails, as on the Mac.
+pub fn transcribe_into_cache<R: Runtime>(
+    app: &AppHandle<R>,
+    jobs: &Value,
+    on_file: impl Fn(&str),
+) -> Result<(), CacheTranscriptionError> {
+    let model = transcribe::model_dir(app).map_err(CacheTranscriptionError::Failed)?;
     let transcriber = app.state::<transcribe::Transcriber>();
     let deepgram = crate::settings::deepgram_key();
     let installed = matches!(transcriber.status(&model), transcribe::ModelStatus::Installed);
     if deepgram.is_none() && !installed {
-        let _ = app.emit("agent-needs-speech-model", ());
-        return Err("Transcription needs Videro's on-device speech model, which isn't downloaded. Ask the user to download it from the Agent panel, then try again.".into());
+        return Err(CacheTranscriptionError::ModelMissing(None));
     }
     for job in jobs.as_array().into_iter().flatten() {
         let (Some(path), Some(out)) = (job["path"].as_str(), job["outPath"].as_str()) else { continue };
         let name = PathBuf::from(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let _ = app.emit("agent-transcribing", &name);
-        // Deepgram when a key is stored; on-device when it isn't or Deepgram fails, as on the Mac.
+        on_file(&name);
         let via_deepgram = deepgram.as_deref().map(|key| crate::settings::deepgram_transcribe(key, path, &PathBuf::from(out)));
         match via_deepgram {
             Some(Ok(())) => continue,
@@ -259,14 +288,31 @@ fn transcribe_jobs<R: Runtime>(app: &AppHandle<R>, jobs: &Value) -> Result<(), S
             None => {}
         }
         if !installed {
-            let _ = app.emit("agent-needs-speech-model", ());
-            return Err(format!("Deepgram couldn't transcribe {name}, and the on-device speech model isn't downloaded."));
+            return Err(CacheTranscriptionError::ModelMissing(Some(name)));
         }
-        let transcript = transcriber.transcribe(&model, path, None).map_err(|e| format!("Couldn't transcribe {name}: {e}"))?;
-        transcribe::write_transcript(&transcript, &PathBuf::from(out))?;
+        let transcript = transcriber
+            .transcribe(&model, path, None)
+            .map_err(|e| CacheTranscriptionError::Failed(format!("Couldn't transcribe {name}: {e}")))?;
+        transcribe::write_transcript(&transcript, &PathBuf::from(out)).map_err(CacheTranscriptionError::Failed)?;
     }
-    let _ = app.emit("agent-transcribing", "");
     Ok(())
+}
+
+/// The Index tab's Transcribe: fills the transcript cache with the engine's jobs; `model_not_installed` when the on-device model is needed.
+#[tauri::command(async)]
+pub fn transcribe_to_cache(app: AppHandle, jobs: Value) -> Result<(), String> {
+    let dir = std::fs::canonicalize(transcripts_dir(&app)?).map_err(|e| format!("Videro can't open its transcript cache: {e}"))?;
+    let outside = jobs.as_array().into_iter().flatten().any(|job| {
+        let parent = job["outPath"].as_str().and_then(|out| PathBuf::from(out).parent().and_then(|p| std::fs::canonicalize(p).ok()));
+        parent.as_deref() != Some(dir.as_path())
+    });
+    if outside {
+        return Err("invalid_jobs: transcripts go in the transcript cache".into());
+    }
+    transcribe_into_cache(&app, &jobs, |_| {}).map_err(|error| match error {
+        CacheTranscriptionError::ModelMissing(_) => "model_not_installed".into(),
+        CacheTranscriptionError::Failed(message) => message,
+    })
 }
 
 /// Playbook folders for read_skill: the user's own skills first (shared with the Mac app), then the ones Videro ships.

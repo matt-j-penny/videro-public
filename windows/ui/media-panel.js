@@ -336,6 +336,11 @@ function openSourceAt(m, seconds) {
   }).catch(() => {});
 }
 
+/// The app's transcript cache folder, which engine transcript commands read; asked for once.
+async function transcriptDirectory() {
+  return library.transcriptDirectory ??= await invoke('transcripts_directory');
+}
+
 function scheduleSearch() {
   clearTimeout(library.searchTimer);
   const query = trimmedQuery(), seq = ++library.searchSeq;
@@ -343,8 +348,7 @@ function scheduleSearch() {
   renderMedia();
   library.searchTimer = setTimeout(async () => {
     try {
-      library.transcriptDirectory ??= await invoke('transcripts_directory');
-      const response = await engine({ command: 'searchTranscripts', query, transcriptDirectory: library.transcriptDirectory });
+      const response = await engine({ command: 'searchTranscripts', query, transcriptDirectory: await transcriptDirectory() });
       if (seq !== library.searchSeq) return;
       library.hits = response.library.hits;
       renderMedia();

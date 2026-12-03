@@ -438,7 +438,7 @@ fn main() {
             transcription_model_status, transcription_model_install, transcription_model_cancel, transcribe_media,
             transcribe_media_cancel, transcribe_voice_note, templates_catalog, agent::agent_view, agent::agent_status,
             agent::agent_send, agent::agent_cancel, agent::agent_set_api_key, agent::agent_connect, agent::agent_connect_cancel,
-            agent::agent_open_link, agent::transcripts_directory, look_render::render_look_reply,
+            agent::agent_open_link, agent::transcripts_directory, agent::transcribe_to_cache, look_render::render_look_reply,
             transcription_model_remove, mcp_endpoint, home::home_catalog, home::home_projects, home::home_register_project,
             home::home_remove_projects, home::home_delete_projects, home::home_reveal, home::home_thumbnail,
             home::home_write_thumbnail, home::home_default_folder, home::open_external, home::samples_list, home::sample_open,

@@ -106,6 +106,7 @@
     <div class="panel-header title-tabs">
       <button class="title-tab active" data-section="mediaSection">Media</button>
       <button class="title-tab" data-section="templatesSection">Templates</button>
+      <button class="title-tab" data-section="indexSection">Index</button>
     </div>
     <div class="panel-section" id="mediaSection">
       <div class="library-toolbar">
@@ -138,6 +139,24 @@
       </label>
       <div class="templates-grid" id="templatesGrid"></div>
       <div class="templates-message" id="templatesMessage" hidden></div>
+    </div>
+    <div class="panel-section" id="indexSection" hidden>
+      <div class="index-toolbar">
+        <div class="index-modes">
+          <button class="index-mode" data-index-mode="transcript">Transcript</button>
+          <button class="index-mode" data-index-mode="markers">Markers</button>
+        </div>
+        <span class="spacer"></span>
+        <button class="index-source" id="indexSource" title="Transcript Source" hidden></button>
+        <label class="search-field library-search index-search">
+          <button id="indexSearchButton" data-icon="magnifier" title="Search"></button>
+          <input id="indexSearchInput" placeholder="Search" spellcheck="false">
+          <button id="indexSearchClear" data-icon="xmarkCircle" title="Clear search" hidden></button>
+        </label>
+        <button class="icon-button small" id="indexJump" data-icon="playheadJump" title="Jump to Playhead"></button>
+        <button class="icon-button small" id="indexStatusFilter" data-icon="filter" title="Filter markers by status"></button>
+      </div>
+      <div class="index-body" id="indexBody"></div>
     </div>
   </section>
   <section class="card" id="previewCard">
@@ -436,6 +455,7 @@
 <script src="agent.js"></script>
 <script src="media-panel.js"></script>
 <script src="templates.js"></script>
+<script src="index-tab.js"></script>
 <script src="project-settings.js"></script>
 <script src="home.js"></script>
 <script src="updates.js"></script>

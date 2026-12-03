@@ -3,7 +3,7 @@ import SwiftUI
 struct CaptionTab: View {
     private enum Output {
         case captions((String?) -> Void)
-        case transcript((EditorViewModel.TimelineTranscriptDocument) -> Void)
+        case transcript((TimelineTranscriptDocument) -> Void)
     }
 
     @Environment(EditorViewModel.self) var editor
@@ -36,7 +36,7 @@ struct CaptionTab: View {
         output = .captions(onGeneratedCaptions)
     }
 
-    init(onGeneratedTranscript: @escaping (EditorViewModel.TimelineTranscriptDocument) -> Void) {
+    init(onGeneratedTranscript: @escaping (TimelineTranscriptDocument) -> Void) {
         output = .transcript(onGeneratedTranscript)
     }
 

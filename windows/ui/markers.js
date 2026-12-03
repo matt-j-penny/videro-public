@@ -7,6 +7,8 @@ const markerState = {
   previewBusy: false,
   previewPending: false,
   editor: null,
+  // The Index tab's time or duration field mid-scrub.
+  panelPreview: null,
   run: null,
   press: null,
   voice: null,
@@ -42,7 +44,7 @@ function sameMarker(a, b) {
 
 /// The timeline's markers with the dragged marker or the editor's draft in place of the committed one.
 function displayedMarkers() {
-  const replacement = markerState.drag?.preview ?? markerState.editor?.draft;
+  const replacement = markerState.drag?.preview ?? markerState.editor?.draft ?? markerState.panelPreview;
   const list = timeline?.markers ?? [];
   return replacement ? list.map((m) => (m.id === replacement.id ? replacement : m)) : list;
 }
@@ -406,14 +408,14 @@ async function commitTimecodeField(id, key) {
   }
 }
 
-/// Time fields scrub a frame per pixel when dragged and take a typed timecode when clicked.
-for (const [id, key] of [['markerTime', 'startFrame'], ['markerDuration', 'durationFrames']]) {
-  const input = $(id);
+/// A frame field scrubs a frame per pixel when dragged, never below 0, and takes typing when clicked.
+/// `preview` gets each scrubbed value; `end(moved)` runs when the drag finishes or is cancelled.
+function scrubFrameField(input, start, preview, end = () => {}) {
   let scrub = null;
   input.addEventListener('pointerdown', (e) => {
     if (document.activeElement === input || e.button !== 0) return;
     e.preventDefault();
-    scrub = { x: e.clientX, value: markerState.editor.draft[key], moved: false };
+    scrub = { x: e.clientX, value: start(), moved: false };
     input.setPointerCapture(e.pointerId);
   });
   input.addEventListener('pointermove', (e) => {
@@ -421,12 +423,26 @@ for (const [id, key] of [['markerTime', 'startFrame'], ['markerDuration', 'durat
     const delta = Math.round(e.clientX - scrub.x);
     if (!scrub.moved && Math.abs(delta) < DRAG_THRESHOLD) return;
     scrub.moved = true;
-    setMarkerDraftFrames(key, scrub.value + delta);
+    preview(Math.max(0, scrub.value + delta));
   });
   input.addEventListener('pointerup', () => {
-    if (scrub && !scrub.moved) { input.focus(); input.select(); }
+    if (!scrub) return;
+    const { moved } = scrub;
     scrub = null;
+    if (!moved) { input.focus(); input.select(); }
+    end(moved);
   });
+  input.addEventListener('pointercancel', () => {
+    if (!scrub) return;
+    scrub = null;
+    end(false);
+  });
+}
+
+/// Time fields scrub a frame per pixel when dragged and take a typed timecode when clicked.
+for (const [id, key] of [['markerTime', 'startFrame'], ['markerDuration', 'durationFrames']]) {
+  const input = $(id);
+  scrubFrameField(input, () => markerState.editor.draft[key], (value) => setMarkerDraftFrames(key, value));
   input.addEventListener('change', () => commitTimecodeField(id, key));
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !(e.metaKey || e.ctrlKey)) input.blur(); });
 }

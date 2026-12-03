@@ -38,7 +38,7 @@ extension Engine {
         return response
     }
 
-    private func projectState(_ timeline: Timeline, frame: Int) -> AgentProjectState {
+    func projectState(_ timeline: Timeline, frame: Int) -> AgentProjectState {
         AgentProjectState(
             timeline: timeline,
             timelines: file?.timelines ?? [timeline],
@@ -127,9 +127,9 @@ extension Engine {
         case .getTranscript:
             if let language = args.string("language") { throw ToolError("get_transcript: language '\(language)' can't be forced here; transcription detects it.") }
             let session = try TranscriptTools.getTranscriptSession(project, args, language: nil)
-            let transcripts = try cachedTranscripts(for: session, project: project, directory: transcriptDirectory, requestId: requestId)
+            let transcripts = try cachedTranscripts(for: session, project: project, directory: transcriptDirectory)
             switch transcripts {
-            case .missing(let response): return response
+            case .missing(let jobs): return transcriptsRequired(jobs, requestId: requestId)
             case .found(let set):
                 let json = try TranscriptTools.getTranscript(project, args, session: session, transcripts: set)
                 lastTranscriptSession = session
@@ -147,8 +147,8 @@ extension Engine {
             if let language = request.language { throw ToolError("add_captions: language '\(language)' can't be forced here; transcription detects it.") }
             if request.censorProfanity { throw ToolError("add_captions: censorProfanity isn't available here; on-device transcription can't mask profanity yet.") }
             let session = TranscriptSession(language: nil, scope: scope, project: project)
-            switch try cachedTranscripts(for: session, project: project, directory: transcriptDirectory, requestId: requestId) {
-            case .missing(let response): return response
+            switch try cachedTranscripts(for: session, project: project, directory: transcriptDirectory) {
+            case .missing(let jobs): return transcriptsRequired(jobs, requestId: requestId)
             case .found(let set):
                 let measure = measurer(requestId)
                 let specs = try CaptionSpecBuilder.build(try CaptionTools.specInput(project, request, transcripts: set), measure: measure)
@@ -157,8 +157,8 @@ extension Engine {
         case .removeWords:
             let request = try TranscriptTools.removeWordsRequest(args)
             let session = try TranscriptTools.removeWordsSession(project, request, remembered: lastTranscriptSession, language: nil)
-            switch try cachedTranscripts(for: session, project: project, directory: transcriptDirectory, requestId: requestId) {
-            case .missing(let response): return response
+            switch try cachedTranscripts(for: session, project: project, directory: transcriptDirectory) {
+            case .missing(let jobs): return transcriptsRequired(jobs, requestId: requestId)
             case .found(let set):
                 let transcript = TranscriptTools.timelineTranscript(project, session: session, transcripts: set)
                 var loudness: [String: (start: Int, frames: [Float])] = [:]
@@ -258,17 +258,16 @@ extension Engine {
         return response
     }
 
-    private enum CachedTranscripts {
+    enum CachedTranscripts {
         case found(TranscriptSet)
-        case missing(EngineResponse)
+        case missing([TranscriptJob])
     }
 
-    /// Transcripts from the cache; when any are missing, a transcripts_required reply naming what to transcribe.
-    private func cachedTranscripts(
+    /// Transcripts from the cache, or the files still to transcribe when any are missing.
+    func cachedTranscripts(
         for session: TranscriptSession,
         project: AgentProjectState,
-        directory: URL,
-        requestId: Int
+        directory: URL
     ) throws -> CachedTranscripts {
         let entries = Dictionary(manifest.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var set = TranscriptSet(results: [:], skipped: [])
@@ -291,12 +290,13 @@ extension Engine {
                 needed.append(TranscriptJob(mediaRef: ref, path: url.path, outPath: cacheURL.path))
             }
         }
-        guard needed.isEmpty else {
-            var response = EngineResponse.failure(requestId, EngineError(code: "transcripts_required", message: "Transcribe \(needed.count) file(s), then call again"))
-            response.transcriptsNeeded = needed
-            return .missing(response)
-        }
-        return .found(set)
+        return needed.isEmpty ? .found(set) : .missing(needed)
+    }
+
+    private func transcriptsRequired(_ jobs: [TranscriptJob], requestId: Int) -> EngineResponse {
+        var response = EngineResponse.failure(requestId, EngineError(code: "transcripts_required", message: "Transcribe \(jobs.count) file(s), then call again"))
+        response.transcriptsNeeded = jobs
+        return response
     }
 }
 

@@ -430,3 +430,75 @@ textarea.value-input { height: var(--marker-comments-height); padding: var(--spa
 @keyframes spin { to { transform: rotate(360deg); } }
 .marker-speech-model { display: flex; align-items: center; gap: var(--spacing-sm); font-size: var(--font-sm); color: var(--text-tertiary); }
 .marker-speech-model span { flex: 1; }
+
+/* Index tab */
+.index-toolbar { flex: none; display: flex; align-items: center; gap: var(--spacing-xs); padding: var(--spacing-sm) var(--spacing-sm) 0; }
+.index-modes { display: flex; gap: var(--spacing-xxs); }
+.index-mode { padding: var(--spacing-xs) var(--spacing-sm-md); border-radius: 12px; font-size: var(--font-xs); font-weight: 500; color: var(--text-secondary); }
+.index-mode:hover { color: var(--text-primary); }
+.index-mode.active { background: var(--background-prominent); color: var(--text-primary); }
+.index-source {
+  max-width: var(--index-source-menu-width); padding: var(--spacing-xs) var(--spacing-sm); border-radius: var(--radius-xs-sm);
+  font-size: var(--font-xs); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.index-source:hover { background: var(--fill-hover); }
+#indexSearchButton, #indexSearchClear { display: grid; place-items: center; color: var(--text-secondary); }
+.index-search input, #indexSearchClear { display: none; }
+#indexSection.searching .index-search {
+  flex: 1; padding: var(--spacing-xs) var(--spacing-xs) var(--spacing-xs) var(--spacing-sm-md);
+  background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+#indexSection.searching .index-search input { display: block; }
+#indexSection.searching #indexSearchClear:not([hidden]) { display: grid; }
+#indexSection.searching .index-modes, #indexSection.searching .index-toolbar > .spacer, #indexSection.searching .index-source { display: none; }
+.index-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--spacing-sm); display: flex; flex-direction: column; gap: var(--spacing-xxs); }
+.index-row { flex: none; display: flex; gap: var(--spacing-sm); padding: var(--spacing-xs) var(--spacing-sm); border-radius: var(--radius-sm); }
+.index-row:hover { background: var(--fill-hover); }
+.index-row.selected { box-shadow: inset 0 0 0 1.5px var(--accent-primary); }
+.transcript-row { align-items: baseline; font-size: var(--font-sm); }
+.transcript-row.current { background: var(--background-prominent); }
+.index-row-time { flex: none; width: var(--index-timecode-width); font-family: var(--font-mono); font-size: var(--font-xs); color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.transcript-row.current .index-row-time { color: var(--accent-timecode); }
+.index-row-duration { flex: none; width: var(--index-duration-width); font-size: var(--font-xxs); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.index-row-text { flex: 1; min-width: 0; color: var(--text-primary); line-height: 1.35; }
+.index-message { padding-top: var(--spacing-lg-xl); text-align: center; font-size: var(--font-sm); color: var(--text-muted); }
+.index-empty {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-xs); text-align: center;
+  color: var(--text-tertiary); font-size: var(--font-sm);
+}
+.index-empty strong { font-size: var(--font-md); font-weight: 500; color: var(--text-secondary); }
+.index-transcribe { position: relative; display: grid; gap: var(--spacing-md); padding: var(--spacing-sm); }
+.index-transcribe-row { display: flex; align-items: center; }
+.index-transcribe-footer { display: flex; align-items: center; gap: var(--spacing-sm); }
+.index-transcribe-note { flex: 1; min-width: 0; font-size: var(--font-xs); color: var(--text-tertiary); }
+.index-transcribing {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--spacing-sm);
+  border-radius: var(--radius-sm); background: var(--background-raised); font-size: var(--font-sm); color: var(--text-secondary);
+}
+.marker-row { align-items: flex-start; }
+.index-marker-thumb { flex: none; height: var(--index-marker-thumbnail-height); border-radius: var(--radius-xs-sm); background: #000; }
+.index-marker-main { flex: 1; min-width: 0; display: grid; gap: var(--spacing-xs); }
+.index-marker-top { display: flex; align-items: center; gap: var(--spacing-xs); min-height: var(--field-min-height); }
+.index-marker-flag, .index-marker-status { flex: none; display: grid; place-items: center; width: var(--icon-size-xs); height: var(--field-min-height); border-radius: var(--radius-xs); }
+.index-marker-flag:hover, .index-marker-status:hover { background: var(--fill-hover); }
+.index-marker-name { flex: 1; min-width: 0; font-size: var(--font-sm); font-style: italic; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.index-marker-field {
+  flex: none; height: var(--field-min-height); padding: 0 var(--spacing-xs); border-radius: var(--radius-xs-sm); border: 1px solid transparent;
+  background: none; color: var(--text-secondary); font: var(--font-xs) var(--font-ui); font-variant-numeric: tabular-nums; outline: none; cursor: ew-resize;
+}
+.index-marker-field.time { width: var(--index-marker-time-width); }
+.index-marker-field.duration { width: var(--index-marker-duration-width); text-align: right; }
+.index-marker-field:hover { background: var(--fill-hover); }
+.index-marker-field:focus { cursor: text; background: var(--background-prominent); border-color: var(--accent-brand); color: var(--text-primary); }
+.index-status-dot { width: var(--spacing-sm-md); height: var(--spacing-sm-md); border-radius: 50%; background: currentColor; }
+.index-marker-comment {
+  height: var(--index-marker-comment-height); padding: var(--spacing-xxs) var(--spacing-xs); border-radius: var(--radius-xs-sm); border: 1px solid transparent;
+  background: none; color: var(--text-primary); font: var(--font-xs) var(--font-ui); line-height: 1.35; resize: none; outline: none;
+}
+.index-marker-comment::placeholder { color: var(--text-muted); }
+.index-marker-comment:hover { background: var(--fill-hover); }
+.index-marker-comment:focus { background: var(--background-prominent); border-color: var(--accent-brand); }
+.index-color-popover {
+  position: fixed; z-index: 30; display: grid; grid-template-columns: repeat(7, auto); gap: var(--spacing-xxs); padding: var(--spacing-sm);
+  border-radius: var(--radius-md); background: var(--background-prominent); border: 1px solid var(--border-primary); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}

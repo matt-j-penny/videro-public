@@ -2,8 +2,8 @@ import SwiftUI
 
 struct TranscriptBrowser: View {
     @Environment(EditorViewModel.self) private var editor
-    let document: EditorViewModel.TimelineTranscriptDocument
-    let captionSources: [EditorViewModel.TimelineTranscriptDocument]
+    let document: TimelineTranscriptDocument
+    let captionSources: [TimelineTranscriptDocument]
     @Binding var source: TranscriptIndexSource
     @Binding var indexSection: IndexBrowserSection
 
@@ -17,7 +17,7 @@ struct TranscriptBrowser: View {
             document.rows,
             matching: query
         )
-        let timelineIndex = TranscriptBrowserTimelineIndex(
+        let timelineIndex = TimelineTranscriptPlayheadIndex(
             sortedRows: document.rows
         )
 
@@ -65,7 +65,7 @@ struct TranscriptBrowser: View {
     }
 
     private func controls(
-        timelineIndex: TranscriptBrowserTimelineIndex,
+        timelineIndex: TimelineTranscriptPlayheadIndex,
         onJump: @escaping (String) -> Void
     ) -> some View {
         HStack(spacing: AppTheme.Spacing.xs) {
@@ -103,8 +103,8 @@ struct TranscriptBrowser: View {
 
 struct TranscriptSourceMenu: View {
     @Environment(EditorViewModel.self) private var editor
-    let document: EditorViewModel.TimelineTranscriptDocument?
-    let captionSources: [EditorViewModel.TimelineTranscriptDocument]
+    let document: TimelineTranscriptDocument?
+    let captionSources: [TimelineTranscriptDocument]
     @Binding var source: TranscriptIndexSource
 
     var body: some View {
@@ -144,7 +144,7 @@ struct TranscriptSourceMenu: View {
     }
 
     private func trackLabel(
-        for document: EditorViewModel.TimelineTranscriptDocument
+        for document: TimelineTranscriptDocument
     ) -> String {
         guard let trackId = document.sourceTrackId,
               let index = editor.timeline.tracks.firstIndex(where: { $0.id == trackId }) else {
@@ -156,7 +156,7 @@ struct TranscriptSourceMenu: View {
 }
 
 private struct TranscriptJumpToPlayheadButton: View {
-    let timelineIndex: TranscriptBrowserTimelineIndex
+    let timelineIndex: TimelineTranscriptPlayheadIndex
     let playheadState: PreviewPlayheadState
     let onJump: (String) -> Void
 
@@ -189,16 +189,13 @@ private struct TranscriptJumpToPlayheadButton: View {
 
 private struct TranscriptBrowserRow: View {
     @Environment(EditorViewModel.self) private var editor
-    let row: EditorViewModel.TimelineTranscriptRow
+    let row: TimelineTranscriptRow
     let fps: Int
     let playheadState: PreviewPlayheadState
 
     var body: some View {
         let startTimecode = formatTimecode(frame: row.startFrame, fps: fps)
-        let durationLabel = TranscriptBrowserMetrics.durationLabel(
-            durationFrames: row.durationFrames,
-            fps: fps
-        )
+        let durationLabel = row.durationLabel(fps: fps)
 
         Button(action: select) {
             HStack(alignment: .firstTextBaseline, spacing: AppTheme.Spacing.sm) {
@@ -302,98 +299,11 @@ private struct TranscriptBrowserCurrentText: View, Equatable {
     }
 }
 
-enum TranscriptBrowserMetrics {
-    static func durationLabel(durationFrames: Int, fps: Int) -> String? {
-        guard durationFrames > 0, fps > 0 else { return nil }
-        let seconds = Double(durationFrames) / Double(fps)
-        guard seconds.isFinite else { return nil }
-        return String(format: "%.1fs", seconds)
-    }
-}
-
-struct TranscriptBrowserTimelineIndex {
-    private let rows: [EditorViewModel.TimelineTranscriptRow]
-    private let longestEndingRowByPrefix: [Int]
-
-    init(sortedRows rows: [EditorViewModel.TimelineTranscriptRow]) {
-        self.rows = rows
-        var longestEndingRowByPrefix: [Int] = []
-        if !rows.isEmpty {
-            var longestEndingIndex = 0
-            for index in rows.indices {
-                if rows[index].endFrame >= rows[longestEndingIndex].endFrame {
-                    longestEndingIndex = index
-                }
-                longestEndingRowByPrefix.append(longestEndingIndex)
-            }
-        }
-        self.longestEndingRowByPrefix = longestEndingRowByPrefix
-    }
-
-    func currentRow(at frame: Int) -> EditorViewModel.TimelineTranscriptRow? {
-        var lowerBound = 0
-        var upperBound = rows.count
-        while lowerBound < upperBound {
-            let midpoint = lowerBound + (upperBound - lowerBound) / 2
-            if rows[midpoint].startFrame <= frame {
-                lowerBound = midpoint + 1
-            } else {
-                upperBound = midpoint
-            }
-        }
-
-        guard lowerBound > 0 else { return nil }
-        let latestIndex = lowerBound - 1
-        let latest = rows[latestIndex]
-        if frame < latest.endFrame { return latest }
-
-        guard latestIndex > 0 else { return nil }
-        let fallback = rows[longestEndingRowByPrefix[latestIndex - 1]]
-        return frame < fallback.endFrame ? fallback : nil
-    }
-}
-
 enum TranscriptBrowserNavigation {
-    static func captionFallbacks(
-        in timeline: Timeline
-    ) -> [EditorViewModel.TimelineTranscriptDocument] {
-        let tracks = timeline.tracks.filter { !$0.hidden }
-            + timeline.tracks.filter(\.hidden)
-        var documents: [EditorViewModel.TimelineTranscriptDocument] = []
-        for track in tracks {
-            var seen: Set<String> = []
-            let groupIds = track.clips.compactMap(\.captionGroupId).filter {
-                seen.insert($0).inserted
-            }
-            for groupId in groupIds {
-                let rows = track.clips.filter {
-                    $0.mediaType == .text && $0.captionGroupId == groupId
-                }
-                .sorted { ($0.startFrame, $0.id) < ($1.startFrame, $1.id) }
-                .map {
-                    EditorViewModel.TimelineTranscriptRow(
-                        id: $0.id,
-                        clipId: $0.id,
-                        text: $0.textContent ?? "",
-                        startFrame: $0.startFrame,
-                        endFrame: $0.endFrame
-                    )
-                }
-                documents.append(EditorViewModel.TimelineTranscriptDocument(
-                    fps: timeline.fps,
-                    rows: rows,
-                    sourceTrackId: track.id,
-                    sourceCaptionGroupId: groupId
-                ))
-            }
-        }
-        return documents
-    }
-
     static func rows(
-        _ rows: [EditorViewModel.TimelineTranscriptRow],
+        _ rows: [TimelineTranscriptRow],
         matching query: String
-    ) -> [EditorViewModel.TimelineTranscriptRow] {
+    ) -> [TimelineTranscriptRow] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return rows.filter {
             query.isEmpty || $0.text.localizedCaseInsensitiveContains(query)

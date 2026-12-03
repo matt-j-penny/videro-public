@@ -183,6 +183,8 @@ public struct Engine {
                 return EngineResponse(id: request.id, ok: true, project: try newProject(path: path))
             case let command where Self.mediaLibraryCommands.contains(command):
                 return try mediaLibraryCommand(line: line, command: command, requestId: request.id)
+            case let command where Self.transcriptIndexCommands.contains(command):
+                return try transcriptIndexCommand(line: line, requestId: request.id)
             case "addToTimeline":
                 guard let timelineId = request.timelineId, let mediaIds = request.mediaIds, !mediaIds.isEmpty,
                       let frame = request.frame, frame >= 0 else {

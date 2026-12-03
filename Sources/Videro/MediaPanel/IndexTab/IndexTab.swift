@@ -54,7 +54,7 @@ struct IndexModeTabs: View {
 struct IndexTab: View {
     @Environment(EditorViewModel.self) private var editor
     @Binding var section: IndexBrowserSection
-    @Binding var transcript: EditorViewModel.TimelineTranscriptDocument?
+    @Binding var transcript: TimelineTranscriptDocument?
     @Binding var source: TranscriptIndexSource
     @State private var emptySearchQuery = ""
     @FocusState private var isSearchFocused: Bool
@@ -133,13 +133,13 @@ struct IndexTab: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var captionSources: [EditorViewModel.TimelineTranscriptDocument] {
-        TranscriptBrowserNavigation.captionFallbacks(in: editor.timeline)
+    private var captionSources: [TimelineTranscriptDocument] {
+        TimelineTranscriptDocument.captionGroups(in: editor.timeline)
     }
 
     private func displayedTranscript(
-        captions: [EditorViewModel.TimelineTranscriptDocument]
-    ) -> EditorViewModel.TimelineTranscriptDocument? {
+        captions: [TimelineTranscriptDocument]
+    ) -> TimelineTranscriptDocument? {
         switch source {
         case .automatic:
             transcript ?? captions.first

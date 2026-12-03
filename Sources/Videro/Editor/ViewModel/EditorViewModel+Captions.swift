@@ -17,23 +17,6 @@ extension EditorViewModel {
         var animation: TextAnimation = TextAnimation()
     }
 
-    struct TimelineTranscriptRow: Identifiable, Sendable, Equatable {
-        let id: String
-        let clipId: String
-        let text: String
-        let startFrame: Int
-        let endFrame: Int
-
-        var durationFrames: Int { endFrame - startFrame }
-    }
-
-    struct TimelineTranscriptDocument: Sendable {
-        let fps: Int
-        let rows: [TimelineTranscriptRow]
-        let sourceTrackId: String?
-        let sourceCaptionGroupId: String?
-    }
-
     enum CaptionCase: String, CaseIterable, Sendable {
         case auto, upper, lower
 
@@ -201,7 +184,7 @@ extension EditorViewModel {
     func cachedTimelineTranscript() async -> TimelineTranscriptDocument? {
         let timelineId = activeTimelineId
         let snapshot = timeline
-        var targets = resolvedCaptionTargets(for: CaptionRequest(autoDetect: true))
+        let targets = resolvedCaptionTargets(for: CaptionRequest(autoDetect: true))
         guard !targets.isEmpty else { return nil }
         let clips = targets.map(\.clip)
         var results: [String: TranscriptionResult] = [:]
@@ -221,60 +204,27 @@ extension EditorViewModel {
             }
             results[target.clip.mediaRef] = cached
         }
-        guard !Task.isCancelled,
-              activeTimelineId == timelineId,
-              timeline == snapshot,
-              let winner = CaptionTranscriptMapper.dominantSpeechTrackId(
-                  targets.map { ($0.trackId, $0.clip) }, results: results, fps: snapshot.fps
-              ) else {
-            return nil
-        }
-        targets = targets.filter { $0.trackId == winner }
-        return await Self.makeTimelineTranscriptDocument(PreparedTranscript(
-            timelineId: timelineId,
-            timeline: snapshot,
-            targets: targets,
-            results: results
-        ))
+        guard !Task.isCancelled, activeTimelineId == timelineId, timeline == snapshot else { return nil }
+        return await Self.dominantSpeechDocument(timeline: snapshot, targets: clips, results: results)
+    }
+
+    @concurrent
+    private static func dominantSpeechDocument(
+        timeline: Timeline,
+        targets: [Clip],
+        results: [String: TranscriptionResult]
+    ) async -> TimelineTranscriptDocument? {
+        TimelineTranscriptDocument.dominantSpeech(in: timeline, targets: targets, results: results)
     }
 
     @concurrent
     private static func makeTimelineTranscriptDocument(
         _ prepared: PreparedTranscript
     ) async -> TimelineTranscriptDocument {
-        let rows = prepared.targets.flatMap { target -> [TimelineTranscriptRow] in
-            guard let result = prepared.results[target.clip.mediaRef] else { return [] }
-            let phrases = CaptionTranscriptMapper.phrases(
-                for: target.clip,
-                result: result,
-                fps: prepared.timeline.fps,
-                maxWords: nil,
-                maxCharacters: nil,
-                fits: { _ in true }
-            )
-            return CaptionBuilder.specs(
-                for: phrases,
-                sourceClip: target.clip,
-                trackIndex: 0,
-                fps: prepared.timeline.fps,
-                style: .caption,
-                captionGroupId: nil
-            ).enumerated().map { index, spec in
-                TimelineTranscriptRow(
-                    id: "\(target.clip.id):\(index):\(spec.startFrame)",
-                    clipId: target.clip.id,
-                    text: spec.content,
-                    startFrame: spec.startFrame,
-                    endFrame: spec.startFrame + spec.durationFrames
-                )
-            }
-        }
-        .sorted { ($0.startFrame, $0.id) < ($1.startFrame, $1.id) }
-        return TimelineTranscriptDocument(
-            fps: prepared.timeline.fps,
-            rows: rows,
-            sourceTrackId: nil,
-            sourceCaptionGroupId: nil
+        TimelineTranscriptDocument.dialogue(
+            targets: prepared.targets.map(\.clip),
+            results: prepared.results,
+            fps: prepared.timeline.fps
         )
     }
 

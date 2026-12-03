@@ -275,3 +275,18 @@
   --update-notes-max-height: 220px;
   --update-progress-height: 4px;
 }
+
+/* Index tab (AppTheme.Index, MarkerBrowser, Status). */
+:root {
+  --index-timecode-width: 68px;
+  --index-duration-width: 28px;
+  --index-source-menu-width: 116px;
+  --index-marker-time-width: 64px;
+  --index-marker-duration-width: 32px;
+  --index-marker-comment-height: 36px;
+  --index-marker-thumbnail-height: 62px;
+  --marker-status-open: #ffd60a;
+  --marker-status-review: var(--status-warning);
+  --marker-status-resolved: var(--status-success);
+}
+:root[data-appearance="light"] { --marker-status-open: #ffcc00; }
