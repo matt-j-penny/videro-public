@@ -71,6 +71,9 @@ impl AudioAnalysis {
     pub fn answer(&self, callback: &Value) -> Value {
         let path = callback["path"].as_str().ok_or_else(|| "missing path".to_string());
         let answer = match callback["callback"].as_str() {
+            Some("speechActivity") if callback["cachedOnly"] == true => path
+                .and_then(|p| self.cached_speech(p)?.ok_or_else(|| "pending".to_string()))
+                .map(|s| serde_json::to_value(&*s).unwrap_or_default()),
             Some("speechActivity") => path.and_then(|p| self.speech(p)).map(|s| serde_json::to_value(&*s).unwrap_or_default()),
             Some("loudness") => path.and_then(|p| {
                 let start = callback["startSeconds"].as_f64().unwrap_or(f64::NAN);
@@ -99,6 +102,15 @@ impl AudioAnalysis {
         let speech = Arc::new(speech);
         self.store(key, Measured { envelope: Arc::new(envelope), speech: Some(speech.clone()) });
         Ok(speech)
+    }
+
+    /// The file's speech when it has been analyzed and hasn't changed since.
+    pub fn cached_speech(&self, path: &str) -> Result<Option<Arc<Speech>>, String> {
+        Ok(self.cached(&file_key(path)?).and_then(|m| m.speech))
+    }
+
+    pub fn has_speech_model(&self) -> bool {
+        self.vad_model.is_file()
     }
 
     /// The loudness envelope over `start..end` source seconds.
@@ -484,6 +496,22 @@ mod tests {
         assert_eq!(reply, json!({"error": "model_not_installed"}));
         assert_eq!(asked.load(Ordering::Relaxed), 1);
         assert_eq!(analysis.answer(&json!({"callback": "loudness", "path": "x"}))["error"], "invalid_range: NaN..NaN");
+    }
+
+    #[test]
+    fn cached_only_speech_is_pending_until_analyzed_and_never_asks_for_the_model() {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let counter = asked.clone();
+        let analysis = AudioAnalysis::new(std::env::temp_dir().join("videro-no-model/silero_vad.onnx"), move || {
+            counter.fetch_add(1, Ordering::Relaxed);
+        });
+        let path = std::env::temp_dir().join(format!("videro-analysis-pending-{}", std::process::id()));
+        std::fs::write(&path, b"x").unwrap();
+        let reply = analysis.answer(&json!({"callback": "speechActivity", "id": 1, "path": path.to_str().unwrap(), "cachedOnly": true}));
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(reply, json!({"error": "pending"}));
+        assert_eq!(asked.load(Ordering::Relaxed), 0);
+        assert!(!analysis.has_speech_model());
     }
 
     /// `VIDERO_PARAKEET_MODEL_DIR` is an installed speech model folder; `VIDERO_SPEECH_CLIP` is a recording with speech and pauses.

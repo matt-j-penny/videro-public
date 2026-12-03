@@ -11,6 +11,8 @@ final class FakeAudioHost {
     var speechReply = #"{"chunkCount":313,"segments":[{"start":0,"end":3},{"start":5,"end":10}],"waveform":"# + FakeAudioHost.waveform + "}"
     var loudnessHop = 0.0025
     var loudnessError: String?
+    /// Whether the app's background analysis has finished, which cachedOnly callbacks wait for.
+    var analyzed = false
 
     static let waveform: String = {
         let values = (0..<2000).map { i in (600..<1000).contains(i) ? "1" : "0.1" }
@@ -23,6 +25,8 @@ final class FakeAudioHost {
                 let callback = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
                 callbacks.append(callback)
                 switch callback["callback"] as? String {
+                case "speechActivity" where callback["cachedOnly"] as? Bool == true && !analyzed:
+                    pending.append(#"{"error":"pending"}"#)
                 case "speechActivity":
                     pending.append(speechReply)
                 case "loudness":

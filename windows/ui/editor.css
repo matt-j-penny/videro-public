@@ -548,3 +548,10 @@ textarea.value-input { height: var(--marker-comments-height); padding: var(--spa
   background: color-mix(in srgb, var(--background-surface) calc(var(--opacity-prominent) * 100%), transparent);
   border: var(--border-width-hairline) solid var(--border-primary); font-size: var(--font-xs); font-weight: 500; color: var(--text-primary);
 }
+
+/* Audio tab (AudioPanelTab, SilenceDetectionSection). */
+.audio-progress, .audio-model, .audio-actions { display: flex; align-items: center; gap: var(--spacing-sm); font-size: var(--font-xs); color: var(--text-tertiary); }
+.audio-progress[hidden], .audio-model[hidden] { display: none; }
+.audio-note { flex: 1; min-width: 0; }
+.audio-actions { justify-content: flex-end; }
+.audio-count { font-variant-numeric: tabular-nums; }

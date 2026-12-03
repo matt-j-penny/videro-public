@@ -179,6 +179,8 @@ public struct EngineResponse: Encodable, Sendable {
     public var transcriptIndex: TranscriptIndexReply?
     /// Captions tab commands.
     public var captions: CaptionsReply?
+    /// silenceDetection: the Audio tab's Silence Detection.
+    public var silence: SilenceReply?
 
     static func failure(_ id: Int?, _ error: EngineError) -> EngineResponse {
         EngineResponse(id: id, ok: false, error: error.code, message: error.message)

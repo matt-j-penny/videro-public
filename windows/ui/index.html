@@ -108,6 +108,7 @@
       <button class="title-tab" data-section="templatesSection">Templates</button>
       <button class="title-tab" data-section="indexSection">Index</button>
       <button class="title-tab" data-section="captionsSection">Captions</button>
+      <button class="title-tab" data-section="audioSection">Audio</button>
     </div>
     <div class="panel-section" id="mediaSection">
       <div class="library-toolbar">
@@ -170,6 +171,9 @@
         </div>
       </div>
       <div class="captions-generating" id="captionsGenerating" hidden><span class="library-spinner"></span><span>Transcribing…</span></div>
+    </div>
+    <div class="panel-section" id="audioSection" hidden>
+      <div class="captions-body" id="audioBody"></div>
     </div>
   </section>
   <section class="card" id="previewCard">
@@ -470,6 +474,7 @@
 <script src="templates.js"></script>
 <script src="index-tab.js"></script>
 <script src="captions-tab.js"></script>
+<script src="audio-tab.js"></script>
 <script src="project-settings.js"></script>
 <script src="home.js"></script>
 <script src="updates.js"></script>

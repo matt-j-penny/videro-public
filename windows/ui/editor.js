@@ -94,6 +94,7 @@ async function loadProject(request) {
   libraryProjectOpened();
   indexProjectOpened();
   captionsProjectOpened();
+  audioProjectOpened();
   homeProjectOpened(path);
   document.title = `${projectName(path)} — Videro`;
   $('projectTitle').textContent = projectName(path);
@@ -285,6 +286,7 @@ function selectTimeline(id, tellEngine = true) {
   renderMedia();
   indexTimelineChanged(true);
   captionsTimelineChanged();
+  audioTimelineChanged();
   $('zoom').value = 0;
   // Not requestAnimationFrame: it is paused while the window is in the background.
   setTimeout(() => {
@@ -746,6 +748,16 @@ function drawWaveform(ctx, clip, body, viewportWidth, foreground) {
     const amplitude = Math.min(1, Math.max(0, 1 + (db + clip.volumeDb) / WAVEFORM_DB_RANGE));
     const barHeight = Math.max(1, Math.round(amplitude * maxHeight));
     ctx.fillRect(body.x + px, bottom - barHeight, 1, barHeight);
+  }
+  // The Mac's ClipRenderer washes every pixel column that touches dead air.
+  const deadAir = markedDeadAir(clip);
+  if (deadAir) {
+    ctx.fillStyle = css('--status-error');
+    ctx.globalAlpha = Number(css('--opacity-medium'));
+    for (const [start, end] of deadAir) {
+      const x0 = Math.floor(body.x + (start - clip.startFrame) * pxPerFrame), x1 = Math.ceil(body.x + (end - clip.startFrame) * pxPerFrame);
+      ctx.fillRect(x0, body.y, Math.max(1, x1 - x0), body.h);
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -1211,6 +1223,7 @@ function applyEdit(response) {
   markersChanged();
   indexTimelineChanged(false);
   captionsTimelineChanged();
+  audioTimelineChanged();
   sourceTimeCache.clear();
   audioPlanCache = null;
   $('duration').textContent = timeline.durationTimecode;

@@ -157,6 +157,15 @@ fn waveform(waveforms: State<'_, waveform::Waveforms>, path: String) -> Result<R
     Ok(Response::new(peaks.iter().flat_map(|p| p.to_le_bytes()).collect::<Vec<u8>>()))
 }
 
+/// The Audio tab's background speech analysis of one file, which the engine's silence commands then read from the cache.
+#[tauri::command(async)]
+fn analyze_speech(analysis: State<'_, Arc<audio_analysis::AudioAnalysis>>, path: String) -> Result<(), String> {
+    if !analysis.has_speech_model() {
+        return Err("model_not_installed".into());
+    }
+    analysis.speech(&path).map(|_| ())
+}
+
 #[tauri::command(async)]
 fn audio_play(audio: State<'_, audio::Audio>, plan: audio::Plan, from_seconds: f64) -> Result<(), String> {
     audio.play(plan, from_seconds)
@@ -407,9 +416,10 @@ fn main() {
             app.manage(fonts.clone());
             let vad_model = transcribe::model_dir(app.handle()).map(|dir| transcribe::vad_model(&dir)).unwrap_or_default();
             let notify = app.handle().clone();
-            let analysis = audio_analysis::AudioAnalysis::new(vad_model, move || {
+            let analysis = Arc::new(audio_analysis::AudioAnalysis::new(vad_model, move || {
                 let _ = notify.emit("agent-needs-speech-model", ());
-            });
+            }));
+            app.manage(analysis.clone());
             let looks = app.handle().clone();
             let queue = app.handle().clone();
             app.manage(engine::Engine::new(Box::new(move |callback| match callback["callback"].as_str() {
@@ -432,7 +442,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            engine_request, font_families, media_frame, thumbnail, waveform, launch_project, audio_play, audio_stop, audio_position,
+            engine_request, font_families, media_frame, thumbnail, waveform, analyze_speech, launch_project, audio_play, audio_stop, audio_position,
             export_media_frame, export_capabilities, export_enqueue, export_jobs, export_frame,
             export_render_done, export_render_failed, export_cancel_job, export_remove_job, export_clear_finished, export_cancel_all,
             transcription_model_status, transcription_model_install, transcription_model_cancel, transcribe_media,

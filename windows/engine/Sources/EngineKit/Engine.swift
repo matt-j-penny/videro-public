@@ -12,6 +12,10 @@ public struct Engine {
     var lastTranscriptSession: TranscriptSession?
     /// The editor's Ripple Timeline Markers setting, which agent ripple edits follow.
     var ripplesMarkers = true
+    /// The Audio tab's Minimum Pause and Speech Padding, which remove_silence and check_cuts default to.
+    var silenceRemovalSettings = SilenceRemovalSettings.default
+    /// Speech analysis kept across requests, so the Audio tab and the agent analyze each file once.
+    let quietMasks = QuietMaskCache()
     /// Inspector drags shown in the preview before they are committed.
     var liveClips: [String: LiveClip] = [:]
     /// Timelines as they were when each queued video export was added, rendered by snapshot id.
@@ -187,6 +191,8 @@ public struct Engine {
                 return try transcriptIndexCommand(line: line, requestId: request.id)
             case let command where Self.captionsCommands.contains(command):
                 return try captionsCommand(line: line, command: command, requestId: request.id)
+            case let command where Self.silenceCommands.contains(command):
+                return try silenceCommand(line: line, command: command, requestId: request.id)
             case "addToTimeline":
                 guard let timelineId = request.timelineId, let mediaIds = request.mediaIds, !mediaIds.isEmpty,
                       let frame = request.frame, frame >= 0 else {
@@ -248,6 +254,7 @@ public struct Engine {
         self.manifest = manifest
         self.history.removeAll()
         self.lastTranscriptSession = nil
+        self.silenceRemovalSettings = .default
         self.edited = false
         return projectSummary()
     }

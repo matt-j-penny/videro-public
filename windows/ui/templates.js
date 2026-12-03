@@ -122,6 +122,7 @@ function selectMediaSection(sectionId) {
   if (sectionId === 'templatesSection') loadTemplates();
   if (sectionId === 'indexSection') showIndexTab();
   if (sectionId === 'captionsSection') showCaptionsTab(); else hideCaptionsTab();
+  if (sectionId === 'audioSection') showAudioTab();
 }
 
 for (const tab of document.querySelectorAll('#mediaCard .title-tab')) tab.onclick = () => selectMediaSection(tab.dataset.section);
