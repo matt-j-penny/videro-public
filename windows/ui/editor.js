@@ -1277,16 +1277,19 @@ async function deleteSelection() {
 const undo = () => runEdit({ command: 'undo' });
 const redo = () => runEdit({ command: 'redo' });
 
+/// Resolves to whether the project saved; failures are shown in the toast.
 async function save() {
-  if (!project) return;
+  if (!project) return false;
   try {
     const response = await engine({ command: 'save' });
     updateEditState(response.editState);
     writeProjectThumbnail(project.path, $('preview'));
     toast('Saved');
     setTimeout(() => { if ($('toast').textContent === 'Saved') toast(null); }, 1500);
+    return true;
   } catch (error) {
     toast(error.message, true);
+    return false;
   }
 }
 

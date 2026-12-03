@@ -7,11 +7,54 @@ const NOTIFICATIONS_KEY = 'com.videro.app.notifications.enabled';
 
 // MARK: General
 
+/// Check for Updates, which the Mac has in the Videro menu; a found update opens in the main window's update sheet.
+function softwareUpdateRow() {
+  const subtitle = el('div', 'settings-row-subtitle');
+  const action = button('Check for Updates', null);
+  const text = el('div', 'settings-row-text');
+  const title = el('div', 'settings-row-title', 'Videro');
+  text.append(title, subtitle);
+  const node = el('div', 'settings-row');
+  node.append(text, action);
+  let status = null, checked = false, failure = null;
+  const inHand = () => status?.version && ['available', 'downloading', 'ready', 'installing'].includes(status.phase);
+  const render = () => {
+    if (!status) return;
+    title.textContent = `Videro ${status.currentVersion}`;
+    subtitle.classList.toggle('error-text', !!failure);
+    subtitle.textContent = failure
+      ?? (!status.supported ? 'Updates install only in a copy of Videro installed with its installer.'
+        : status.checking ? 'Checking for updates…'
+          : inHand() ? `Videro ${status.version} is available.`
+            : checked ? 'Videro is up to date.' : 'Videro checks for updates every hour.');
+    action.textContent = inHand() ? 'Show Update' : 'Check for Updates';
+    action.disabled = !status.supported || status.checking;
+  };
+  action.onclick = async () => {
+    failure = null;
+    try {
+      if (!inHand()) {
+        status = await invoke('update_check');
+        checked = true;
+      }
+      if (inHand()) await invoke('update_show');
+    } catch (error) {
+      failure = errorText(error);
+    }
+    render();
+  };
+  const stop = listen('update-status', ({ payload }) => { status = payload; render(); });
+  invoke('update_status').then((current) => { status ??= current; render(); });
+  return { node, stop: () => stop.then((unlisten) => unlisten()) };
+}
+
 export function generalPane(body) {
+  const updates = softwareUpdateRow();
   body.append(
     section('General',
       row('Language', 'Language for the editor UI',
         select([{ value: 'en', label: 'English' }], 'en', () => {}, 'Language'))),
+    section('Software Update', updates.node),
     section('Notifications',
       toggleRow('Show notifications', 'Get a notification when an export finishes.',
         Preferences.get(NOTIFICATIONS_KEY, true), (on) => Preferences.set(NOTIFICATIONS_KEY, on))),
@@ -19,6 +62,7 @@ export function generalPane(body) {
       note('Videro for Windows doesn’t send usage data or crash reports, so there is nothing to turn off here.')),
   );
   body.querySelector('.settings-select').disabled = true;
+  return updates.stop;
 }
 
 // MARK: Appearance

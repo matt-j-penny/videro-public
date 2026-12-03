@@ -15,6 +15,7 @@ mod settings;
 mod templates;
 mod text_measure;
 mod transcribe;
+mod updates;
 mod waveform;
 
 use ffmpeg_next as ffmpeg;
@@ -350,6 +351,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(settings::Settings::default())
         .register_asynchronous_uri_scheme_protocol(templates::SCHEME, |ctx, request, responder| {
             let app = ctx.app_handle().clone();
@@ -397,6 +399,8 @@ fn main() {
                 _ => fonts.answer(callback),
             })));
             agent::start_mcp_server(app.handle().clone());
+            app.manage(updates::Updates::new(app.handle()));
+            updates::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -414,7 +418,9 @@ fn main() {
             settings::deepgram_key_save, settings::deepgram_key_remove, settings::storage_usage, settings::storage_clear_cache,
             profiles_skills::profiles_list, profiles_skills::profile_save, profiles_skills::profile_duplicate,
             profiles_skills::profile_delete, profiles_skills::profile_import_sound_effects, profiles_skills::skills_list,
-            profiles_skills::skill_save, profiles_skills::skill_delete, profiles_skills::skills_open_folder
+            profiles_skills::skill_save, profiles_skills::skill_delete, profiles_skills::skills_open_folder,
+            updates::update_status, updates::update_check, updates::update_download, updates::update_cancel_download,
+            updates::update_install, updates::update_show
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Videro");

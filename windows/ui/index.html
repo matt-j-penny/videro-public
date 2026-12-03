@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="timeline-editing.css">
 <link rel="stylesheet" href="export.css">
+<link rel="stylesheet" href="updates.css">
 </head>
 <body>
 
@@ -24,6 +25,7 @@
   </div>
   <div class="titlebar-title"><span id="projectTitle">Videro</span><span class="edited-badge" id="editedBadge" hidden>Edited</span></div>
   <div class="titlebar-trailing">
+    <button class="capsule update-badge" id="updateBadge" hidden><span data-icon="arrowDown"></span>Update</button>
     <button class="capsule" id="exportButton" disabled title="Export"><span data-icon="share"></span>Export</button>
   </div>
 </div>
@@ -35,6 +37,10 @@
       <button class="sidebar-row" id="homeOpen"><span data-icon="folder"></span>Open Project</button>
     </div>
     <span class="spacer"></span>
+    <button class="update-card" id="updateCard" hidden>
+      <span class="update-card-text"><span class="update-card-title">Download update</span><span class="update-card-version" id="updateCardVersion"></span></span>
+      <span data-icon="chevronRight"></span>
+    </button>
     <button class="sidebar-row" id="homeHelp" title="Help (F1)"><span data-icon="keyboard"></span>Help</button>
     <button class="sidebar-row" id="homeSettings" title="Settings (Ctrl+,)"><span data-icon="gear"></span>Settings</button>
   </aside>
@@ -309,6 +315,22 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="updateSheet" hidden>
+  <div class="sheet update-sheet" role="dialog" aria-labelledby="updateTitle">
+    <div class="update-sheet-title" id="updateTitle"></div>
+    <div class="update-sheet-detail" id="updateDetail"></div>
+    <div class="update-notes" id="updateNotes" hidden></div>
+    <div class="update-progress" id="updateProgress" hidden><div id="updateProgressBar"></div></div>
+    <p class="error-text" id="updateError"></p>
+    <div class="update-actions">
+      <button class="plain-button" id="updateSkip">Skip This Version</button>
+      <span class="spacer"></span>
+      <button class="capsule" id="updateLater">Remind Me Later</button>
+      <button class="capsule prominent" id="updatePrimary">Install Update</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="subscriptionConnectSheet" hidden>
   <div class="sheet connect-sheet" role="dialog">
     <div class="connect-sheet-title" id="subscriptionConnectTitle"></div>
@@ -392,5 +414,6 @@
 <script src="templates.js"></script>
 <script src="project-settings.js"></script>
 <script src="home.js"></script>
+<script src="updates.js"></script>
 </body>
 </html>

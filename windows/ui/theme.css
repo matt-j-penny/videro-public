@@ -268,3 +268,10 @@
   --anim-pulse: 0.8s;
 }
 :root[data-appearance="light"] { --status-warning: #ff9500; }
+
+/* Software update (AppTheme.Update). */
+:root {
+  --update-sheet-width: 440px;
+  --update-notes-max-height: 220px;
+  --update-progress-height: 4px;
+}

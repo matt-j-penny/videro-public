@@ -1,0 +1,34 @@
+/* Software update: the Mac's UpdateSidebarCard, UpdateProjectBadge and Sparkle's update window. */
+.update-card {
+  display: flex; align-items: center; gap: var(--spacing-sm); width: 100%; margin-bottom: var(--spacing-sm);
+  padding: var(--spacing-md); border-radius: var(--radius-md); text-align: left;
+  background: var(--background-raised); box-shadow: inset 0 0 0 var(--border-width-hairline) var(--border-primary);
+  transition: background var(--anim-hover) ease-out;
+}
+.update-card:hover { background: var(--background-prominent); }
+.update-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--spacing-xxs); }
+.update-card-title { font-size: var(--font-sm-md); font-weight: 500; color: var(--text-primary); }
+.update-card-version { font-size: var(--font-xs); color: var(--text-tertiary); }
+.update-card > [data-icon] { color: var(--text-tertiary); }
+
+.capsule.update-badge {
+  margin-right: var(--spacing-sm);
+  background: rgb(from var(--accent-brand) r g b / var(--opacity-muted)); color: var(--accent-brand);
+}
+.capsule.update-badge:not(:disabled):hover { background: rgb(from var(--accent-brand) r g b / var(--opacity-moderate)); }
+
+.sheet.update-sheet { width: var(--update-sheet-width); max-width: calc(100vw - 2 * var(--spacing-xl)); }
+.update-sheet-title { font-size: var(--font-xl); font-weight: 600; color: var(--text-primary); }
+.update-sheet-detail { font-size: var(--font-sm-md); color: var(--text-secondary); line-height: 1.4; }
+.update-notes {
+  max-height: var(--update-notes-max-height); overflow-y: auto; padding: var(--spacing-md);
+  border-radius: var(--radius-sm); background: var(--fill-subtle);
+  font-size: var(--font-sm-md); color: var(--text-secondary); line-height: 1.4; white-space: pre-wrap; user-select: text;
+}
+.update-progress { height: var(--update-progress-height); border-radius: var(--radius-xs); background: var(--fill-active); overflow: hidden; }
+.update-progress div { height: 100%; width: 0; background: var(--accent-primary); transition: width var(--anim-hover) linear; }
+.update-progress.indeterminate div { width: 100%; opacity: var(--opacity-medium); }
+#updateError:empty { display: none; }
+.update-actions { display: flex; align-items: center; gap: var(--spacing-sm); }
+.update-actions .plain-button { font-size: var(--font-sm); color: var(--text-secondary); }
+.update-actions .plain-button:hover { color: var(--text-primary); }
