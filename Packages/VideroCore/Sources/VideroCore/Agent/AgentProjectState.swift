@@ -1,7 +1,7 @@
 import Foundation
 
 /// The open project as agent tools read it.
-public struct AgentProjectState {
+public struct AgentProjectState: Sendable {
     public var timeline: Timeline
     public var timelines: [Timeline]
     public var currentFrame: Int

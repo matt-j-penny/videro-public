@@ -50,6 +50,35 @@ struct ProjectWindowPresentationTests {
         #expect(HomeWindowController.shared.window?.isVisible == false)
     }
 
+    @Test func backgroundOpenLoadsProjectWithoutAWindowOrFocusChange() async throws {
+        _ = NSApplication.shared
+        let package = FileManager.default.temporaryDirectory
+            .appendingPathComponent("background-open-\(UUID().uuidString).videro", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: package) }
+        let saved = VideoProject()
+        saved.fileURL = package
+        saved.fileType = VideoProject.typeIdentifier
+        saved.editorViewModel.timeline.name = "Background Cut"
+        try await saved.saveBeforeClosing()
+        let activeBefore = AppState.shared.activeProject
+
+        let project = try await AppState.shared.openProjectAsync(at: package, register: false, presentation: .background)
+        defer {
+            cleanUp(project)
+            project.close()
+        }
+
+        #expect(project.windowControllers.isEmpty)
+        #expect(AppState.shared.activeProject === activeBefore)
+        #expect(AppState.shared.openProjects.contains { $0 === project })
+        #expect(project.editorViewModel.timeline.name == "Background Cut")
+
+        AppState.shared.showEditor(for: project)
+
+        #expect(project.windowControllers.count == 1)
+        #expect(AppState.shared.activeProject === project)
+    }
+
     private func makeProjectWindow() -> (VideoProject, NSWindow) {
         let project = VideoProject()
         let window = NSWindow(

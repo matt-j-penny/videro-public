@@ -5,6 +5,11 @@ struct ProjectOpenOptions {
     var startTutorial = false
 }
 
+/// Whether opening a project shows its editor window, or loads it in the background for the agent.
+enum ProjectPresentation {
+    case editor, background
+}
+
 enum ProjectError: LocalizedError {
     case nameTaken(URL)
     case invalidName(String)
@@ -97,6 +102,7 @@ final class AppState {
     }
 
     func showEditor(for project: VideoProject) {
+        if project.windowControllers.isEmpty { project.makeWindowControllers() }
         activateProject(project)
         project.showWindows()
         hideHomeIfEditorIsVisible(for: project)
@@ -143,20 +149,24 @@ final class AppState {
 
     // MARK: - Project lifecycle
 
-    // Creates and displays a project at `url`; doesn't save or register.
-    private func instantiateProject(at url: URL) -> VideoProject {
+    // Creates a project at `url`, presented as asked; doesn't save or register.
+    private func instantiateProject(at url: URL, presentation: ProjectPresentation = .editor) -> VideoProject {
         let doc = VideoProject()
         doc.fileURL = url
         doc.fileType = VideoProject.typeIdentifier
-        doc.makeWindowControllers()
-        NSDocumentController.shared.addDocument(doc)
-        showEditor(for: doc)
+        add(doc, presentation: presentation)
         return doc
+    }
+
+    private func add(_ doc: VideoProject, presentation: ProjectPresentation) {
+        doc.prepareEditor()
+        NSDocumentController.shared.addDocument(doc)
+        if presentation == .editor { showEditor(for: doc) }
     }
 
     /// Creates a new project in the storage folder; errors if the name is invalid or already taken.
     @discardableResult
-    func createProject(named name: String) async throws -> VideoProject {
+    func createProject(named name: String, presentation: ProjectPresentation = .editor) async throws -> VideoProject {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let base = trimmed.isEmpty ? Project.defaultProjectName : trimmed
         guard !base.contains("/"), !base.contains("\\"), base != ".", base != ".." else {
@@ -169,7 +179,7 @@ final class AppState {
             throw ProjectError.nameTaken(url)
         }
         let previous = activeProject
-        let doc = instantiateProject(at: url)
+        let doc = instantiateProject(at: url, presentation: presentation)
         do {
             try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
                 doc.save(to: url, ofType: VideoProject.typeIdentifier, for: .saveOperation) { error in
@@ -179,7 +189,7 @@ final class AppState {
         } catch {
             doc.close()
             try? FileManager.default.removeItem(at: url)
-            if let previous { showEditor(for: previous) }
+            if let previous, presentation == .editor { showEditor(for: previous) }
             throw error
         }
         ProjectRegistry.shared.register(url)
@@ -242,13 +252,18 @@ final class AppState {
     }
 
     @discardableResult
-    func openProjectAsync(at url: URL, register: Bool = true, options: ProjectOpenOptions = .init()) async throws -> VideoProject {
+    func openProjectAsync(
+        at url: URL,
+        register: Bool = true,
+        options: ProjectOpenOptions = .init(),
+        presentation: ProjectPresentation = .editor
+    ) async throws -> VideoProject {
         try Task.checkCancellation()
         let resolved = try Self.importingProject(at: url.standardizedFileURL)
         guard !projectPathsBeingDeleted.contains(resolved.path) else {
             throw ProjectError.deletionInProgress(resolved)
         }
-        if let existing = showExistingProject(at: resolved, register: register, options: options) {
+        if let existing = existingProject(at: resolved, register: register, options: options, presentation: presentation) {
             return existing
         }
         projectOpenCounts[resolved.path, default: 0] += 1
@@ -264,13 +279,11 @@ final class AppState {
         guard !projectPathsBeingDeleted.contains(resolved.path) else {
             throw ProjectError.deletionInProgress(resolved)
         }
-        if let existing = showExistingProject(at: resolved, register: register, options: options) {
+        if let existing = existingProject(at: resolved, register: register, options: options, presentation: presentation) {
             return existing
         }
 
-        doc.makeWindowControllers()
-        NSDocumentController.shared.addDocument(doc)
-        showEditor(for: doc)
+        add(doc, presentation: presentation)
         if register { ProjectRegistry.shared.register(resolved) }
         doc.editorViewModel.refreshProjectId()
         recordProjectOpened(doc)
@@ -299,14 +312,16 @@ final class AppState {
         return await ProjectRegistry.shared.delete(entries)
     }
 
-    private func showExistingProject(at url: URL, register: Bool, options: ProjectOpenOptions) -> VideoProject? {
-        if let existing = openProjects.first(where: { Self.sameFile($0.fileURL, url) }) {
-            if register { ProjectRegistry.shared.register(url) }
+    private func existingProject(
+        at url: URL, register: Bool, options: ProjectOpenOptions, presentation: ProjectPresentation
+    ) -> VideoProject? {
+        guard let existing = openProjects.first(where: { Self.sameFile($0.fileURL, url) }) else { return nil }
+        if register { ProjectRegistry.shared.register(url) }
+        if presentation == .editor {
             showEditor(for: existing)
             apply(options, to: existing.editorViewModel)
-            return existing
         }
-        return nil
+        return existing
     }
 
     private func recordProjectCreated(_ project: VideoProject) {

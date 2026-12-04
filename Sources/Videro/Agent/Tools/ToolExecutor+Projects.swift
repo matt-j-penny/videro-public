@@ -73,7 +73,7 @@ extension ToolExecutor {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw ToolError("No project at \(url.path).")
         }
-        let doc = try await AppState.shared.openProjectAsync(at: url)
+        let doc = try await AppState.shared.openProjectAsync(at: url, presentation: .background)
         bindProject(doc)
         notifyNowEditing(doc)
         let result = ToolResult.ok(agentJSONString(projectSnapshot(doc, status: "active")) ?? "{}")
@@ -89,7 +89,7 @@ extension ToolExecutor {
         let settingsArgs = args.filter { ["fps", "aspectRatio", "quality"].contains($0.key) }
         let settings = try settingsArgs.isEmpty ? nil : ProjectSettingsTools.request(settingsArgs)
         let resolvedSettings = try settings?.resolve(for: Timeline())
-        let doc = try await AppState.shared.createProject(named: name)
+        let doc = try await AppState.shared.createProject(named: name, presentation: .background)
         bindProject(doc)
         if let resolvedSettings {
             doc.editorViewModel.applyTimelineSettings(resolvedSettings)

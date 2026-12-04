@@ -423,6 +423,9 @@ class VideoProject: NSDocument {
 
     override func close() {
         editorViewModel.cancelVoiceMarker()
+        editorViewModel.cancelRoughCut()
+        editorViewModel.finishHistory()
+        editorViewModel.undo.attach(nil)
         super.close()
         DispatchQueue.main.async {
             if AppState.shared.activeProject === self {
@@ -433,7 +436,12 @@ class VideoProject: NSDocument {
 
     // MARK: - Window setup
 
-    override func makeWindowControllers() {
+    private var isEditorPrepared = false
+
+    /// Loads the project into its editor once; a project opened in the background stops here, with no window.
+    func prepareEditor() {
+        guard !isEditorPrepared else { return }
+        isEditorPrepared = true
         if let loaded = loadedProjectFile {
             editorViewModel.applyProjectFile(loaded)
             loadedProjectFile = nil
@@ -454,8 +462,20 @@ class VideoProject: NSDocument {
             loadedManifest = nil
             restoreAssetsFromManifest()
         }
+        editorViewModel.startHistory()
         editorViewModel.enhancePendingDenoises()
+        editorViewModel.searchIndex.projectOpened()
+        editorViewModel.updateTelemetryContext()
+        Telemetry.breadcrumb(
+            "Project opened",
+            category: "project",
+            data: editorViewModel.telemetrySnapshot()
+        )
+    }
 
+    override func makeWindowControllers() {
+        prepareEditor()
+        guard windowControllers.isEmpty else { return }
         let editorView = EditorView()
             .environment(editorViewModel)
             .focusEffectDisabled()
@@ -503,14 +523,6 @@ class VideoProject: NSDocument {
         addWindowController(controller)
 
         window.standardWindowButton(.documentIconButton)?.isHidden = true
-
-        editorViewModel.searchIndex.projectOpened()
-        editorViewModel.updateTelemetryContext()
-        Telemetry.breadcrumb(
-            "Project opened",
-            category: "project",
-            data: editorViewModel.telemetrySnapshot()
-        )
     }
 
     // MARK: - Thumbnail

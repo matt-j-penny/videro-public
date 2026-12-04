@@ -56,7 +56,7 @@ struct ManageProjectToolTests {
         }
     }
 
-    @Test func mcpSessionPinsProjectWhileInAppChatStaysLocal() async {
+    @Test func mcpSessionEditsItsProjectWhileAnotherIsInFront() async {
         let first = VideoProject()
         first.editorViewModel.timeline.name = "First Session"
         let second = VideoProject()
@@ -75,7 +75,9 @@ struct ManageProjectToolTests {
 
         visible = second
         #expect(ToolHarness.textOf(await firstSession.execute(name: "get_timeline", args: [:])).contains("First Session"))
-        #expect((await firstSession.execute(name: "create_timeline", args: ["name": "Blocked"])).isError)
+        #expect(!(await firstSession.execute(name: "create_timeline", args: ["name": "Background"])).isError)
+        #expect(first.editorViewModel.timelines.contains { $0.name == "Background" })
+        #expect(!second.editorViewModel.timelines.contains { $0.name == "Background" })
         #expect(!(await ToolExecutor(editor: first.editorViewModel).execute(name: "create_timeline", args: ["name": "In-App"])).isError)
     }
 
