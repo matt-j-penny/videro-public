@@ -7,7 +7,7 @@ import Foundation
 final class ToolExecutor {
     // In-app chat stays with the editor owned by its project window.
     private weak var inAppEditor: EditorViewModel?
-    // External MCP observes the frontmost project only to guard writes.
+    // External MCP observes the frontmost project only to report what the user sees.
     private let frontmostProjectProvider: (() -> VideoProject?)?
     // External MCP stays on this project until manage_project rebinds it.
     private weak var boundProject: VideoProject?
@@ -78,8 +78,11 @@ final class ToolExecutor {
         sessionID: String? = nil
     ) async -> ToolResult {
         let origin = Analytics.Origin(source: source, sessionID: sessionID ?? analyticsSessionID)
-        return await Analytics.$origin.withValue(origin) {
-            await executeWithOrigin(name: name, args: args, origin: origin)
+        let call = EditHistory.ToolCall(name: name, arguments: JSONValue(jsonObject: args), client: mcpClientInfo?.name)
+        return await EditHistory.$toolCall.withValue(call) {
+            await Analytics.$origin.withValue(origin) {
+                await executeWithOrigin(name: name, args: args, origin: origin)
+            }
         }
     }
 
@@ -139,6 +142,23 @@ final class ToolExecutor {
                 started: started
             )
             return result
+        case .manageTemplates:
+            let result: ToolResult
+            do {
+                result = try await manageTemplates(args)
+            } catch let error as ToolError {
+                result = .error(error.message)
+            } catch {
+                result = .error(error.localizedDescription)
+            }
+            captureToolAnalytics(
+                toolName: tool.rawValue,
+                origin: origin,
+                projectId: editor?.projectId,
+                result: result,
+                started: started
+            )
+            return result
         case .manageProject:
             let result = await manageProject(args)
             captureToolAnalytics(
@@ -151,19 +171,6 @@ final class ToolExecutor {
             return result
         default:
             break
-        }
-
-        if !Self.canReadInactiveProject(tool), let error = projectFocusError() {
-            let result = ToolResult.error(error)
-            captureToolAnalytics(
-                toolName: tool.rawValue,
-                origin: origin,
-                projectId: editor?.projectId,
-                result: result,
-                started: started,
-                failureReason: "project_inactive"
-            )
-            return result
         }
 
         guard let editor else {
@@ -263,27 +270,6 @@ final class ToolExecutor {
             properties["client_info"] = mcpClientInfo.payload
         }
         return properties
-    }
-
-    private func projectFocusError() -> String? {
-        guard frontmostProjectProvider != nil else { return nil }
-        let session = sessionProject
-        let frontmost = frontmostProject
-        guard session !== frontmost else { return nil }
-        let sessionName = session?.displayName ?? boundProject?.displayName ?? "no project"
-        let frontmostName = frontmost?.displayName ?? "no project"
-        return "This session is on '\(sessionName)', but '\(frontmostName)' is active in Videro. Activate '\(sessionName)' or call manage_project with action='open' before making changes."
-    }
-
-    private static func canReadInactiveProject(_ tool: ToolName) -> Bool {
-        switch tool {
-        case .getTimeline, .inspectTimeline, .getMedia, .inspectMedia, .searchMedia,
-             .getMulticam, .getTranscript, .checkCuts, .analyzeGaze, .detectBeats, .inspectColor,
-             .getStoryboard:
-            true
-        default:
-            false
-        }
     }
 
     private func captureToolAnalytics(
@@ -388,6 +374,9 @@ final class ToolExecutor {
         case .manageExports: return try manageExports(editor, args)
         case .importMedia:   return try await importMedia(editor, args)
         case .editingProfiles: return editingProfiles(args)
+        case .manageTemplates: return try await manageTemplates(args)
+        case .addTemplate:   return try await addTemplate(editor, args)
+        case .editTemplate:  return try await editTemplate(editor, args)
         case .writeStoryboard: return try await writeStoryboard(editor, args)
         case .getStoryboard: return try await getStoryboard(editor, args)
         case .organizeMedia: return try organizeMedia(editor, args)

@@ -12,18 +12,23 @@ extension EditorViewModel {
             ripplesMarkers: rippleTimelineMarkers
         )
     }
+
+    /// Commits a shared edit through the editor's undo, as one action.
+    func commit(_ edit: AgentEdit) {
+        if edit.timeline.markers != timeline.markers { timelineMarkerPreview = nil }
+        undo.perform(edit.actionName) {
+            if let settings = edit.settings { applyTimelineSettings(settings) }
+            withTimelineSwap(actionName: edit.actionName) { timeline = edit.timeline }
+        }
+        pruneStaleSelection()
+    }
 }
 
 extension ToolExecutor {
     /// Commits a shared tool's edit through the editor's undo, as one action.
     func apply(_ edit: AgentEdit, to editor: EditorViewModel) -> ToolResult {
         let snapshot = MutationReceipt.snapshot(editor.timeline)
-        if edit.timeline.markers != editor.timeline.markers { editor.timelineMarkerPreview = nil }
-        editor.undo.perform(edit.actionName) {
-            if let settings = edit.settings { editor.applyTimelineSettings(settings) }
-            editor.withTimelineSwap(actionName: edit.actionName) { editor.timeline = edit.timeline }
-        }
-        editor.pruneStaleSelection()
+        editor.commit(edit)
         return .ok(MutationReceipt.json(editor.timeline, since: snapshot, touched: edit.touched, extra: edit.extra, notes: edit.notes))
     }
 

@@ -109,10 +109,13 @@
 "Aspect" = "Aspect";
 "Aspect Ratio" = "Aspect Ratio";
 "Aspect ratio: %@" = "Aspect ratio: %@";
+"Attach" = "Attach";
+"Attach files" = "Attach files";
 "Audio" = "Audio";
 "Audio extraction failed: %@" = "Audio extraction failed: %@";
 "Auto" = "Auto";
 "Available" = "Available";
+"B-roll and Layouts" = "B-roll and Layouts";
 "Back" = "Back";
 "Background" = "Background";
 "Background color" = "Background color";
@@ -143,6 +146,7 @@
 "Cancel" = "Cancel";
 "Cancel Export" = "Cancel Export";
 "Cancel Key Color Sampling" = "Cancel Key Color Sampling";
+"Cancel Rough Cut" = "Cancel Rough Cut";
 "Cancel key color sampling" = "Cancel key color sampling";
 "Canceled" = "Canceled";
 "Canceling" = "Canceling";
@@ -248,6 +252,7 @@
 "Contrast" = "Contrast";
 "Copied" = "Copied";
 "Copy" = "Copy";
+"Copy %@" = "Copy %@";
 "Copy Path" = "Copy Path";
 "Copy message" = "Copy message";
 "Copy one clip of the same type and try again." = "Copy one clip of the same type and try again.";
@@ -255,6 +260,7 @@
 "Could not install the on-device speech model: %@" = "Could not install the on-device speech model: %@";
 "Could not parse transcription result." = "Could not parse transcription result.";
 "Couldn't Prepare Media" = "Couldn't Prepare Media";
+"Couldn't add %@ to the timeline." = "Couldn't add %@ to the timeline.";
 "Couldn't add marker." = "Couldn't add marker.";
 "Couldn't add the voice note to the marker." = "Couldn't add the voice note to the marker.";
 "Couldn't align %lld clips." = "Couldn't align %lld clips.";
@@ -283,6 +289,7 @@
 "Custom Aspect Ratio" = "Custom Aspect Ratio";
 "Custom…" = "Custom…";
 "Cut" = "Cut";
+"Cut %@ s: %lld words and %lld pauses." = "Cut %@ s: %lld words and %lld pauses.";
 "Cut Out" = "Cut Out";
 "Cut to the beat" = "Cut to the beat";
 "Cutting" = "Cutting";
@@ -341,6 +348,7 @@
 "Download a transcription model in Settings to add voice markers." = "Download a transcription model in Settings to add voice markers.";
 "Download the new version" = "Download the new version";
 "Download the speech model to dictate markers on this Mac." = "Download the speech model to dictate markers on this Mac.";
+"Download the speech model to dictate markers on this PC." = "Download the speech model to dictate markers on this PC.";
 "Download update" = "Download update";
 "Downloaded" = "Downloaded";
 "Downloading %lld%%" = "Downloading %lld%%";
@@ -359,6 +367,7 @@
 "Edge Rounding" = "Edge Rounding";
 "Edge Softness" = "Edge Softness";
 "Edit" = "Edit";
+"Edit Details…" = "Edit Details…";
 "Edit crop on canvas" = "Edit crop on canvas";
 "Editing" = "Editing";
 "Effect" = "Effect";
@@ -410,7 +419,11 @@
 "Font Case" = "Font Case";
 "Footage" = "Footage";
 "For" = "For";
+"For example: B-roll every 10 to 15 seconds, speaker picture-in-picture in the bottom right over screen recordings" = "For example: B-roll every 10 to 15 seconds, speaker picture-in-picture in the bottom right over screen recordings";
+"For example: cut to the graphic, then animate it in; keep graphics off the face; show logos in colour" = "For example: cut to the graphic, then animate it in; keep graphics off the face; show logos in colour";
 "For example: hard cuts within a section, a whip pan into each new section" = "For example: hard cuts within a section, a whip pan into each new section";
+"For example: music under the voice at all times, duck it while speaking, swell it on section changes" = "For example: music under the voice at all times, duck it while speaking, swell it on section changes";
+"For example: three or four words at a time, numbers as digits, captions hold under graphics" = "For example: three or four words at a time, numbers as digits, captions hold under graphics";
 "Format References" = "Format References";
 "Forward" = "Forward";
 "Frame Rate" = "Frame Rate";
@@ -454,7 +467,10 @@
 "Highlights" = "Highlights";
 "Hold" = "Hold";
 "Hold delay" = "Hold delay";
+"How captions should look, read and sit on screen." = "How captions should look, read and sit on screen.";
 "How long to hold M before recording starts. A shorter tap adds a marker without recording." = "How long to hold M before recording starts. A shorter tap adds a marker without recording.";
+"How much motion graphics to use, how they animate and where they sit." = "How much motion graphics to use, how they animate and where they sit.";
+"How music, levels and sound sit under the voice." = "How music, levels and sound sit under the voice.";
 "How you like to move between shots and sections. The AI agent follows these notes and uses these templates for transitions." = "How you like to move between shots and sections. The AI agent follows these notes and uses these templates for transitions.";
 "Hue" = "Hue";
 "Hue Curves" = "Hue Curves";
@@ -570,12 +586,14 @@
 "More" = "More";
 "More skill actions" = "More skill actions";
 "Motion Blur" = "Motion Blur";
+"Motion Graphics" = "Motion Graphics";
 "Motion templates the AI agent should use, and when. It follows these in edits and storyboards." = "Motion templates the AI agent should use, and when. It follows these in edits and storyboards.";
 "Move Clip to New Track" = "Move Clip to New Track";
 "Move playhead inside the clip" = "Move playhead inside the clip";
 "Move to Folder" = "Move to Folder";
 "Multicam" = "Multicam";
 "Multiply" = "Multiply";
+"Music and Audio" = "Music and Audio";
 "My Projects" = "My Projects";
 "Name" = "Name";
 "Needs sign-in" = "Needs sign-in";
@@ -629,6 +647,7 @@
 "Not installed on this Mac." = "Not installed on this Mac.";
 "Not selected" = "Not selected";
 "Not synced — unusable as an angle." = "Not synced — unusable as an angle.";
+"Nothing to cut." = "Nothing to cut.";
 "Notifications" = "Notifications";
 "OK" = "OK";
 "Off" = "Off";
@@ -661,6 +680,7 @@
 "Padding" = "Padding";
 "Part of the recording couldn't be added to the project." = "Part of the recording couldn't be added to the project.";
 "Paste" = "Paste";
+"Paste %@" = "Paste %@";
 "Paste Clip Settings" = "Paste Clip Settings";
 "Paste Settings" = "Paste Settings";
 "Paste a Deepgram API key" = "Paste a Deepgram API key";
@@ -787,9 +807,11 @@
 "Ripple-deletes every silent section; downstream clips close the gaps." = "Ripple-deletes every silent section; downstream clips close the gaps.";
 "Rise" = "Rise";
 "Rotation" = "Rotation";
+"Rough Cut" = "Rough Cut";
 "Rough Cut with AI" = "Rough Cut with AI";
 "Rough cut frames %lld to %lld of this timeline." = "Rough cut frames %lld to %lld of this timeline.";
 "Rough cut this timeline." = "Rough cut this timeline.";
+"Rough cutting…" = "Rough cutting…";
 "Round %lld" = "Round %lld";
 "Roundness" = "Roundness";
 "Rules" = "Rules";
@@ -940,6 +962,9 @@
 "System appearance" = "System appearance";
 "Take a screenshot of the frame in the preview." = "Take a screenshot of the frame in the preview.";
 "Temperature" = "Temperature";
+"Template" = "Template";
+"Template Details" = "Template Details";
+"Template Sounds" = "Template Sounds";
 "Template not changed" = "Template not changed";
 "Templates" = "Templates";
 "Templates could not be loaded." = "Templates could not be loaded.";
@@ -959,6 +984,7 @@
 "The selected camera is not connected." = "The selected camera is not connected.";
 "The selected model refused this request. Revise the prompt and try again." = "The selected model refused this request. Revise the prompt and try again.";
 "The selected projects will be moved to the Trash." = "The selected projects will be moved to the Trash.";
+"The timeline changed during the rough cut. Run it again." = "The timeline changed during the rough cut. Run it again.";
 "The timeline has no transcript yet." = "The timeline has no transcript yet.";
 "The timeline settings changed. Close this sheet and try again." = "The timeline settings changed. Close this sheet and try again.";
 "The words here changed. Remove this direction and mark the passage again." = "The words here changed. Remove this direction and mark the passage again.";
@@ -1059,7 +1085,9 @@
 "What should change?" = "What should change?";
 "What your agent can reach when it edits in Videro." = "What your agent can reach when it edits in Videro.";
 "What's New in v%@" = "What's New in v%@";
+"When to cut away to B-roll, and which layouts and picture-in-picture positions to use." = "When to cut away to B-roll, and which layouts and picture-in-picture positions to use.";
 "When to use it" = "When to use it";
+"When to use it, for example: a stat that should land hard" = "When to use it, for example: a stat that should land hard";
 "White Balance" = "White Balance";
 "Whites" = "Whites";
 "Whole Clip" = "Whole Clip";

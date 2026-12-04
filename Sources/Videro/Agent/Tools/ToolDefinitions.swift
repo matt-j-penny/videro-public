@@ -24,12 +24,12 @@ enum ToolDefinitions {
         SharedToolDefinitions.getMedia,
         AgentTool(
             name: .inspectMedia,
-            description: "Look at a media asset before referencing or editing it. Images: the image plus dimensions and EXIF. Video: sample frames plus a transcription of the audio track. Audio: transcription. Lottie: frames sampled evenly across the animation (over gray), plus framerate and duration — use this to verify a Lottie you wrote looks and moves right. Sampled frames and stills overlay a 0–1 coordinate grid (origin top-left). Overview storyboards do not include the grid. Transcription is sentence-level segments — [text, start, end] tuples, capped at 400 — in source seconds, or project frames when clipId is set. When capped, pass the returned nextStartSeconds as startSeconds for the next page.\n\nLong media: pass overview=true for a one-image storyboard, read the segments, then re-call with startSeconds/endSeconds to zoom — windowed calls only transcribe that span, so they are fast.",
+            description: "Look at a media asset before referencing or editing it. Images: the image plus dimensions and EXIF. Video: sample frames plus a transcription of the audio track. Audio: transcription. Lottie: frames sampled evenly across the animation (over gray), plus framerate and duration — use this to verify a Lottie you wrote looks and moves right. HTML template: frames sampled across the page plus its canvas, length and sounds; with clipId it shows that clip's own edited page. Sampled frames and stills overlay a 0–1 coordinate grid (origin top-left). Overview storyboards do not include the grid. Transcription is sentence-level segments — [text, start, end] tuples, capped at 400 — in source seconds, or project frames when clipId is set. When capped, pass the returned nextStartSeconds as startSeconds for the next page. Screen recordings made in Videro also list `clicks` in the window: each mouse click's source seconds, its x and y on the same 0–1 grid, and its button. Use them to decide when and where to zoom.\n\nLong media: pass overview=true for a one-image storyboard, read the segments, then re-call with startSeconds/endSeconds to zoom — windowed calls only transcribe that span, so they are fast.",
             inputSchema: objectSchema(
                 properties: [
                     "mediaRef": ["type": "string", "description": "Asset ID from get_media."],
                     "clipId": ["type": "string", "description": "Optional. A clip referencing this mediaRef; transcript times come back as project frames for that clip (out-of-range entries dropped)."],
-                    "maxFrames": ["type": "integer", "description": "Video and Lottie. Sample frame count (default 6, max 12)."],
+                    "maxFrames": ["type": "integer", "description": "Video, Lottie and template. Sample frame count (default 6, max 12)."],
                     "startSeconds": ["type": "number", "description": "Video/audio. Source-time window start; scopes frames and transcription."],
                     "endSeconds": ["type": "number", "description": "Video/audio. Window end (default: asset duration)."],
                     "wordTimestamps": ["type": "boolean", "description": "Video/audio. Add word-level [text, start, end] tuples (capped at 10000 — most clips return all words at once; narrow with startSeconds/endSeconds only for very long media). Use for word-boundary edits like filler-word removal."],
@@ -311,6 +311,11 @@ enum ToolDefinitions {
             as templates). Follow the notes for every cut and section change, and use a transition template \
             where its whenToUse fits.
 
+            captions, motionGraphics, musicAndAudio and brollAndLayouts are free-form notes. Follow captions \
+            whenever you add or restyle captions, motionGraphics whenever you plan, storyboard or build \
+            graphics, musicAndAudio for music, levels and sound, and brollAndLayouts for cutaways, layouts \
+            and picture-in-picture. An empty note means the profile is silent there.
+
             Read the profile before editing whenever the user names one ("edit this with my Shorts profile", \
             "create a video with the Tutorial profile") or asks for their usual style, and follow it for every \
             decision it covers. Where the profile is silent, use your judgement. Works \
@@ -321,6 +326,77 @@ enum ToolDefinitions {
                     "action": ["type": "string", "enum": ["list", "get"], "description": "list (default without profile) or get."],
                     "profile": ["type": "string", "description": "Profile name or id for get. Omit for the active profile."],
                 ]
+            )
+        ),
+        AgentTool(
+            name: .manageTemplates,
+            description: """
+            The motion template library: the templates that come with Videro and the user's own. action='list' \
+            (default) returns each template's id, name, description (when to use it), canvas width and height, \
+            htmlPath (its source page) and mine (true for the user's own); filter with query (matches name and \
+            description) and mine=true.
+
+            action='save' adds a new template to the user's own library, so it shows in the Templates tab and can \
+            be added to a profile. Use it when the user asks you to create, make or save a template, or to keep a \
+            graphic you built for reuse. Pass path (an absolute HTML file, or a folder holding index.html and its \
+            assets) or html (the page itself, with no local assets), plus name and description. The page must be a \
+            HyperFrames composition whose root sets data-width and data-height; read a bundled template's \
+            htmlPath first and follow its structure. Write description as when to use it, so it can be picked later.
+
+            action='update' renames one of the user's own templates or rewrites its description (id plus name \
+            and/or description); bundled templates can't be changed. Library changes are app-wide and not undoable. \
+            Works with no project open. To put a template on the timeline use add_template.
+            """,
+            inputSchema: objectSchema(
+                properties: [
+                    "action": ["type": "string", "enum": ["list", "save", "update"], "description": "list (default), save or update."],
+                    "query": ["type": "string", "description": "list: only templates whose name or description contains this."],
+                    "mine": ["type": "boolean", "description": "list: only the user's own templates."],
+                    "path": ["type": "string", "description": "save: absolute path to an HTML file, or a folder with index.html and its assets."],
+                    "html": ["type": "string", "description": "save: the template page itself, instead of path."],
+                    "name": ["type": "string", "description": "save: required. update: the new name."],
+                    "description": ["type": "string", "description": "save and update: when to use the template."],
+                    "id": ["type": "string", "description": "update: the template's id from list."],
+                ]
+            )
+        ),
+        AgentTool(
+            name: .addTemplate,
+            description: """
+            Puts a motion template from the library on the timeline as a template clip: Videro renders its HTML \
+            page in the background to a transparent video and places the page's sound effects (its <audio> \
+            elements) as audio clips linked to it. Use it for titles, lower thirds, callouts and other graphics \
+            a template covers, instead of building them from text clips. Pass templateId from manage_templates \
+            list. To change the words, colours or timing, read the template's htmlPath, edit a copy and pass it \
+            as html; keep its structure and asset paths so its fonts, images and sounds still load. The clip goes \
+            on the top video track at startFrame (default the playhead), or on a new track above when the top one \
+            is taken, and lasts the page's data-duration. One undo step. Returns the clip id and its sound clip ids.
+            """,
+            inputSchema: objectSchema(
+                properties: [
+                    "templateId": ["type": "string", "description": "The template's id from manage_templates list."],
+                    "html": ["type": "string", "description": "Optional. An edited copy of the template's page to place instead of the original."],
+                    "startFrame": ["type": "integer", "minimum": 0, "description": "Optional. Timeline frame to start at; defaults to the playhead."],
+                ],
+                required: ["templateId"]
+            )
+        ),
+        AgentTool(
+            name: .editTemplate,
+            description: """
+            Reads or rewrites the HTML page a template clip plays. With only clipId it returns the page. With \
+            html it gives that clip its own page (other clips of the same template are untouched), renders it \
+            again, and places the new page's sound effects in place of the old ones. Use it to change a placed \
+            template's text, colours or timing: read the page, change only what was asked, and pass it back \
+            whole. One undo step; status=unchanged when the page is the same. Trim or move the clip with the \
+            usual clip tools; inspect_media with its mediaRef and clipId shows rendered frames.
+            """,
+            inputSchema: objectSchema(
+                properties: [
+                    "clipId": ["type": "string", "description": "The template clip's id."],
+                    "html": ["type": "string", "description": "Optional. The clip's new page, whole."],
+                ],
+                required: ["clipId"]
             )
         ),
         AgentTool(
@@ -436,7 +512,7 @@ enum ToolDefinitions {
     /// MCP server only
     static let manageProject = AgentTool(
         name: .manageProject,
-        description: "List, open, create, or close Videro projects for this MCP session. Set `action` to: `list` for known projects plus session-active and visible state; `open` with a name, id from list, or .videro path; `create` with an optional name and initial fps/aspectRatio/quality; or `close` to save and close the session project, optionally targeting another open project by name/id/path. Opening or creating changes only this session's target. Closing always completes a final save first. This tool never deletes projects or files.",
+        description: "List, open, create, or close Videro projects for this MCP session. Set `action` to: `list` for known projects plus session-active and visible state; `open` with a name, id from list, or .videro path; `create` with an optional name and initial fps/aspectRatio/quality; or `close` to save and close the session project, optionally targeting another open project by name/id/path. Opening or creating changes only this session's target and loads the project in the background, without showing a window or changing the project the user is looking at; the session edits it whichever project is in front. Closing always completes a final save first. This tool never deletes projects or files.",
         inputSchema: objectSchema(
             properties: [
                 "action": ["type": "string", "enum": ["list", "open", "create", "close"], "description": "Project operation."],

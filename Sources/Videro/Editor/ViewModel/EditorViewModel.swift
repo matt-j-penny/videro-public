@@ -126,6 +126,7 @@ final class EditorViewModel {
     var pendingSwapClipId: String?
     @ObservationIgnored var pendingSwapTargetClipIds: [String] = []
     var clipClipboard: [ClipClipboardEntry] = []
+    var copiedProperty: CopiedProperty?
     var zoomScale: Double = Defaults.pixelsPerFrame
     var canvasZoom: CGFloat = 1.0 {
         didSet {
@@ -272,6 +273,8 @@ final class EditorViewModel {
     @ObservationIgnored var mediaImportTail: Task<MediaImportSummary, Error>?
     @ObservationIgnored var mediaImportSequence: Int = 0
     @ObservationIgnored var frameCaptureTask: Task<Void, Never>?
+    @ObservationIgnored var roughCutTask: Task<Void, Never>?
+    var isRoughCutting = false
     @ObservationIgnored private(set) lazy var screenRecording = ScreenRecordingController(editor: self)
     @ObservationIgnored var transitionSeedTask: Task<Void, Never>?
     @ObservationIgnored var pendingManifestMetadataUpdates: [String: MediaAsset] = [:]
@@ -312,8 +315,18 @@ final class EditorViewModel {
         mediaVisualCache.onDeadAirCacheInvalidated = { [weak self] in
             self?.deadAirMaskCache.reset()
         }
-        undo.onActionCommitted = { [weak self] in
+        undo.onActionWillBegin = { [weak self] in
+            self?.recordHistory(.change)
+        }
+        undo.onActionCommitted = { [weak self] action in
             self?.captureCommittedEdit()
+            self?.recordHistory(.edit, action: action)
+        }
+        undo.onUndo = { [weak self] action in
+            self?.recordHistory(.undo, action: action)
+        }
+        undo.onRedo = { [weak self] action in
+            self?.recordHistory(.redo, action: action)
         }
 
         // Re-check media presence when the app regains focus: a user may have
@@ -346,6 +359,7 @@ final class EditorViewModel {
     // MARK: - Document bridge
 
     @ObservationIgnored let undo = EditorUndo()
+    @ObservationIgnored let history = EditHistory()
     @ObservationIgnored let projectPackageCoordinator = ProjectPackageCoordinator()
     @ObservationIgnored var onProjectCheckpointRequired: (() -> Void)?
     @ObservationIgnored var onCancelTimelineDrag: (() -> Void)?
@@ -374,6 +388,7 @@ final class EditorViewModel {
 
     func refreshProjectId() {
         projectId = projectURL.flatMap { ProjectRegistry.shared.id(for: $0)?.uuidString }
+        if history.isRequested { startHistory() }
     }
 
     func analyticsSnapshot() -> [String: Any] {
