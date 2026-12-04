@@ -5,10 +5,30 @@ final class EditorUndo {
     private weak var manager: UndoManager?
     private var transactionActive = false
     private var transactionGroupOpened = false
-    var onActionCommitted: (() -> Void)?
+    var onActionWillBegin: (() -> Void)?
+    var onActionCommitted: ((String) -> Void)?
+    var onUndo: ((String) -> Void)?
+    var onRedo: ((String) -> Void)?
+    private var observers: [NSObjectProtocol] = []
 
     func attach(_ manager: UndoManager?) {
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers = []
         self.manager = manager
+        guard let manager else { return }
+        observe(.NSUndoManagerWillUndoChange, manager) { $0.onActionWillBegin?() }
+        observe(.NSUndoManagerWillRedoChange, manager) { $0.onActionWillBegin?() }
+        observe(.NSUndoManagerDidUndoChange, manager) { $0.onUndo?($0.manager?.redoActionName ?? "") }
+        observe(.NSUndoManagerDidRedoChange, manager) { $0.onRedo?($0.manager?.undoActionName ?? "") }
+    }
+
+    /// Undo notifications post synchronously on the main thread, inside whatever tool call triggered them.
+    private func observe(_ name: Notification.Name, _ manager: UndoManager, _ body: @escaping @MainActor @Sendable (EditorUndo) -> Void) {
+        observers.append(NotificationCenter.default.addObserver(forName: name, object: manager, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated {
+                if let self { body(self) }
+            }
+        })
     }
 
     func perform<T>(_ actionName: String, _ work: () throws -> T) rethrows -> T {
@@ -16,6 +36,7 @@ final class EditorUndo {
             return try work()
         }
         guard !transactionActive else { return try work() }
+        onActionWillBegin?()
 
         let initialGroupingLevel = manager.groupingLevel
         // Prevent Foundation from wrapping an explicit editor transaction in an event group.
@@ -30,7 +51,7 @@ final class EditorUndo {
             if groupOpened {
                 manager.setActionName(actionName)
                 manager.endUndoGrouping()
-                onActionCommitted?()
+                onActionCommitted?(actionName)
             }
             if restoresEventGrouping { manager.groupsByEvent = true }
             assert(manager.groupingLevel == initialGroupingLevel)

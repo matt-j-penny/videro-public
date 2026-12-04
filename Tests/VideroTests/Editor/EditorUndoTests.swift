@@ -86,7 +86,7 @@ struct EditorUndoTests {
         let (undo, manager, counter) = harness()
         var committedActionCount = 0
         var origin: Analytics.Origin?
-        undo.onActionCommitted = {
+        undo.onActionCommitted = { _ in
             committedActionCount += 1
             origin = Analytics.origin
         }
@@ -108,7 +108,7 @@ struct EditorUndoTests {
         let (undo, manager, counter) = harness()
         setCounter(1, actionName: "Set Counter", counter: counter, undo: undo)
         var committedActionCount = 0
-        undo.onActionCommitted = { committedActionCount += 1 }
+        undo.onActionCommitted = { _ in committedActionCount += 1 }
 
         manager.undo()
         manager.redo()
