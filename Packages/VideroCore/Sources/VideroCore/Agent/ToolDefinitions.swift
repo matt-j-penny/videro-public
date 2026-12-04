@@ -66,8 +66,11 @@ public enum ToolName: String, CaseIterable, Sendable {
     case inspectColor = "inspect_color"
     case denoiseAudio = "denoise_audio"
 
-    // Profiles
+    // Profiles and templates
     case editingProfiles = "editing_profiles"
+    case manageTemplates = "manage_templates"
+    case addTemplate = "add_template"
+    case editTemplate = "edit_template"
 
     // Storyboard
     case writeStoryboard = "write_storyboard"

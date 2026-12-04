@@ -521,6 +521,7 @@ enum AppTheme {
         static let previewLongSide: CGFloat = 420
         static let pickerSize = CGSize(width: 600, height: 520)
         static let pickerTileMinWidth: CGFloat = 170
+        static let detailsSheetWidth: CGFloat = 380
     }
 
     enum GenerationPanel {
@@ -640,7 +641,7 @@ extension ClipType {
         case .audio: AppTheme.TrackColor.audio
         case .image: AppTheme.TrackColor.image
         case .text: AppTheme.TrackColor.text
-        case .lottie: AppTheme.TrackColor.lottie
+        case .lottie, .template: AppTheme.TrackColor.lottie
         case .sequence: AppTheme.TrackColor.sequence
         case .subtitle: AppTheme.TrackColor.text
         }

@@ -795,8 +795,8 @@ public struct Engine {
     /// The library entry for a probed file, referencing it where it is, or why it can't be imported.
     static func libraryEntry(for item: ImportItem, projectURL: URL) -> LibraryImport {
         let url = URL(fileURLWithPath: item.path).standardizedFileURL
-        // ponytail: Lottie import needs its own parser; video, image, audio and subtitles only for now.
-        guard let type = ClipType(fileExtension: url.pathExtension.lowercased()), type != .lottie else {
+        // ponytail: Lottie and HTML templates need their own renderers; video, image, audio and subtitles only for now.
+        guard let type = ClipType(fileExtension: url.pathExtension.lowercased()), type != .lottie, type != .template else {
             return .skipped(.unsupportedType)
         }
         guard FileManager.default.fileExists(atPath: url.path) else { return .skipped(.missing) }

@@ -360,7 +360,7 @@ public enum FCPXMLDocument {
                         return titleNode(for: item)
                     case .audio, .video, .image, .sequence:
                         return assetClipNode(for: item)
-                    case .lottie, .subtitle:
+                    case .lottie, .template, .subtitle:
                         return nil
                     }
                 }
@@ -654,7 +654,7 @@ public enum FCPXMLDocument {
 
             for item in clips {
                 let clip = item.clip
-                guard clip.mediaType != .text, clip.mediaType != .lottie,
+                guard clip.mediaType != .text, clip.mediaType != .lottie, clip.mediaType != .template,
                       let entry = media.entry(for: clip.mediaRef),
                       let url = media.resolveURL(for: clip.mediaRef) else { continue }
 
@@ -799,7 +799,7 @@ public enum FCPXMLDocument {
             switch clip.mediaType {
             case .text:
                 return clip.textContent?.isEmpty == false
-            case .lottie, .sequence, .subtitle:
+            case .lottie, .template, .sequence, .subtitle:
                 return false
             case .audio, .video, .image:
                 return media.resolveURL(for: clip.mediaRef) != nil

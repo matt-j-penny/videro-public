@@ -270,6 +270,9 @@ public struct Clip: Codable, Sendable, Equatable, Identifiable {
     /// Speed ramp: how the speed varies along the clip around its average, `speed`. nil = constant.
     public var speedCurve: SpeedCurve?
 
+    /// Template clips only: this clip's own edited page; nil plays the media asset's page.
+    public var templatePage: String?
+
     public init(
         id: String = UUID().uuidString,
         mediaRef: String,
@@ -308,7 +311,8 @@ public struct Clip: Codable, Sendable, Equatable, Identifiable {
         effects: [Effect]? = nil,
         blendMode: BlendMode? = nil,
         masks: [ClipMask]? = nil,
-        speedCurve: SpeedCurve? = nil
+        speedCurve: SpeedCurve? = nil,
+        templatePage: String? = nil
     ) {
         self.id = id
         self.mediaRef = mediaRef
@@ -348,6 +352,7 @@ public struct Clip: Codable, Sendable, Equatable, Identifiable {
         self.blendMode = blendMode
         self.masks = masks
         self.speedCurve = speedCurve
+        self.templatePage = templatePage
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -358,7 +363,7 @@ public struct Clip: Codable, Sendable, Equatable, Identifiable {
         case linkGroupId, captionGroupId, multicamGroupId, textContent, textStyle, textAnimation, wordTimings, wordStyles
         case textFillMode
         case opacityTrack, positionTrack, scaleTrack, rotationTrack, cropTrack, volumeTrack
-        case effects, blendMode, masks, speedCurve
+        case effects, blendMode, masks, speedCurve, templatePage
     }
 
     /// Frame where this clip ends on the timeline
@@ -696,7 +701,8 @@ extension Clip {
             effects: try? c.decode([Effect].self, forKey: .effects),
             blendMode: try? c.decode(BlendMode.self, forKey: .blendMode),
             masks: try? c.decode([ClipMask].self, forKey: .masks),
-            speedCurve: try? c.decode(SpeedCurve.self, forKey: .speedCurve)
+            speedCurve: try? c.decode(SpeedCurve.self, forKey: .speedCurve),
+            templatePage: try? c.decode(String.self, forKey: .templatePage)
         )
     }
 }

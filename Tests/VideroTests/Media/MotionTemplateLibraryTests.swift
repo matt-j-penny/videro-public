@@ -89,12 +89,22 @@ struct MotionTemplateLibraryTests {
         #expect(FileManager.default.fileExists(atPath: source.path))
     }
 
-    @Test(arguments: [
-        (#"<div data-width="720" data-height="1280">"#, 720, 1280),
-        (#"<div data-width="0">"#, 1920, 1080),
-        ("<div>", 1920, 1080),
-    ])
-    func canvasSizeComesFromTheComposition(html: String, width: Int, height: Int) {
-        #expect(UserTemplateStore.canvasSize(of: html) == .init(width: width, height: height))
+    @Test func savedTemplatesKeepTheirNameAndWhenToUseThem() async throws {
+        let workspace = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        let source = workspace.appendingPathComponent("index.html")
+        try Data(#"<div data-width="1080" data-height="1920"></div>"#.utf8).write(to: source)
+        let store = UserTemplateStore(root: workspace.appendingPathComponent("Library"))
+
+        let (template, _) = try await store.importTemplate(from: source, name: "Stat Punch", description: "A number that should land hard")
+        #expect(template.name == "Stat Punch" && template.description == "A number that should land hard")
+        #expect(template.technical == .init(width: 1080, height: 1920))
+
+        let updated = try await store.updateDetails(id: template.id, name: "Big Stat", description: "Any key number")
+        #expect(updated.templates.map(\.name) == ["Big Stat"])
+        #expect(try await store.templates().templates.first?.description == "Any key number")
+        await #expect(throws: UserTemplateStore.ImportError.missing) {
+            try await store.updateDetails(id: "user-gone", name: "x", description: "")
+        }
     }
 }

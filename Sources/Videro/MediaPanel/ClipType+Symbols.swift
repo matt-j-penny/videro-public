@@ -6,6 +6,7 @@ extension ClipType {
         case .image: "photo"
         case .text: "textformat"
         case .lottie: "sparkles"
+        case .template: "rectangle.stack.badge.play"
         case .sequence: "film.stack"
         case .subtitle: "captions.bubble"
         }

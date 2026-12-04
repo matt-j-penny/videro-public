@@ -26,7 +26,7 @@ enum ExportTimelineAnalyticsSnapshot {
             let assetId = nested || clip.mediaType == .text ? nil : assetId(for: clip.mediaRef, fallbackType: clip.sourceClipType)
             if assetId != nil {
                 switch clip.mediaType {
-                case .video, .image, .lottie: visualClipCount += 1
+                case .video, .image, .lottie, .template: visualClipCount += 1
                 case .audio: audioClipCount += 1
                 case .text, .sequence, .subtitle: break
                 }

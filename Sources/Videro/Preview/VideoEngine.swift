@@ -179,6 +179,18 @@ final class VideoEngine {
             }
             return
         }
+        if asset.type == .template {
+            let url = asset.url, ref = asset.id
+            let startFrame = editor?.sourcePlayheadFrame ?? 0
+            Task { @MainActor [weak self] in
+                guard let html = try? await TemplatePageFile.read(url),
+                      let mov = try? await TemplateVideoGenerator.video(page: html, fileURL: url) else { return }
+                guard let self, case .mediaAsset(let activeId, _, _) = self.editor?.activePreviewTab, activeId == ref else { return }
+                self.replacePlayerItem(AVPlayerItem(url: mov), reason: "previewTemplate")
+                self.seek(to: startFrame, mode: .exact)
+            }
+            return
+        }
         if asset.type == .video {
             loadSourcePreview(id: asset.id, url: asset.url)
             return

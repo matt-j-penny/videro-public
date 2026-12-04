@@ -4,6 +4,8 @@ public enum ClipType: String, Codable, Sendable, CaseIterable {
     case image
     case text
     case lottie
+    /// A HyperFrames HTML motion template, rendered to a transparent video.
+    case template
     case sequence
     case subtitle
 
@@ -14,6 +16,7 @@ public enum ClipType: String, Codable, Sendable, CaseIterable {
         case .image: "Image"
         case .text: "Text"
         case .lottie: "Lottie"
+        case .template: "Template"
         case .sequence: "Video"
         case .subtitle: "Subtitle"
         }
@@ -35,6 +38,7 @@ public enum ClipType: String, Codable, Sendable, CaseIterable {
         case "mp3", "wav", "aac", "m4a", "aiff", "aif", "aifc", "caf", "flac": self = .audio
         case "png", "jpg", "jpeg", "tiff", "heic", "webp": self = .image
         case "json", "lottie": self = .lottie
+        case "html", "htm": self = .template
         case "srt", "vtt": self = .subtitle
         default: return nil
         }

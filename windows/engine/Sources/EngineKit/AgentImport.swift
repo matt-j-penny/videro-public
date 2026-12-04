@@ -77,5 +77,8 @@ extension Engine {
         if type == .lottie {
             throw ToolError("import_media: Lottie files can't be imported in Videro for Windows yet.")
         }
+        if type == .template {
+            throw ToolError("import_media: HTML templates can't be imported in Videro for Windows yet.")
+        }
     }
 }

@@ -137,11 +137,20 @@ final class MotionTemplateCatalog {
     }
 
     /// Copies an HTML file, or a folder holding one, into the user's own templates.
-    func importTemplate(from source: URL) async throws -> MotionTemplate {
+    func importTemplate(from source: URL, name: String? = nil, description: String = "") async throws -> MotionTemplate {
         try await load()
-        let result = try await userStore.importTemplate(from: source)
+        let result = try await userStore.importTemplate(from: source, name: name, description: description)
         apply(result.list)
         return result.template
+    }
+
+    /// Renames one of the user's own templates and sets when it should be used.
+    func updateUserTemplate(id: String, name: String, description: String) async throws -> MotionTemplate {
+        try await load()
+        let list = try await userStore.updateDetails(id: id, name: name, description: description)
+        apply(list)
+        guard let template = list.templates.first(where: { $0.id == id }) else { throw UserTemplateStore.ImportError.missing }
+        return template
     }
 
     /// Deletes Videro's copy of one of the user's own templates; the file they imported from is untouched.
@@ -168,11 +177,13 @@ actor UserTemplateStore {
     enum ImportError: LocalizedError {
         case notHTML
         case noEntryPage
+        case missing
 
         var errorDescription: String? {
             switch self {
             case .notHTML: "Choose an HTML file or a folder that holds one."
             case .noEntryPage: "This folder needs an index.html, or exactly one HTML file."
+            case .missing: "This template is no longer in your library."
             }
         }
     }
@@ -192,7 +203,7 @@ actor UserTemplateStore {
         List(templates: try readCatalog(), revision: revision)
     }
 
-    func importTemplate(from source: URL) throws -> (template: MotionTemplate, list: List) {
+    func importTemplate(from source: URL, name: String? = nil, description: String = "") throws -> (template: MotionTemplate, list: List) {
         let fileManager = FileManager.default
         let isFolder = try source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
         let entry = try isFolder ? entryPage(in: source) : source
@@ -209,13 +220,13 @@ actor UserTemplateStore {
             try fileManager.copyItem(at: source, to: staging.appendingPathComponent(source.lastPathComponent))
         }
 
-        let html = try String(contentsOf: staging.appendingPathComponent(entry.lastPathComponent), encoding: .utf8)
+        let page = TemplatePage(html: try String(contentsOf: staging.appendingPathComponent(entry.lastPathComponent), encoding: .utf8))
         let template = MotionTemplate(
             id: id,
-            name: (isFolder ? source : entry).deletingPathExtension().lastPathComponent,
+            name: name ?? (isFolder ? source : entry).deletingPathExtension().lastPathComponent,
             path: "\(id)/\(entry.lastPathComponent)",
-            description: String(),
-            technical: Self.canvasSize(of: html)
+            description: description,
+            technical: MotionTemplate.Technical(width: page.width, height: page.height)
         )
         let destination = root.appendingPathComponent(id, isDirectory: true)
         try fileManager.moveItem(at: staging, to: destination)
@@ -227,6 +238,18 @@ actor UserTemplateStore {
         }
         revision += 1
         return (template, List(templates: try readCatalog(), revision: revision))
+    }
+
+    func updateDetails(id: String, name: String, description: String) throws -> List {
+        var templates = try readCatalog()
+        guard let index = templates.firstIndex(where: { $0.id == id }) else { throw ImportError.missing }
+        let current = templates[index]
+        templates[index] = MotionTemplate(
+            id: current.id, name: name, path: current.path, description: description, technical: current.technical
+        )
+        try writeCatalog(templates)
+        revision += 1
+        return List(templates: templates, revision: revision)
     }
 
     func remove(id: String) throws -> List {
@@ -261,12 +284,5 @@ actor UserTemplateStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(templates).write(to: catalogURL, options: .atomic)
-    }
-
-    /// The composition's data-width and data-height, or 1920×1080 when the page doesn't say.
-    static func canvasSize(of html: String) -> MotionTemplate.Technical {
-        let width = html.firstMatch(of: /data-width="(\d+)"/).flatMap { Int($0.1) }.flatMap { $0 > 0 ? $0 : nil }
-        let height = html.firstMatch(of: /data-height="(\d+)"/).flatMap { Int($0.1) }.flatMap { $0 > 0 ? $0 : nil }
-        return MotionTemplate.Technical(width: width ?? 1920, height: height ?? 1080)
     }
 }

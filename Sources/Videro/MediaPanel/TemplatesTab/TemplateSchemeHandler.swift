@@ -8,14 +8,27 @@ import WebKit
 final class TemplateSchemeHandler: NSObject, WKURLSchemeHandler {
     static let scheme = "videro-template"
     private let root: URL
+    /// Served in place of the file at this address, so an edited page keeps its folder's scripts and assets.
+    private let pageOverride: (url: URL, html: Data)?
     private var stopped = Set<ObjectIdentifier>()
 
     init(root: URL) {
         self.root = root.standardizedFileURL
+        pageOverride = nil
+    }
+
+    init(root: URL, page: URL, html: String) {
+        let root = root.standardizedFileURL
+        self.root = root
+        pageOverride = Self.address(of: page, in: root).map { ($0, Data(html.utf8)) }
     }
 
     /// The page's address inside its folder, or nil when it sits outside the folder.
     func url(for page: URL) -> URL? {
+        Self.address(of: page, in: root)
+    }
+
+    private static func address(of page: URL, in root: URL) -> URL? {
         let path = page.standardizedFileURL.path
         guard path.hasPrefix(root.path + "/") else { return nil }
         var components = URLComponents()
@@ -26,6 +39,15 @@ final class TemplateSchemeHandler: NSObject, WKURLSchemeHandler {
     }
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
+        if let pageOverride, let url = task.request.url, url.path == pageOverride.url.path,
+           let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
+               "Content-Type": "text/html; charset=utf-8", "Content-Length": String(pageOverride.html.count),
+           ]) {
+            task.didReceive(response)
+            task.didReceive(pageOverride.html)
+            task.didFinish()
+            return
+        }
         guard let url = task.request.url, let file = file(for: url) else {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return

@@ -61,6 +61,7 @@ extension ToolExecutor {
         case .video: return try await readVideo(editor: editor, asset: asset, args: args, mapping: mapping, preferredLocale: preferredLocale)
         case .audio: return try await readAudio(editor: editor, asset: asset, args: args, mapping: mapping, preferredLocale: preferredLocale)
         case .lottie: return try await readLottie(asset: asset, args: args)
+        case .template: return try await readTemplate(asset: asset, args: args, clip: mapping?.clip)
         case .subtitle: return try await readSubtitle(asset: asset)
         case .text: throw ToolError("Text clips are not stored as media assets.")
         case .sequence: throw ToolError("Sequences are timelines, not media assets. Use get_timeline.")
@@ -142,6 +143,9 @@ extension ToolExecutor {
         var meta = Self.baseMeta(for: asset)
         meta["hasAudio"] = asset.hasAudio
         if let range { meta["timeRange"] = [range.lowerBound, range.upperBound] }
+        if let clicks = asset.clicks, !clicks.isEmpty {
+            meta["clicks"] = RecordedClick.agentObjects(clicks, in: windowStart...windowEnd)
+        }
 
         // Frames/overview and transcription touch independent subsystems — run them concurrently
         let url = asset.url
@@ -251,6 +255,39 @@ extension ToolExecutor {
             Self.compositeJPEG(frame.image).map { .image(base64: $0.base64EncodedString(), mediaType: "image/jpeg") }
         }
         guard !imageBlocks.isEmpty else { throw ToolError("Failed to encode Lottie frames") }
+        guard let metaJSON = agentJSONString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
+            throw ToolError("Failed to encode metadata")
+        }
+        return ToolResult(content: imageBlocks + [.text(metaJSON)], isError: false)
+    }
+
+    private func readTemplate(asset: MediaAsset, args: [String: Any], clip: Clip?) async throws -> ToolResult {
+        let html: String
+        if let edited = clip?.templatePage { html = edited } else { html = try await TemplatePageFile.read(asset.url) }
+        let page = TemplatePage(html: html)
+        let count = max(1, min(args.int("maxFrames") ?? Self.defaultReadVideoFrames, Self.readVideoMaxFrames))
+        let times = (0..<count).map { page.durationSeconds * (Double($0) + 0.5) / Double(count) }
+        let frames = try await TemplateVideoGenerator.frames(page: html, fileURL: asset.url, at: times)
+
+        var meta = Self.baseMeta(for: asset)
+        meta["durationSeconds"] = page.durationSeconds
+        meta["fps"] = page.fps
+        meta["width"] = page.width
+        meta["height"] = page.height
+        if let id = page.templateId { meta["templateId"] = id }
+        meta["sounds"] = page.sounds.map { sound -> [String: Any] in
+            var entry: [String: Any] = ["source": sound.source, "startSeconds": sound.startSeconds, "volume": sound.volume]
+            if let duration = sound.durationSeconds { entry["durationSeconds"] = duration }
+            return entry
+        }
+        meta["sampledSeconds"] = times
+        meta["coordinateGrid"] = InspectFrameOverlay.metadataNote
+        meta["note"] = "HTML template frames sampled evenly across the page; transparent areas composited over gray. Read or change the page with edit_template."
+
+        let imageBlocks: [ToolResult.Block] = frames.compactMap { frame in
+            Self.compositeJPEG(frame).map { .image(base64: $0.base64EncodedString(), mediaType: "image/jpeg") }
+        }
+        guard !imageBlocks.isEmpty else { throw ToolError("Failed to render frames from \(asset.name)") }
         guard let metaJSON = agentJSONString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
             throw ToolError("Failed to encode metadata")
         }

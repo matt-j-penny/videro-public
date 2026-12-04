@@ -23,6 +23,7 @@ final class MediaAsset: Identifiable {
     var sourceFPS: Double?
     var hasAudio: Bool = false
     var importInput: MediaImportInput?
+    var clicks: [RecordedClick]?
     var generationStatus: GenerationStatus = .none
     var folderId: String?
     private var thumbnailMaxPixelSize = 0
@@ -102,6 +103,7 @@ final class MediaAsset: Identifiable {
         self.hasAudio = entry.hasAudio ?? false
         self.folderId = entry.folderId
         self.importInput = entry.importInput
+        self.clicks = entry.clicks
         self.generationStatus = GenerationStatus(serialized: entry.generationStatus)
     }
 
@@ -120,6 +122,7 @@ final class MediaAsset: Identifiable {
             hasAudio: hasAudio, folderId: folderId,
             generationStatus: generationStatus.manifestValue,
             importInput: importInput,
+            clicks: clicks
         )
     }
 
@@ -127,7 +130,7 @@ final class MediaAsset: Identifiable {
         switch type {
         case .image:
             await loadImageThumbnail(maxPixelSize: ImageEncoder.libraryThumbnailMaxPixelSize)
-        case .video, .lottie:
+        case .video, .lottie, .template:
             guard thumbnail == nil, await acquireThumbnailPermit() else { return }
             defer { releaseThumbnailPermit() }
             guard thumbnail == nil, !Task.isCancelled else { return }
@@ -191,6 +194,20 @@ final class MediaAsset: Identifiable {
             return true
         }
 
+        if type == .template {
+            let pageURL = url
+            guard let html = try? await TemplatePageFile.read(pageURL), !Task.isCancelled, url == pageURL else { return false }
+            let page = TemplatePage(html: html)
+            duration = page.durationSeconds
+            sourceWidth = page.width
+            sourceHeight = page.height
+            sourceFPS = Double(page.fps)
+            if includeThumbnail, let image = await Self.templateThumbnail(page, fileURL: pageURL), url == pageURL {
+                thumbnail = NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
+            }
+            return true
+        }
+
         if type == .subtitle {
             let subtitleURL = url
             guard let cues = try? await SubtitleFileParser.parseFile(at: subtitleURL),
@@ -247,6 +264,22 @@ final class MediaAsset: Identifiable {
             return (try? await avAsset.loadTracks(withMediaType: .audio).first) != nil
         }
         return true
+    }
+
+    /// The library template's own thumbnail, or a frame from the middle of the page.
+    private static func templateThumbnail(_ page: TemplatePage, fileURL: URL) async -> CGImage? {
+        if let id = page.templateId,
+           let library = try? await MotionTemplateCatalog.shared.load(),
+           let template = library.template(id: id),
+           let image = await MotionTemplateLibrary.thumbnail(at: library.thumbnailURL(for: template)) {
+            return image
+        }
+        do {
+            return try await TemplateVideoGenerator.frames(page: page.html, fileURL: fileURL, at: [page.durationSeconds / 2]).first
+        } catch {
+            Log.preview.warning("template thumbnail failed file=\(fileURL.lastPathComponent): \(Log.detail(error))")
+            return nil
+        }
     }
 
     private func loadImageThumbnail(maxPixelSize: Int) async {

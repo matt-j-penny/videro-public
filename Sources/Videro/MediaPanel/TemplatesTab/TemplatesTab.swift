@@ -10,6 +10,7 @@ struct TemplatesTab: View {
     @State private var errorMessage: String?
     @State private var query = ""
     @State private var previewedID: MotionTemplate.ID?
+    @State private var editedTemplate: MotionTemplate?
     @FocusState private var searchFocused: Bool
 
     private let columns = [
@@ -48,6 +49,11 @@ struct TemplatesTab: View {
         }
         .padding(.top, AppTheme.Spacing.md)
         .task { await catalog.loadForDisplay() }
+        .sheet(item: $editedTemplate) { template in
+            TemplateDetailsSheet(template: template) { name, description in
+                updateUserTemplate(template, name: name, description: description)
+            }
+        }
         .alert(
             L10n.string("Template not changed"),
             isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
@@ -71,12 +77,33 @@ struct TemplatesTab: View {
         }
     }
 
+    private func updateUserTemplate(_ template: MotionTemplate, name: String, description: String) {
+        Task {
+            do {
+                _ = try await catalog.updateUserTemplate(id: template.id, name: name, description: description)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
     private func removeUserTemplate(_ template: MotionTemplate) {
         Task {
             do {
                 try await catalog.removeUserTemplate(id: template.id)
             } catch {
                 errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func addToTimeline(_ template: MotionTemplate) {
+        Task {
+            do {
+                try await editor.addTemplate(template)
+            } catch {
+                Log.editor.error("add template failed id=\(template.id): \(Log.detail(error))")
+                editor.mediaPanelToast = MediaPanelToast(message: L10n.string("Couldn't add \(template.name) to the timeline."))
             }
         }
     }
@@ -118,11 +145,14 @@ struct TemplatesTab: View {
                             onToggleProfile: { toggleInActiveProfile(template) },
                             onAddToChat: {
                                 editor.agentService.attachMention(for: template, htmlURL: library.pageURL(for: template))
-                            }
+                            },
+                            onAddToTimeline: { addToTimeline(template) }
                         )
                         .onTapGesture { previewedID = template.id }
                         .contextMenu {
+                            Button(L10n.string("Add to Timeline")) { addToTimeline(template) }
                             if library.isUserTemplate(template) {
+                                Button(L10n.string("Edit Details…")) { editedTemplate = template }
                                 Button(L10n.string("Remove from Library"), role: .destructive) {
                                     removeUserTemplate(template)
                                 }
@@ -177,6 +207,7 @@ private struct TemplateTile: View {
     let onToggleStar: () -> Void
     let onToggleProfile: () -> Void
     let onAddToChat: () -> Void
+    let onAddToTimeline: () -> Void
 
     @State private var isHovering = false
 
@@ -195,6 +226,11 @@ private struct TemplateTile: View {
             .overlay(alignment: .topTrailing) {
                 if isHovering {
                     TileOverlayButton(systemImage: "bubble.left", help: L10n.string("Add to chat"), action: onAddToChat)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if isHovering {
+                    TileOverlayButton(systemImage: "plus.rectangle.on.rectangle", help: L10n.string("Add to Timeline"), action: onAddToTimeline)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -347,5 +383,51 @@ enum TemplateImportPanel {
         panel.title = L10n.string("Add Your Own Template")
         panel.message = L10n.string("Choose an HTML file, or a folder that holds the page and its assets.")
         return panel.runModal() == .OK ? panel.url : nil
+    }
+}
+
+/// Names one of the user's own templates and says when to use it, which the AI agent reads to pick it.
+private struct TemplateDetailsSheet: View {
+    let template: MotionTemplate
+    let onSave: (_ name: String, _ description: String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var description: String
+
+    init(template: MotionTemplate, onSave: @escaping (_ name: String, _ description: String) -> Void) {
+        self.template = template
+        self.onSave = onSave
+        _name = State(initialValue: template.name)
+        _description = State(initialValue: template.description)
+    }
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
+            Text(L10n.string("Template Details"))
+                .font(.system(size: AppTheme.FontSize.lg, weight: AppTheme.FontWeight.semibold))
+            TextField(L10n.string("Name"), text: $name)
+            TextField(
+                L10n.string("When to use it, for example: a stat that should land hard"),
+                text: $description,
+                axis: .vertical
+            )
+            .lineLimit(3...8)
+            HStack {
+                Spacer()
+                Button(L10n.string("Cancel")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(L10n.string("Save")) {
+                    onSave(trimmedName, description.trimmingCharacters(in: .whitespacesAndNewlines))
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(trimmedName.isEmpty)
+            }
+        }
+        .textFieldStyle(.roundedBorder)
+        .padding(AppTheme.Spacing.lg)
+        .frame(width: AppTheme.TemplatesPanel.detailsSheetWidth)
     }
 }
