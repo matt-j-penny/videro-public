@@ -179,12 +179,8 @@ enum FrameRenderer {
         let alpha = min(1.0, max(0.0, layer.clip.opacityAt(frame: frame)))
         guard alpha > 0 else { return nil }
 
-        // Undo premultiplied alpha to avoid dark edges.
-        let image = CIImage(
-            cvPixelBuffer: buffer,
-            options: [.colorSpace: videoColorSpace]
-        )
-            .unpremultiplyingAlpha()
+        // Core Image premultiplies on import, honouring the buffer's alpha mode; the pipeline works in straight alpha.
+        let image = CIImage(cvPixelBuffer: buffer, options: [.colorSpace: videoColorSpace]).unpremultiplyingAlpha()
         return applyClipPipeline(
             image: image, srcHeight: CGFloat(CVPixelBufferGetHeight(buffer)), layer: layer,
             frame: frame, renderSize: renderSize, alpha: alpha, bakeOpacity: bakeOpacity

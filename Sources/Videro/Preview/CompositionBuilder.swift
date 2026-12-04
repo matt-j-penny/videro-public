@@ -136,7 +136,6 @@ enum CompositionBuilder {
         var unprocessableMediaRefs: Set<String> = []
         var sourceAssetsByURL: [URL: AVURLAsset] = [:]
         var trackLoadOutcomes: [TrackLoadKey: LoadOutcome] = [:]
-        var videoURLsBySourceURL: [URL: URL] = [:]
         var loadOutcomesByMedia: [MediaLoadKey: LoadOutcome] = [:]
 
         init(
@@ -170,7 +169,7 @@ enum CompositionBuilder {
 
         func loadSource(for clip: Clip, mediaType: AVMediaType) async throws -> LoadOutcome {
             try Task.checkCancellation()
-            let key = MediaLoadKey(mediaRef: clip.mediaRef, mediaType: mediaType)
+            let key = MediaLoadKey(mediaRef: clip.mediaRef, mediaType: mediaType, templatePage: clip.templatePage)
             if let outcome = loadOutcomesByMedia[key] { return outcome }
             let outcome = try await prepareSource(for: clip, mediaType: mediaType)
             loadOutcomesByMedia[key] = outcome
@@ -208,8 +207,17 @@ enum CompositionBuilder {
                     Log.preview.error("lottieVideo failed mediaRef=\(clip.mediaRef) size=\(Int(lottieSize.width))x\(Int(lottieSize.height)): \(Log.detail(error))")
                     return FileManager.default.fileExists(atPath: resolvedURL.path) ? .unprocessable : .offline
                 }
-            } else if mediaType == .video {
-                return try await loadVideo(at: resolvedURL, clip: clip)
+            } else if clip.mediaType == .template {
+                do {
+                    let html: String
+                    if let page = clip.templatePage { html = page } else { html = try await TemplatePageFile.read(resolvedURL) }
+                    mediaURL = try await TemplateVideoGenerator.video(page: html, fileURL: resolvedURL)
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    Log.preview.error("templateVideo failed mediaRef=\(clip.mediaRef): \(Log.detail(error))")
+                    return FileManager.default.fileExists(atPath: resolvedURL.path) ? .unprocessable : .offline
+                }
             } else {
                 mediaURL = resolvedURL
             }
@@ -242,38 +250,6 @@ enum CompositionBuilder {
             }
             trackLoadOutcomes[key] = outcome
             return outcome
-        }
-
-        private func loadVideo(at url: URL, clip: Clip) async throws -> LoadOutcome {
-            let sourceURL = url.standardizedFileURL
-            let source = try await loadTrack(at: sourceURL, mediaType: .video, clip: clip)
-            guard case .loaded(let asset, let track) = source else { return source }
-
-            let videoURL: URL
-            if let cachedURL = videoURLsBySourceURL[sourceURL] {
-                videoURL = cachedURL
-            } else {
-                do {
-                    let normalizedURL = try await AlphaVideoNormalizer.premultipliedVideo(
-                        for: sourceURL,
-                        mediaRef: clip.mediaRef,
-                        asset: asset,
-                        track: track
-                    )
-                    try Task.checkCancellation()
-                    videoURL = (normalizedURL ?? sourceURL).standardizedFileURL
-                    videoURLsBySourceURL[sourceURL] = videoURL
-                } catch is CancellationError {
-                    throw CancellationError()
-                } catch {
-                    Log.preview.warning(
-                        "alpha premultiply unavailable mediaRef=\(clip.mediaRef): \(error.localizedDescription)"
-                    )
-                    return source
-                }
-            }
-            guard videoURL != sourceURL else { return source }
-            return try await loadTrack(at: videoURL, mediaType: .video, clip: clip)
         }
     }
 
@@ -433,6 +409,8 @@ enum CompositionBuilder {
     private struct MediaLoadKey: Hashable {
         let mediaRef: String
         let mediaType: AVMediaType
+        /// Template clips sharing a page asset render apart once one has its own page.
+        let templatePage: String?
     }
 
     private struct TrackLoadKey: Hashable {

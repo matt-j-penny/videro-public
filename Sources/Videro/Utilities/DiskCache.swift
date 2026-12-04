@@ -43,6 +43,40 @@ struct DiskCache: Sendable {
         sizeMtimeTag(for: url)
     }
 
+    /// Deletes files unused for `maxAge`, then the least recently used until `caches` together fit in `maxBytes`.
+    /// Returns the bytes freed.
+    @discardableResult
+    static func trim(_ caches: [DiskCache], maxBytes: Int64, maxAge: TimeInterval, now: Date = .now) -> Int64 {
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .contentAccessDateKey, .contentModificationDateKey, .isRegularFileKey]
+        var files: [(url: URL, size: Int64, lastUsed: Date)] = []
+        for cache in caches {
+            guard let enumerator = FileManager.default.enumerator(at: cache.directory, includingPropertiesForKeys: Array(keys)) else { continue }
+            for case let url as URL in enumerator {
+                guard let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true else { continue }
+                let lastUsed = max(values.contentAccessDate ?? .distantPast, values.contentModificationDate ?? .distantPast)
+                files.append((url, Int64(values.fileSize ?? 0), lastUsed))
+            }
+        }
+        files.sort { $0.lastUsed > $1.lastUsed }
+        var kept: Int64 = 0
+        var freed: Int64 = 0
+        var isFull = false
+        for file in files {
+            isFull = isFull || now.timeIntervalSince(file.lastUsed) > maxAge || kept + file.size > maxBytes
+            guard isFull else {
+                kept += file.size
+                continue
+            }
+            do {
+                try FileManager.default.removeItem(at: file.url)
+                freed += file.size
+            } catch {
+                kept += file.size
+            }
+        }
+        return freed
+    }
+
     func clear() {
         let fm = FileManager.default
         guard let entries = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }

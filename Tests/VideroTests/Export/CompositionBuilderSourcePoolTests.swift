@@ -74,36 +74,28 @@ struct CompositionBuilderSourcePoolTests {
         #expect(insertedIds.contains("second"))
     }
 
-    @Test func repeatedAlphaSourceUsesOneNormalizedAsset() async throws {
+    @Test func alphaSourceIsReadInPlaceWithoutACopy() async throws {
         let sourceURL = try await makeAlphaSource()
-        let mediaRef = "alpha-\(UUID().uuidString)"
-        let normalizedURL = ImageVideoGenerator.cacheDirectory.appendingPathComponent(
-            "\(mediaRef)_\(DiskCache.sizeMtimeTag(for: sourceURL))_premul.mov"
-        )
-        defer {
-            try? FileManager.default.removeItem(at: sourceURL)
-            try? FileManager.default.removeItem(at: normalizedURL)
-        }
+        defer { try? FileManager.default.removeItem(at: sourceURL) }
         let clips = [
-            Fixtures.clip(id: "first", mediaRef: mediaRef, start: 0, duration: 15),
-            Fixtures.clip(id: "second", mediaRef: mediaRef, start: 15, duration: 15),
+            Fixtures.clip(id: "first", mediaRef: "alpha", start: 0, duration: 15),
+            Fixtures.clip(id: "second", mediaRef: "alpha", start: 15, duration: 15),
         ]
         let timeline = Fixtures.timeline(fps: 30, tracks: [Fixtures.videoTrack(clips: clips)])
-        let assetCreations = OSAllocatedUnfairLock(initialState: 0)
+        let assetURLs = OSAllocatedUnfairLock(initialState: [URL]())
 
         let result = try await CompositionBuilder.build(
             timeline: timeline,
             resolveURL: { _ in sourceURL },
             renderSize: CGSize(width: 64, height: 64),
             makeAsset: { url in
-                assetCreations.withLock { $0 += 1 }
+                assetURLs.withLock { $0.append(url) }
                 return AVURLAsset(url: url)
             }
         )
 
         #expect(result.offlineMediaRefs.isEmpty)
-        #expect(assetCreations.withLock { $0 } == 2)
-        #expect(FileManager.default.fileExists(atPath: normalizedURL.path))
+        #expect(assetURLs.withLock { $0 } == [sourceURL])
     }
 
     @Test func cancellationStopsBeforeResolvingSources() async {

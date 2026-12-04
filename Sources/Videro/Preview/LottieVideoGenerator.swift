@@ -77,7 +77,7 @@ enum LottieVideoGenerator {
     @MainActor
     static func lottieVideo(for url: URL, mediaRef: String, size: CGSize) async throws -> URL {
         let target = clampedForEncoder(size)
-        let filename = "\(mediaRef)_\(Int(target.width))x\(Int(target.height)).mov"
+        let filename = "\(mediaRef)_\(Int(target.width))x\(Int(target.height))_straight.mov"
         let outputURL = cacheDirectory.appendingPathComponent(filename)
         if FileManager.default.fileExists(atPath: outputURL.path) { return outputURL }
 
@@ -257,6 +257,7 @@ enum LottieVideoGenerator {
         CVBufferSetAttachment(buffer, kCVImageBufferCGColorSpaceKey, colorSpace, .shouldPropagate)
 
         render(view: view, frame: frame, into: context, target: target)
+        StraightAlphaFrame.unpremultiply(buffer)
     }
 
     private static func fit(_ size: CGSize, longestSide: CGFloat) -> CGSize {

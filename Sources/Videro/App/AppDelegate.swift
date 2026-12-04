@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task.detached(priority: .utility) {
             Project.ensureStorageDirectory()
         }
+        Task(priority: .utility) { await RenderedVideoCache.trim() }
 
         AppNotifications.configure()
 

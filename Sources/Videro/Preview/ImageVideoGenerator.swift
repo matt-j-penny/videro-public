@@ -21,7 +21,7 @@ enum ImageVideoGenerator {
         let duration = generatedDuration
         let size = clampedForEncoder(size)
         let hasAlpha = imageHasAlpha(url: imageURL)
-        let suffix = hasAlpha ? "_a" : "_o"
+        let suffix = hasAlpha ? "_straight" : "_o"
         let filename = "\(mediaRef)_\(Int(size.width))x\(Int(size.height))\(suffix).mov"
         let outputURL = cacheDirectory.appendingPathComponent(filename)
 
@@ -143,6 +143,7 @@ enum ImageVideoGenerator {
             }
             context.draw(cgImage, in: fullRect)
         }
+        if hasAlpha { StraightAlphaFrame.unpremultiply(buffer) }
         return buffer
     }
 
