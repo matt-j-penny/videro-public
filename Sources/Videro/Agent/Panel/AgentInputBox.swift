@@ -128,6 +128,15 @@ struct AgentInputBox<LeadingTools: View>: View {
 
     private var bottomBar: some View {
         HStack(spacing: AppTheme.Spacing.md) {
+            Button(action: chooseFiles) {
+                Image(systemName: "paperclip")
+                    .font(.system(size: AppTheme.FontSize.sm, weight: AppTheme.FontWeight.medium))
+                    .foregroundStyle(AppTheme.Text.secondaryColor)
+                    .frame(width: AppTheme.IconSize.md, height: AppTheme.IconSize.md)
+            }
+            .buttonStyle(.plain)
+            .help(L10n.string("Attach files"))
+            .accessibilityLabel(L10n.string("Attach files"))
             leadingTools
             Spacer(minLength: 0)
             GlassEffectContainer(spacing: AppTheme.Spacing.xs) {
@@ -259,21 +268,25 @@ struct AgentInputBox<LeadingTools: View>: View {
             handled = true
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
                 guard let url else { return }
-                Task { @MainActor in
-                    if let asset = editor.addMediaAsset(from: url) {
-                        editor.agentService.attachMention(for: asset)
-                    }
-                }
+                Task { @MainActor in editor.agentService.attachFiles([url]) }
             }
         }
         return handled
     }
 
+    private func chooseFiles() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.prompt = L10n.string("Attach")
+        guard panel.runModal() == .OK else { return }
+        editor.agentService.attachFiles(panel.urls)
+    }
+
     private func handlePaste(_: [NSItemProvider]) {
         let pb = NSPasteboard.general
         if let urls = pb.readObjects(forClasses: [NSURL.self]) as? [URL], !urls.isEmpty {
-            editor.undo.perform("Import Media") { urls.compactMap { editor.addMediaAsset(from: $0) } }
-                .forEach { editor.agentService.attachMention(for: $0) }
+            editor.agentService.attachFiles(urls)
             return
         }
         for (type, ext) in [(NSPasteboard.PasteboardType.png, "png"), (.tiff, "tiff")] {

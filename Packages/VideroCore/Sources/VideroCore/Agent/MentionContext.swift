@@ -16,6 +16,43 @@ public struct AgentMotionTemplateMention: Hashable, Codable, Sendable {
     public var displayName: String { id }
 }
 
+/// A file the user attached to a chat message that isn't media Videro imports.
+public struct AgentFileMention: Hashable, Codable, Sendable {
+    public static let maxCharacters = 100_000
+
+    public let name: String
+    public let path: String
+    /// The file's text, read when it was attached; sent once with the message and not kept in the chat history.
+    public let contents: String?
+    public let isTruncated: Bool
+
+    public init(name: String, path: String, contents: String?) {
+        self.name = name
+        self.path = path
+        self.contents = contents.map { String($0.prefix(Self.maxCharacters)) }
+        isTruncated = (contents?.count ?? 0) > Self.maxCharacters
+    }
+
+    private enum CodingKeys: String, CodingKey { case name, path, isTruncated }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        path = try c.decode(String.self, forKey: .path)
+        isTruncated = try c.decodeIfPresent(Bool.self, forKey: .isTruncated) ?? false
+        contents = nil
+    }
+
+    public var entry: [String: Any] {
+        var entry: [String: Any] = ["kind": "file", "name": name, "path": path]
+        if let contents {
+            entry["contents"] = contents
+            if isTruncated { entry["truncated"] = true }
+        }
+        return entry
+    }
+}
+
 /// The context block sent with a chat message that mentions assets, clips, ranges or templates.
 public enum MentionContext {
     /// Whether the message text still carries the mention's @token.
@@ -33,7 +70,7 @@ public enum MentionContext {
         ]
     }
 
-    public static func notes(referencesClips: Bool, referencesRanges: Bool, referencesTemplates: Bool) -> [String] {
+    public static func notes(referencesClips: Bool, referencesRanges: Bool, referencesTemplates: Bool, referencesFiles: Bool = false) -> [String] {
         var notes: [String] = []
         if referencesClips {
             notes.append("Entries with \"clipId\" refer to timeline clips; use clipId for timeline edits and pass it to inspect_media when inspecting visible source media.")
@@ -43,6 +80,9 @@ public enum MentionContext {
         }
         if referencesTemplates {
             notes.append("Entries with \"motionTemplate\" are HyperFrames HTML motion templates; read htmlPath for the source. catalog.json at the root of the template's library describes each template; a templateId starting with user- is one the user added themselves. A htmlPath under registry/ comes from the HyperFrames registry: its folder holds registry-item.json with the editable variables, TEMPLATE.md editing rules when present, and, when htmlPath is a bundled index.html, the original sub-composition sources.")
+        }
+        if referencesFiles {
+            notes.append("Entries with kind \"file\" are files the user attached. contents holds the file's text when it could be read (truncated:true when it was cut short); otherwise only path is known. Media files go through import_media with that path.")
         }
         return notes
     }
@@ -67,7 +107,8 @@ extension MentionContext {
             notes: notes(
                 referencesClips: mentions.contains { $0.referencesTimelineClips },
                 referencesRanges: mentions.contains { $0.referencesTimelineRange },
-                referencesTemplates: mentions.contains { $0.motionTemplate != nil }
+                referencesTemplates: mentions.contains { $0.motionTemplate != nil },
+                referencesFiles: mentions.contains { $0.file != nil }
             )
         )
     }
@@ -76,6 +117,9 @@ extension MentionContext {
         mentions.map { mention in
             if let template = mention.motionTemplate {
                 return entry(for: template)
+            }
+            if let file = mention.file {
+                return file.entry.merging(["mention": "@\(mention.displayName)"]) { $1 }
             }
             var entry: [String: Any] = ["mention": "@\(mention.displayName)"]
             if let timelineRange = mention.timelineRange {

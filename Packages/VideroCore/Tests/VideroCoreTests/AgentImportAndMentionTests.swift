@@ -50,6 +50,23 @@ struct ImportRequestTests {
 
 @Suite("Mention context")
 struct MentionContextTests {
+    @Test func anAttachedFileSendsItsTextOnceAndKeepsOnlyItsPathInHistory() throws {
+        let file = AgentFileMention(name: "brief.md", path: "/Users/x/brief.md", contents: "Open on the product shot.")
+        let mention = AgentMention(displayName: "brief.md", file: file)
+        let hint = MentionContext.hint([mention], timeline: nil) { $0.id }
+        #expect(hint.contains("Open on the product shot.") && hint.contains("\"kind\":\"file\""))
+
+        let saved = try JSONDecoder().decode(AgentMention.self, from: JSONEncoder().encode(mention))
+        #expect(saved.file?.path == "/Users/x/brief.md")
+        #expect(saved.file?.contents == nil)
+    }
+
+    @Test func aLongFileIsCutShortAndSaysSo() {
+        let file = AgentFileMention(name: "log.txt", path: "/l", contents: String(repeating: "a", count: AgentFileMention.maxCharacters + 1))
+        #expect(file.contents?.count == AgentFileMention.maxCharacters)
+        #expect(file.entry["truncated"] as? Bool == true)
+    }
+
     @Test func aTemplateEntryCarriesItsHTMLPathAndTheRegistryNote() throws {
         let template = AgentMotionTemplateMention(id: "lower-third", name: "Lower Third", htmlPath: "/T/registry/lower-third/index.html")
         let hint = MentionContext.hint(

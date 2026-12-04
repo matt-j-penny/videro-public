@@ -168,6 +168,40 @@ final class AgentService {
         mentions.append(AgentMention(displayName: displayName, mediaRef: asset.id, type: asset.type))
     }
 
+    /// Attaches dropped, pasted or chosen files: media is imported and mentioned, anything else is attached as a file.
+    func attachFiles(_ urls: [URL]) {
+        guard let editor, !urls.isEmpty else { return }
+        var files: [URL] = []
+        let assets = editor.undo.perform("Import Media") {
+            urls.compactMap { url -> MediaAsset? in
+                guard !url.hasDirectoryPath, let type = ClipType(fileExtension: url.pathExtension.lowercased()),
+                      type != .template, type != .lottie || LottieVideoGenerator.isLottie(at: url) else {
+                    files.append(url)
+                    return nil
+                }
+                return editor.addMediaAsset(from: url)
+            }
+        }
+        assets.forEach { attachMention(for: $0) }
+        for url in files {
+            Task { await attachFile(url) }
+        }
+    }
+
+    private func attachFile(_ url: URL) async {
+        let contents = await ChatFileReader.text(of: url)
+        editor?.agentPanelVisible = true
+        pruneDetachedMentions()
+        guard !mentions.contains(where: { $0.file?.path == url.path }) else { return }
+        let base = AgentMention.makeDisplayName(from: url.lastPathComponent)
+        let displayName = mentions.contains { $0.displayName == base } ? "\(base)#\(mentions.count + 1)" : base
+        appendMentionToken(displayName)
+        mentions.append(AgentMention(
+            displayName: displayName,
+            file: AgentFileMention(name: url.lastPathComponent, path: url.path, contents: contents)
+        ))
+    }
+
     func attachMentions(forClipIds clipIds: [String]) {
         guard let editor, !clipIds.isEmpty else { return }
         editor.agentPanelVisible = true
@@ -360,6 +394,7 @@ final class AgentService {
         }
 
         resolveOrphanToolUses()
+        editor?.history.recordRequest(text: trimmed, session: conversationID.uuidString)
         messages.append(AgentMessage(
             role: .user, blocks: [.text(trimmed)],
             mentions: referencedMentions, contextHint: contextHint

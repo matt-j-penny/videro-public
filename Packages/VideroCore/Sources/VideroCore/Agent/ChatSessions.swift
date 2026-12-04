@@ -8,6 +8,7 @@ public struct AgentMention: Identifiable, Hashable, Codable, Sendable {
     public let clipId: String?
     public let timelineRange: AgentTimelineRangeMention?
     public let motionTemplate: AgentMotionTemplateMention?
+    public private(set) var file: AgentFileMention? = nil
 
     public var referencesTimelineClips: Bool { clipId != nil }
     public var referencesTimelineRange: Bool { timelineRange != nil }
@@ -41,6 +42,17 @@ public struct AgentMention: Identifiable, Hashable, Codable, Sendable {
         self.clipId = nil
         self.timelineRange = nil
         self.motionTemplate = motionTemplate
+    }
+
+    public init(id: UUID = UUID(), displayName: String, file: AgentFileMention) {
+        self.id = id
+        self.displayName = displayName
+        self.mediaRef = nil
+        self.type = nil
+        self.clipId = nil
+        self.timelineRange = nil
+        self.motionTemplate = nil
+        self.file = file
     }
 
     public static func makeDisplayName(from raw: String) -> String {
