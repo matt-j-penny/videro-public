@@ -18,6 +18,11 @@ public struct EditingProfile: Codable, Sendable, Equatable, Identifiable {
     /// The user's own sound effect files, and when to use each.
     public var soundEffects: [SoundEffect] = []
     public var transitions = Transitions()
+    /// Free-form notes the agent follows for each kind of decision.
+    public var captions = String()
+    public var motionGraphics = String()
+    public var musicAndAudio = String()
+    public var brollAndLayouts = String()
 
     public init(name: String) {
         self.name = name
@@ -125,6 +130,7 @@ public struct EditingProfile: Codable, Sendable, Equatable, Identifiable {
 
     private enum CodingKeys: String, CodingKey {
         case id, name, rules, brand, cutting, templates, soundEffects, transitions
+        case captions, motionGraphics, musicAndAudio, brollAndLayouts
     }
 
     public init(from decoder: Decoder) throws {
@@ -137,6 +143,10 @@ public struct EditingProfile: Codable, Sendable, Equatable, Identifiable {
         templates = try c.decodeIfPresent([TemplateNote].self, forKey: .templates) ?? []
         soundEffects = try c.decodeIfPresent([SoundEffect].self, forKey: .soundEffects) ?? []
         transitions = try c.decodeIfPresent(Transitions.self, forKey: .transitions) ?? Transitions()
+        captions = try c.decodeIfPresent(String.self, forKey: .captions) ?? ""
+        motionGraphics = try c.decodeIfPresent(String.self, forKey: .motionGraphics) ?? ""
+        musicAndAudio = try c.decodeIfPresent(String.self, forKey: .musicAndAudio) ?? ""
+        brollAndLayouts = try c.decodeIfPresent(String.self, forKey: .brollAndLayouts) ?? ""
     }
 
     /// A profile's file in the profiles folder.

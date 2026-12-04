@@ -9,7 +9,7 @@ The storyboard is a review board in Videro's Storyboard window. Each part (B1, B
 
 ## Before starting
 
-1. **Read the editing profile.** Call `editing_profiles` (action `get`). Its `rules`, `brand` and `templates` set the look and which templates to use. If there is no profile, say so once and use plain, restrained defaults.
+1. **Read the editing profile.** Call `editing_profiles` (action `get`). Its `rules`, `brand`, `templates` and `motionGraphics` notes set the look, density, placement and which templates to use; `brollAndLayouts` sets where footage and picture-in-picture go. If there is no profile, say so once and use plain, restrained defaults.
 2. **Directions and scope.** Call `get_storyboard`. Each entry in `directions` is a passage the user marked, with a `template`, an `instruction`, or both. Every direction gets its own part: set `direction` to its id, cover its frames, use its template, and follow its instruction. The direction beats the profile and every default. With a template and no instruction, fill the template's copy from the spoken line. If a direction is `stale`, ask the user to update it before writing. Then storyboard only what the user asked for: only their directions (`directionsOnly`), an intro, one section, a selected frame range, or the whole video. Directions outside a selected range still get their part. Nothing else goes on the board.
 3. **Read the timeline and transcript.** Call `get_timeline` for the canvas width and height, then `get_transcript` for the spoken words in scope. Every part and cue comes from these words.
 4. **Look at the footage** with `inspect_timeline` or `capture_frame` where a graphic must avoid the speaker or point at something on screen.

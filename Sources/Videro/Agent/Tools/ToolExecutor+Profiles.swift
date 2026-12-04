@@ -60,6 +60,10 @@ extension ToolExecutor {
                     "notes": profile.transitions.notes,
                     "templates": templateEntries(profile.transitions.templates, templates),
                 ] as [String: Any],
+                "captions": profile.captions,
+                "motionGraphics": profile.motionGraphics,
+                "musicAndAudio": profile.musicAndAudio,
+                "brollAndLayouts": profile.brollAndLayouts,
             ]
             if templates == nil, !(profile.templates + profile.transitions.templates).isEmpty {
                 payload["templatesNote"] = "The template library could not be loaded, so templates have no htmlPath."

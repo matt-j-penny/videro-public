@@ -73,6 +73,29 @@ struct EditingProfileTests {
         #expect(!String(decoding: try JSONEncoder().encode(profile), as: UTF8.self).contains("sections"))
         #expect(profile.brand == EditingProfile.Brand())
         #expect(profile.cutting == EditingProfile.Cutting())
+        #expect(profile.captions.isEmpty && profile.motionGraphics.isEmpty)
+    }
+
+    @Test func styleNotesSurviveSavingAndReachTheAgent() throws {
+        let (store, directory) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let profile = try store.add(EditingProfile(name: "Example Creator"))
+        try store.update(profile.id) {
+            $0.captions = "Numbers as digits"
+            $0.motionGraphics = "Keep graphics off the face"
+            $0.musicAndAudio = "Duck music under the voice"
+            $0.brollAndLayouts = "Speaker bottom right"
+        }
+
+        let defaults = try #require(UserDefaults(suiteName: "profiles-test-\(UUID().uuidString)"))
+        let reopened = try #require(EditingProfileStore(directory: directory, defaults: defaults).profile(matching: profile.id))
+        #expect(reopened.captions == "Numbers as digits")
+        #expect(reopened.brollAndLayouts == "Speaker bottom right")
+
+        let text = ToolHarness.textOf(ToolHarness(timeline: Fixtures.timeline()).executor.editingProfiles(["action": "get"], store: store))
+        for note in ["Numbers as digits", "Keep graphics off the face", "Duck music under the voice", "Speaker bottom right"] {
+            #expect(text.contains(note))
+        }
     }
 
     @Test func cutValuesOutOfRangeFallBackToDefaults() throws {

@@ -188,6 +188,44 @@ struct ProfilesPane: View {
             }
             templateList(\.transitions.templates, profile)
         }
+        notesSection(
+            L10n.string("Captions"),
+            description: L10n.string("How captions should look, read and sit on screen."),
+            placeholder: L10n.string("For example: three or four words at a time, numbers as digits, captions hold under graphics"),
+            \.captions, profile
+        )
+        notesSection(
+            L10n.string("Motion Graphics"),
+            description: L10n.string("How much motion graphics to use, how they animate and where they sit."),
+            placeholder: L10n.string("For example: cut to the graphic, then animate it in; keep graphics off the face; show logos in colour"),
+            \.motionGraphics, profile
+        )
+        notesSection(
+            L10n.string("Music and Audio"),
+            description: L10n.string("How music, levels and sound sit under the voice."),
+            placeholder: L10n.string("For example: music under the voice at all times, duck it while speaking, swell it on section changes"),
+            \.musicAndAudio, profile
+        )
+        notesSection(
+            L10n.string("B-roll and Layouts"),
+            description: L10n.string("When to cut away to B-roll, and which layouts and picture-in-picture positions to use."),
+            placeholder: L10n.string("For example: B-roll every 10 to 15 seconds, speaker picture-in-picture in the bottom right over screen recordings"),
+            \.brollAndLayouts, profile
+        )
+    }
+
+    private func notesSection(
+        _ title: String, description: String, placeholder: String,
+        _ notes: WritableKeyPath<EditingProfile, String>, _ profile: EditingProfile
+    ) -> some View {
+        SettingsSection(title: title) {
+            Text(description)
+                .font(.system(size: AppTheme.FontSize.sm))
+                .foregroundStyle(AppTheme.Text.tertiaryColor)
+            CommittedTextField(text: profile[keyPath: notes], placeholder: placeholder, lineLimit: 3...10) { new in
+                attempt { try store.update(profile.id) { $0[keyPath: notes] = new.trimmingCharacters(in: .whitespacesAndNewlines) } }
+            }
+        }
     }
 
     @ViewBuilder

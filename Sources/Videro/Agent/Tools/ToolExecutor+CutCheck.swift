@@ -12,12 +12,12 @@ extension ToolExecutor {
 
     /// Tightens the track from its waveform, then checks the result for cuts in loud audio.
     func tightenCuts(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
-        let cutting = EditingProfileStore.shared.activeProfile?.cutting
+        let cutting = editor.activeCutting
         let request = try TightenCutsTools.request(
             editor.agentProjectState,
             args,
-            defaults: cutting?.handles ?? .default,
-            defaultMinimumPause: cutting?.minimumPauseSeconds ?? editor.silenceRemovalSettings.minimumPauseSeconds
+            defaults: cutting.handles,
+            defaultMinimumPause: cutting.minimumPauseSeconds
         )
         let measured = try await measuredLoudness(editor, trackIndex: request.trackIndex, clips: request.clips, tool: "tighten_cuts")
         let noises = await vocalNoises(editor, clips: request.clips)
