@@ -527,6 +527,7 @@ struct InspectorView: View {
                 }
             )
             cropRow(single: single)
+                .propertyClipboardMenu(clips: clips, property: .crop)
             flipRow(clips: clips)
             blendRow(clips: clips)
         }
@@ -652,6 +653,7 @@ struct InspectorView: View {
         propertyRow(label: label, onReset: onReset) {
             InspectorKeyframePropertyControl(clips: clips, property: property)
         }
+        .propertyClipboardMenu(clips: clips, property: property)
     }
 
     // MARK: - Flip

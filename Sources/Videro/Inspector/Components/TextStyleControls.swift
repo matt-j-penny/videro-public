@@ -471,6 +471,7 @@ struct TextStyleControls<AfterAlignment: View, AfterColor: View>: View {
                 property: .scale
             )
         }
+        .propertyClipboardMenu(clips: keyframeClips, property: .scale)
     }
 
     private func numberRow(

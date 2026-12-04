@@ -229,22 +229,7 @@ struct KeyframePropertyValueFields: View {
     }
 
     private func scalarValue(for clip: Clip) -> Double {
-        switch property {
-        case .opacity:
-            clip.rawOpacityAt(frame: editor.activeFrame)
-        case .rotation:
-            clip.rotationAt(frame: editor.activeFrame)
-        case .scale:
-            clip.mediaType == .text
-                ? clip.textStyleAt(frame: editor.activeFrame).scaledVisualStyle.fontSize
-                : clip.sizeAt(frame: editor.activeFrame).width
-        case .blur:
-            clip.blurRadius(at: editor.activeFrame)
-        case .volume:
-            clip.inspectorVolumeDb(at: editor.activeFrame)
-        case .position, .crop:
-            0
-        }
+        if case .scalar(let value) = editor.propertyValue(property, of: clip) { value } else { 0 }
     }
 
     private var scalarConfiguration: ScalarConfiguration {
