@@ -278,6 +278,12 @@ public struct RemoveWordsRequest: Sendable {
     public let spans: [(Int, Int)]?
     public let matches: Set<String>?
     public let aggressiveness: CutAggressiveness
+
+    public init(spans: [(Int, Int)]?, matches: Set<String>?, aggressiveness: CutAggressiveness) {
+        self.spans = spans
+        self.matches = matches
+        self.aggressiveness = aggressiveness
+    }
 }
 
 /// get_transcript and remove_words: the transcript in project frames, and cuts by word.

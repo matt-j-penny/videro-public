@@ -37,6 +37,7 @@ struct ToolbarView: View {
                 textGlyphButton("T", help: L10n.string("Add Text"), action: { _ = editor.addTextClip() })
                 markerButton
                 markerRequestsButton
+                roughCutButton
                 agentButton(
                     "waveform.path.badge.minus",
                     help: L10n.string("Rough Cut with AI"),
@@ -175,6 +176,30 @@ struct ToolbarView: View {
         .disabled(editor.agentService.isStreaming)
         .accessibilityLabel(help)
         .accessibilityValue(isApplying ? Text(editor.markerRequestProgress, format: .percent.precision(.fractionLength(0))) : Text(verbatim: ""))
+        .hoverTooltip(help)
+    }
+
+    private var roughCutButton: some View {
+        let help = editor.isRoughCutting ? L10n.string("Cancel Rough Cut") : L10n.string("Rough Cut")
+        return Button {
+            if editor.isRoughCutting { editor.cancelRoughCut() } else { editor.roughCut() }
+        } label: {
+            Group {
+                if editor.isRoughCutting {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Image(systemName: "waveform.badge.minus")
+                        .font(.system(size: AppTheme.FontSize.md))
+                        .foregroundStyle(AppTheme.Text.secondaryColor)
+                }
+            }
+            .frame(width: AppTheme.IconSize.mdLg, height: AppTheme.IconSize.mdLg)
+            .contentShape(Rectangle())
+            .hoverHighlight()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(help)
         .hoverTooltip(help)
     }
 

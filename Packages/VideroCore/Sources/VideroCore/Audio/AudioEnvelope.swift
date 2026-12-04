@@ -26,15 +26,28 @@ public enum ClipLoudness {
 
     /// Peak loudness for each timeline frame the clip covers; `envelope` starts at `sourceRange`'s lower bound.
     public static func frames(of clip: Clip, fps: Int, envelope: AudioEnvelope) -> (start: Int, frames: [Float])? {
-        guard sourceRange(of: clip, fps: fps) != nil, !envelope.samples.isEmpty,
-              envelope.hopSeconds.isFinite, envelope.hopSeconds > 0 else { return nil }
-        let hopsPerFrame = clip.speed / Double(fps) / envelope.hopSeconds
+        frames(of: clip, fps: fps, hopSeconds: envelope.hopSeconds, samples: envelope.samples[...])
+    }
+
+    /// Like `frames(of:fps:envelope:)`, from an envelope of the whole source file.
+    public static func frames(of clip: Clip, fps: Int, sourceEnvelope: AudioEnvelope) -> (start: Int, frames: [Float])? {
+        let hop = sourceEnvelope.hopSeconds
+        guard let range = sourceRange(of: clip, fps: fps), hop.isFinite, hop > 0 else { return nil }
+        let first = (range.lowerBound / hop).rounded()
+        guard first < Double(sourceEnvelope.samples.count) else { return nil }
+        return frames(of: clip, fps: fps, hopSeconds: hop, samples: sourceEnvelope.samples[Int(first)...])
+    }
+
+    private static func frames(of clip: Clip, fps: Int, hopSeconds: Double, samples: ArraySlice<Float>) -> (start: Int, frames: [Float])? {
+        guard sourceRange(of: clip, fps: fps) != nil, !samples.isEmpty,
+              hopSeconds.isFinite, hopSeconds > 0 else { return nil }
+        let hopsPerFrame = clip.speed / Double(fps) / hopSeconds
         guard hopsPerFrame.isFinite, hopsPerFrame > 0 else { return nil }
-        let samples = envelope.samples
+        let base = samples.startIndex
         let frames = (0..<clip.durationFrames).map { frame -> Float in
             let lo = min(samples.count - 1, Int(Double(frame) * hopsPerFrame))
             let hi = min(samples.count, max(lo + 1, Int(Double(frame + 1) * hopsPerFrame)))
-            return samples[lo..<hi].max() ?? 0
+            return samples[(base + lo)..<(base + hi)].max() ?? 0
         }
         return (clip.startFrame, frames)
     }
