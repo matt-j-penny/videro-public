@@ -142,10 +142,10 @@ final class ToolExecutor {
                 started: started
             )
             return result
-        case .manageTemplates:
+        case .manageTemplates, .manageSkills:
             let result: ToolResult
             do {
-                result = try await manageTemplates(args)
+                result = tool == .manageSkills ? try await manageSkills(args) : try await manageTemplates(args)
             } catch let error as ToolError {
                 result = .error(error.message)
             } catch {
@@ -367,6 +367,7 @@ final class ToolExecutor {
         case .changeCam:     return try changeCam(editor, args)
         case .getMulticam:   return try getMulticam(editor, args)
         case .undo:          return try undo(editor)
+        case .redo:          return try redo(editor)
         case .addTexts:      return try addTexts(editor, args)
         case .updateText:    return try updateText(editor, args)
         case .addCaptions:   return try await addCaptions(editor, args)
@@ -383,6 +384,8 @@ final class ToolExecutor {
         case .setProjectSettings: return try setProjectSettings(editor, args)
         case .createTimeline:     return try createTimeline(editor, args)
         case .setActiveTimeline:  return try setActiveTimeline(editor, args)
+        case .manageTimelines:    return try manageTimelines(editor, args)
+        case .setPlayhead:        return try setPlayhead(editor, args)
         case .manageMarkers:      return try manageMarkers(editor, args)
         case .readSkill:     return readSkill(args)
         case .manageSkills:  return try await manageSkills(args)
@@ -412,6 +415,13 @@ final class ToolExecutor {
             throw ToolError("Nothing to undo.")
         }
         return .ok("Undid the latest action. The timeline is restored to its state before that edit; re-read with get_timeline or get_transcript before editing again.")
+    }
+
+    func redo(_ editor: EditorViewModel) throws -> ToolResult {
+        guard let actionName = editor.undo.redoLatest() else {
+            throw ToolError("Nothing to redo.")
+        }
+        return .ok(agentJSONString(["redone": actionName, "notes": ["Re-read with get_timeline or get_transcript before editing again."]]) ?? "{}")
     }
 
     // Shared helpers used by tool extensions in other files.

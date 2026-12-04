@@ -11,8 +11,16 @@ public struct AgentProjectState: Sendable {
     public var manifest: MediaManifest
     /// Whether ripple edits carry timeline markers along.
     public var ripplesMarkers: Bool
+    /// Clips the user has selected in the timeline.
+    public var selectedClipIds: Set<String>
+    /// The user's selected [start, end) frame range, if any.
+    public var selectedRange: Range<Int>?
+    /// Each media asset's file path on disk, by asset id.
+    public var mediaPaths: [String: String]
+    /// Assets whose files are missing.
+    public var offlineMediaIds: Set<String>
 
-    public init(timeline: Timeline, timelines: [Timeline], currentFrame: Int, multicamGroups: [MulticamSource], media: [MediaInfo], manifest: MediaManifest, ripplesMarkers: Bool) {
+    public init(timeline: Timeline, timelines: [Timeline], currentFrame: Int, multicamGroups: [MulticamSource], media: [MediaInfo], manifest: MediaManifest, ripplesMarkers: Bool, selectedClipIds: Set<String> = [], selectedRange: Range<Int>? = nil, mediaPaths: [String: String] = [:], offlineMediaIds: Set<String> = []) {
         self.timeline = timeline
         self.timelines = timelines
         self.currentFrame = currentFrame
@@ -20,6 +28,10 @@ public struct AgentProjectState: Sendable {
         self.media = media
         self.manifest = manifest
         self.ripplesMarkers = ripplesMarkers
+        self.selectedClipIds = selectedClipIds
+        self.selectedRange = selectedRange
+        self.mediaPaths = mediaPaths
+        self.offlineMediaIds = offlineMediaIds
     }
 
     public func timeline(for id: String) -> Timeline? {

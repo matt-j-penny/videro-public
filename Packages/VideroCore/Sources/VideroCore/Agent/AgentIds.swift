@@ -12,7 +12,7 @@ public enum AgentIds {
         "groupId", "memberId", "markerId",
     ]
     private static let arrayIdKeys: Set<String> = [
-        "clipIds", "targetClipIds", "items", "ids", "deletes",
+        "clipIds", "targetClipIds", "items", "ids", "deletes", "timelineIds",
         "referenceMediaRefs", "referenceImageMediaRefs",
         "referenceVideoMediaRefs", "referenceAudioMediaRefs",
     ]
@@ -41,10 +41,14 @@ public enum AgentIds {
     public static func shortening(_ result: ToolResult, universe: Set<String>) -> ToolResult {
         let map = shortIdMap(universe)
         guard !map.isEmpty else { return result }
-        let uuidRegex = /[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/
+        // A UUID right after "/" is part of a file path and stays whole.
+        let uuidRegex = /\/?[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/
         let content = result.content.map { block -> ToolResult.Block in
             guard case .text(let s) = block else { return block }
-            return .text(s.replacing(uuidRegex) { map[String($0.output)] ?? String($0.output) })
+            return .text(s.replacing(uuidRegex) { match in
+                let text = String(match.output)
+                return text.hasPrefix("/") ? text : map[text] ?? text
+            })
         }
         return ToolResult(content: content, isError: result.isError)
     }

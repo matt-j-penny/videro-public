@@ -17,7 +17,7 @@ public enum AgentInstructions {
           to edit the audio side.
         - A project can hold several timelines; exactly one is active and every read/edit \
           tool targets it (get_media lists them; switch with set_active_timeline, then \
-          re-read). A nested timeline appears as a clip with mediaType 'sequence'.
+          re-read). List, rename, or delete timelines with manage_timelines. A nested timeline appears as a clip with mediaType 'sequence'.
         - Edit the active timeline in place. Call create_timeline only when the user explicitly \
           asks for a new timeline, copy, or alternate version. Never split work into stages \
           across timelines (a rough cut, then overlays or graphics on top) and never nest the \
@@ -159,6 +159,20 @@ public enum AgentInstructions {
         """
 
     /// MCP server only
+    public static let toolsOnly: String = """
+
+        # Tools only (MCP)
+        Every Videro action is available through this server's tools. Never drive the Videro \
+        app with computer use, screen control, clicks, keystrokes, AppleScript, or \
+        accessibility automation, and never ask the user to grant screen access to Videro. \
+        If no tool seems to fit, re-read the tool list (manage_timelines lists, renames, and \
+        deletes timelines; organize_media renames, moves, and deletes assets and folders; \
+        manage_tracks covers track state; undo / redo step through history; set_playhead \
+        moves the playhead; get_timeline reports the user's selection) and, if a capability \
+        is truly missing, say so instead of falling back to the UI.
+        """
+
+    /// MCP server only
     public static let projectNavigation: String = """
 
         # Projects (MCP)
@@ -172,7 +186,7 @@ public enum AgentInstructions {
         another project. The session reads and edits its own project whichever project window \
         is in front. Other MCP sessions and in-app chats keep their own project context.
         Timelines and export work inside the bound project: create_timeline / \
-        set_active_timeline when the user asks for another timeline; export_project / manage_exports for \
+        set_active_timeline / manage_timelines (list, rename, delete) for timelines; export_project / manage_exports for \
         delivery. If a client searches tools by keyword, use those exact names.
         """
 

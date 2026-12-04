@@ -94,6 +94,13 @@ final class EditorUndo {
         return actionName
     }
 
+    func redoLatest() -> String? {
+        guard let manager, manager.canRedo else { return nil }
+        let actionName = manager.redoActionName
+        manager.redo()
+        return actionName
+    }
+
     func removeAllActions<Target: AnyObject>(withTarget target: Target) {
         manager?.removeAllActions(withTarget: target)
     }

@@ -29,6 +29,8 @@ public enum MediaTools {
             if let path = FolderPaths.pathString(entry.folderId, folders: folders) { a["folder"] = path }
             if pending, let status { a["generationStatus"] = status }
             if let clicks = entry.clicks, !clicks.isEmpty { a["clickCount"] = clicks.count }
+            if let path = project.mediaPaths[entry.id] { a["path"] = path }
+            if project.offlineMediaIds.contains(entry.id) { a["offline"] = true }
             assets.append(a)
         }
 

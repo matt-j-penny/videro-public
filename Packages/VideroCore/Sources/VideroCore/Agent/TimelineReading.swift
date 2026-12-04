@@ -27,6 +27,8 @@ public enum TimelineReading {
             dict["window"] = [window.lowerBound, min(window.upperBound, timeline.totalFrames)]
         }
         dict["currentFrame"] = project.currentFrame
+        if !project.selectedClipIds.isEmpty { dict["selectedClipIds"] = project.selectedClipIds.sorted() }
+        if let range = project.selectedRange { dict["selectedRange"] = [range.lowerBound, range.upperBound] }
         let liveGroupIds = Set(project.timelines.flatMap { t in t.tracks.flatMap { $0.clips.compactMap(\.multicamGroupId) } })
         let liveGroups = project.multicamGroups.filter { liveGroupIds.contains($0.id) }
         if !liveGroups.isEmpty {

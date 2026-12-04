@@ -17,6 +17,28 @@ enum ToolDefinitions {
         ),
         SharedToolDefinitions.createTimeline,
         SharedToolDefinitions.setActiveTimeline,
+        AgentTool(
+            name: .setPlayhead,
+            description: "Moves the active timeline's playhead to a project frame, as clicking the ruler does, so the preview shows that moment. Use it to show the user a cut or graphic you changed, or before add_template, which places at the playhead by default. get_timeline reports the current playhead as currentFrame. Not undoable and changes nothing in the project.",
+            inputSchema: objectSchema(
+                properties: [
+                    "frame": ["type": "integer", "minimum": 0, "description": "Project frame, from 0 to the timeline's totalFrames."],
+                ],
+                required: ["frame"]
+            )
+        ),
+        AgentTool(
+            name: .manageTimelines,
+            description: "Lists, renames, or deletes the project's timelines — the same operations as the timeline tab bar. action='list' (default) returns every timeline with timelineId, name, settings, and which one is active. action='rename' takes timelineId and name. action='delete' takes timelineIds and removes those timelines in one undoable step; deleting the active timeline switches to another one (re-read get_timeline), the last remaining timeline can't be deleted, and nest clips that still reference a deleted timeline render black (reported in warnings). Use create_timeline to add or duplicate a timeline and set_active_timeline to switch.",
+            inputSchema: objectSchema(
+                properties: [
+                    "action": ["type": "string", "enum": ["list", "rename", "delete"], "description": "list (default), rename, or delete."],
+                    "timelineId": ["type": "string", "description": "rename: the timeline to rename."],
+                    "name": ["type": "string", "description": "rename: the new name."],
+                    "timelineIds": ["type": "array", "items": ["type": "string"], "description": "delete: the timelines to delete."],
+                ]
+            )
+        ),
         SharedToolDefinitions.manageMarkers,
         SharedToolDefinitions.setProjectSettings,
         SharedToolDefinitions.exportProject,
@@ -215,6 +237,11 @@ enum ToolDefinitions {
             )
         ),
         SharedToolDefinitions.undo,
+        AgentTool(
+            name: .redo,
+            description: "Re-applies the most recently undone action from the editor's shared undo history, whether the user or agent undid it — the same as Edit > Redo. Fails with 'Nothing to redo' once a new edit has been made after the undo. Re-read with get_timeline or get_transcript afterwards. Takes no arguments.",
+            inputSchema: objectSchema()
+        ),
         SharedToolDefinitions.getTranscript,
         SharedToolDefinitions.removeWords,
         SharedToolDefinitions.removeSilence,
@@ -344,19 +371,22 @@ enum ToolDefinitions {
             htmlPath first and follow its structure. Write description as when to use it, so it can be picked later.
 
             action='update' renames one of the user's own templates or rewrites its description (id plus name \
-            and/or description); bundled templates can't be changed. Library changes are app-wide and not undoable. \
+            and/or description); bundled templates can't be changed.
+
+            action='remove' deletes one of the user's own templates (id) from the library, as Remove from Library \
+            does; use it only when the user asks. Library changes are app-wide and not undoable. \
             Works with no project open. To put a template on the timeline use add_template.
             """,
             inputSchema: objectSchema(
                 properties: [
-                    "action": ["type": "string", "enum": ["list", "save", "update"], "description": "list (default), save or update."],
+                    "action": ["type": "string", "enum": ["list", "save", "update", "remove"], "description": "list (default), save, update or remove."],
                     "query": ["type": "string", "description": "list: only templates whose name or description contains this."],
                     "mine": ["type": "boolean", "description": "list: only the user's own templates."],
                     "path": ["type": "string", "description": "save: absolute path to an HTML file, or a folder with index.html and its assets."],
                     "html": ["type": "string", "description": "save: the template page itself, instead of path."],
                     "name": ["type": "string", "description": "save: required. update: the new name."],
                     "description": ["type": "string", "description": "save and update: when to use the template."],
-                    "id": ["type": "string", "description": "update: the template's id from list."],
+                    "id": ["type": "string", "description": "update and remove: the template's id from list."],
                 ]
             )
         ),
@@ -474,10 +504,9 @@ enum ToolDefinitions {
         ),
     ]
 
-    /// In-app assistant only
     static let manageSkills = AgentTool(
         name: .manageSkills,
-        description: "Create, update, or permanently remove reusable skills for the in-app assistant. Set `action` to: `create` with name, description, and complete Markdown instructions; `update` with an exact skill id and at least one field to replace; or `remove` with an exact skill id. Updates are partial patches, but `instructions`, when present, replaces the complete Markdown body, so call read_skill first when preserving existing instructions. Use remove only when the user explicitly asks to delete that skill. The app generates and returns a stable id for created skills.",
+        description: "Create, update, or permanently remove Videro skills — the playbooks read_skill lists, shared by the in-app assistant and MCP sessions. Works with no project open. Set `action` to: `create` with name, description, and complete Markdown instructions; `update` with an exact skill id and at least one field to replace; or `remove` with an exact skill id. Updates are partial patches, but `instructions`, when present, replaces the complete Markdown body, so call read_skill first when preserving existing instructions. Use remove only when the user explicitly asks to delete that skill. The app generates and returns a stable id for created skills.",
         inputSchema: objectSchema(
             properties: [
                 "action": [
@@ -534,7 +563,7 @@ enum ToolDefinitions {
         )
     )
 
-    static var mcpServer: [AgentTool] { all + [SharedToolDefinitions.readSkill, manageProject] }
+    static var mcpServer: [AgentTool] { all + [SharedToolDefinitions.readSkill, manageSkills, manageProject] }
     static var inAppAgent: [AgentTool] { all + [SharedToolDefinitions.readSkill, manageSkills] }
 
     private static func storyboardOptionSchema(revision: Bool) -> [String: Any] {

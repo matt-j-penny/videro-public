@@ -49,8 +49,16 @@ extension ToolExecutor {
             }
             let updated = try await catalog.updateUserTemplate(id: id, name: name, description: description)
             return .ok(agentJSONString(["status": "updated", "template": Self.templateEntry(updated, try await catalog.load())]) ?? "{}")
+        case "remove":
+            try validateUnknownKeys(args, allowed: ["action", "id"], path: "manage_templates")
+            let id = try args.requireString("id")
+            let library = try await catalog.load()
+            guard let current = library.template(id: id) else { throw ToolError("No template with id \(id). Call manage_templates list.") }
+            guard library.isUserTemplate(current) else { throw ToolError("\(current.name) comes with Videro and can't be removed.") }
+            try await catalog.removeUserTemplate(id: id)
+            return .ok(agentJSONString(["status": "removed", "id": id, "name": current.name]) ?? "{}")
         case let action:
-            throw ToolError("manage_templates.action must be list, save or update, not \(action).")
+            throw ToolError("manage_templates.action must be list, save, update or remove, not \(action).")
         }
     }
 

@@ -9,7 +9,11 @@ extension EditorViewModel {
             multicamGroups: multicamGroups,
             media: mediaAssets.map(MediaInfo.init(asset:)),
             manifest: mediaManifest,
-            ripplesMarkers: rippleTimelineMarkers
+            ripplesMarkers: rippleTimelineMarkers,
+            selectedClipIds: selectedClipIds,
+            selectedRange: selectedTimelineRange.map(\.normalized).flatMap { $0.isValid ? $0.startFrame..<$0.endFrame : nil },
+            mediaPaths: Dictionary(mediaAssets.filter(\.url.isFileURL).map { ($0.id, $0.url.path) }) { first, _ in first },
+            offlineMediaIds: missingMediaRefs
         )
     }
 

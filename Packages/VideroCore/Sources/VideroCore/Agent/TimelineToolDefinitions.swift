@@ -4,7 +4,7 @@ import Foundation
 extension SharedToolDefinitions {
     public static let createTimeline = AgentTool(
         name: .createTimeline,
-        description: "Creates a timeline and switches to it — every read and edit tool now targets it. Without 'from', the new timeline is empty and inherits fps/resolution from the previously active one. With 'from', it's a full copy of that timeline — the versioning primitive: copy, then edit the copy (\"keep this and make a tighter version\", \"make a 9:16 version too\") while the original stays intact; every clip and track id in the copy is NEW, so re-read get_timeline before editing. Undoable.\n\nOnly call this when the user explicitly asks for a new timeline, copy, or alternate version. Never create one to stage work (a rough cut, then a timeline of overlays or graphics) or to protect the original — edit the active timeline in place; edits are undoable. A timeline can be placed inside another as a single clip (add_clips with the timelineId as mediaRef); it then appears as a clip with mediaType 'sequence'.",
+        description: "Creates a timeline and switches to it — every read and edit tool now targets it. Without 'from', the new timeline is empty and inherits fps/resolution from the previously active one. With 'from', it's a full copy of that timeline — the versioning primitive: copy, then edit the copy (\"keep this and make a tighter version\", \"make a 9:16 version too\") while the original stays intact; every clip and track id in the copy is NEW, so re-read get_timeline before editing. Undoable.\n\nOnly call this when the user explicitly asks for a new timeline, copy, or alternate version. Never create one to stage work (a rough cut, then a timeline of overlays or graphics) or to protect the original — edit the active timeline in place; edits are undoable. A timeline can be placed inside another as a single clip (add_clips with the timelineId as mediaRef); it then appears as a clip with mediaType 'sequence'. Rename or delete a timeline with manage_timelines.",
         inputSchema: objectSchema(
             properties: [
                 "name": ["type": "string", "description": "Optional display name. Defaults to 'Timeline N', or '<source> copy' when duplicating."],
@@ -15,7 +15,7 @@ extension SharedToolDefinitions {
 
     public static let setActiveTimeline = AgentTool(
         name: .setActiveTimeline,
-        description: "Switches the active timeline — the one every read and edit tool targets and the one the user sees. get_media lists the project's timelines (with timelineId). Always re-read get_timeline after switching; clip and track ids from the previous timeline are no longer valid targets.\n\nTo edit the contents of a nested timeline (a clip with mediaType 'sequence'), switch to its mediaRef.",
+        description: "Switches the active timeline — the one every read and edit tool targets and the one the user sees. get_media lists the project's timelines (with timelineId). Always re-read get_timeline after switching; clip and track ids from the previous timeline are no longer valid targets.\n\nTo edit the contents of a nested timeline (a clip with mediaType 'sequence'), switch to its mediaRef. manage_timelines lists, renames, and deletes timelines.",
         inputSchema: objectSchema(
             properties: [
                 "timelineId": ["type": "string", "description": "Timeline id from get_media's timelines list (or a sequence clip's mediaRef)."],

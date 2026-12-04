@@ -131,8 +131,7 @@ extension ToolExecutor {
         }
 
         if !timelineIds.isEmpty {
-            let nestRefs = editor.timelines.flatMap(\.tracks).flatMap(\.clips)
-                .filter { timelineIds.contains($0.mediaRef) }.count
+            let nestRefs = nestClipCount(referencing: timelineIds, editor: editor)
             if nestRefs > 0 {
                 warnings.append("\(nestRefs) nest clip(s) still reference deleted timeline(s) and will render black.")
             }
