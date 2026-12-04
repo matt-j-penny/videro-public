@@ -28,6 +28,7 @@ public enum MediaTools {
             if entry.hasAudio == true, entry.type == .video { a["hasAudio"] = true }
             if let path = FolderPaths.pathString(entry.folderId, folders: folders) { a["folder"] = path }
             if pending, let status { a["generationStatus"] = status }
+            if let clicks = entry.clicks, !clicks.isEmpty { a["clickCount"] = clicks.count }
             assets.append(a)
         }
 

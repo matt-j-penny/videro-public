@@ -30,6 +30,8 @@ public struct MediaManifestEntry: Codable, Sendable, Equatable, Identifiable {
     public var folderId: String?
     public var generationStatus: String?
     public var importInput: MediaImportInput?
+    /// Mouse clicks captured while a screen recording was made.
+    public var clicks: [RecordedClick]?
 
     public init(
         id: String,
@@ -43,7 +45,8 @@ public struct MediaManifestEntry: Codable, Sendable, Equatable, Identifiable {
         hasAudio: Bool? = nil,
         folderId: String? = nil,
         generationStatus: String? = nil,
-        importInput: MediaImportInput? = nil
+        importInput: MediaImportInput? = nil,
+        clicks: [RecordedClick]? = nil
     ) {
         self.id = id
         self.name = name
@@ -57,6 +60,7 @@ public struct MediaManifestEntry: Codable, Sendable, Equatable, Identifiable {
         self.folderId = folderId
         self.generationStatus = generationStatus
         self.importInput = importInput
+        self.clicks = clicks
     }
 }
 

@@ -45,16 +45,22 @@ struct ScreenRecordingSource: @unchecked Sendable {
     let filter: SCContentFilter
     let content: Content
     let size: ScreenRecordingVideoSize?
+    /// The recorded area in global top-left screen points, for placing clicks; nil when it isn't one display or window.
+    let frame: CGRect?
 
     init(filter: SCContentFilter) {
         self.filter = filter
         size = ScreenRecordingVideoSize(pointSize: filter.contentRect.size, pixelScale: CGFloat(filter.pointPixelScale))
         if filter.style == .window, let window = filter.includedWindows.first {
             content = .window(application: window.owningApplication?.applicationName, title: window.title)
+            // ponytail: the window's frame when chosen; track window moves if recordings of moved windows need it.
+            frame = window.frame
         } else if filter.style == .display, let display = filter.includedDisplays.first {
             content = .display(display.displayID)
+            frame = CGDisplayBounds(display.displayID)
         } else {
             content = .other
+            frame = nil
         }
     }
 }
@@ -94,6 +100,7 @@ struct ScreenRecordingResult: Sendable {
     let wasCutShort: Bool
     let wroteSystemAudio: Bool
     let wroteMicrophone: Bool
+    let clicks: [RecordedClick]
 }
 
 /// Captures one display or window, with optional audio, to files. Samples arrive on `queue`, which is also the actor's executor.
@@ -128,6 +135,8 @@ actor ScreenRecorder {
     private var latestWrittenFrameTime = CMTime.invalid
     private var isFinished = false
     private var reportedWriterFailure = false
+    private var recordedFrame: CGRect?
+    private var clicks: [RecordedClick] = []
 
     init(
         files: ScreenRecordingFiles,
@@ -144,6 +153,7 @@ actor ScreenRecorder {
     }
 
     func start(source: ScreenRecordingSource) async throws {
+        recordedFrame = source.frame
         let videoSettings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.hevc,
             AVVideoWidthKey: size.width,
@@ -212,6 +222,16 @@ actor ScreenRecorder {
         }
     }
 
+    /// Keeps a click that landed inside the recorded area while recording, on the movie's own clock.
+    func noteClick(atHostTime time: CMTime, location: CGPoint, button: RecordedClick.Button, count: Int) {
+        guard !isFinished, startTime.isValid, time.isValid, time >= startTime, let recordedFrame,
+              let adjusted = pauses.adjusted(time, origin: startTime),
+              let point = RecordedClick.normalized(location, in: recordedFrame) else { return }
+        clicks.append(RecordedClick(
+            seconds: (adjusted - startTime).seconds, x: point.x, y: point.y, button: button, count: count
+        ))
+    }
+
     /// The request can land after later samples were written, so the pause begins no earlier than the newest of them.
     func pause(atHostTime time: CMTime) {
         pauses.pause(at: latestAcceptedCaptureTime.isValid ? max(time, latestAcceptedCaptureTime) : time)
@@ -260,7 +280,8 @@ actor ScreenRecorder {
             endTime: latestFrameTime,
             wasCutShort: wasCutShort,
             wroteSystemAudio: wroteSystemAudio,
-            wroteMicrophone: wroteMicrophone
+            wroteMicrophone: wroteMicrophone,
+            clicks: clicks.sorted { $0.seconds < $1.seconds }
         )
     }
 

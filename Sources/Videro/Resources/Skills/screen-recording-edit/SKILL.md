@@ -84,6 +84,8 @@ Write the plan before applying it: each full-screen stretch with its frames and 
 3. **Full-screen stretches.** For every webcam clip inside a full-screen stretch: `apply_layout` `full` with those clips as `main`, then `set_clip_properties` `transform` `{centerX: 0.5, centerY: 0.5, width: 1.08, height: 1.08}` and `edgeRounding` 0. The 8% overscan keeps rounded corners off canvas during the move.
 4. Re-read `get_timeline` and note the static `transform` and `crop` of one PiP webcam clip and one full-screen webcam clip. These are the two states the transitions move between. Keyframe `position` is the top-left corner: `centerX − width ÷ 2`, `centerY − height ÷ 2`. Keyframe `scale` is `[width, height]`. Keyframe `crop` is `[top, right, bottom, left]`.
 
+5. **Zooms on clicks.** If the screen recording was made in Videro, `get_media` shows its `clickCount` and `inspect_media` lists each click's source seconds and 0–1 position. Only zoom when the user's profile or request asks for it. Then zoom the screen clip toward the click, starting on the click and holding while the speaker works there. Group clicks less than 2 seconds apart into one zoom.
+
 ## 6. Animate every change
 
 Never cut between states. Every change gets a 14-frame move with `set_keyframes` on `position`, `scale`, and `crop` together, all rows `smooth`. Frames are clip-relative.

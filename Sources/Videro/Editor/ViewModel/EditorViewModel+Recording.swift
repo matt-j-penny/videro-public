@@ -14,6 +14,7 @@ struct RecordedMedia: Sendable {
 
     let url: URL
     let kind: Kind
+    var clicks: [RecordedClick] = []
 }
 
 /// One media asset of an installed recording, and which part of the recording it holds.
@@ -54,11 +55,9 @@ extension EditorViewModel {
                     workAlreadyAdmitted: true,
                     keepsStagedFileOnFailure: true
                 )
-                recorded.append(RecordedAsset(kind: item.kind, asset: MediaAsset(
-                    url: committedURL,
-                    type: item.kind.clipType,
-                    name: recordingAssetName(name, kind: item.kind)
-                )))
+                let asset = MediaAsset(url: committedURL, type: item.kind.clipType, name: recordingAssetName(name, kind: item.kind))
+                if !item.clicks.isEmpty { asset.clicks = item.clicks }
+                recorded.append(RecordedAsset(kind: item.kind, asset: asset))
             } catch {
                 failure = error
                 break

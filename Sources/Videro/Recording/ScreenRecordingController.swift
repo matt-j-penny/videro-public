@@ -151,6 +151,7 @@ final class ScreenRecordingController: NSObject {
     @ObservationIgnored private var freeSpaceTask: Task<Void, Never>?
     @ObservationIgnored private var statusItem: NSStatusItem?
     @ObservationIgnored private let overlayPanels = RecordingOverlayPanels()
+    @ObservationIgnored private let clickMonitor = RecordingClickMonitor()
     /// The setup panel's live checks. Only this controller starts them, so a take can stop them before taking the devices.
     let cameraPreview = CameraPreviewMonitor()
     let microphoneLevels = MicrophoneLevelMonitor()
@@ -460,6 +461,11 @@ final class ScreenRecordingController: NSObject {
                 return
             }
             state = .recording(since: .now)
+            if let screen {
+                clickMonitor.start { time, location, button, count in
+                    Task { await screen.noteClick(atHostTime: time, location: location, button: button, count: count) }
+                }
+            }
             showStatusItem()
             watchFreeSpace()
             overlayPanels.show(recording: self, camera: camera?.preview)
@@ -609,6 +615,7 @@ final class ScreenRecordingController: NSObject {
         guard alert.runModal() == .alertSecondButtonReturn, isRecording,
               self.take?.files.directory == take.files.directory else { return }
         state = .finishing
+        clickMonitor.stop()
         removeStatusItem()
         overlayPanels.close()
         task = Task { [weak self] in
@@ -629,6 +636,7 @@ final class ScreenRecordingController: NSObject {
         guard isRecording, let take else { return }
         freeSpaceTask?.cancel()
         state = .finishing
+        clickMonitor.stop()
         removeStatusItem()
         overlayPanels.close()
         let name = take.name
@@ -654,7 +662,7 @@ final class ScreenRecordingController: NSObject {
                 let wroteMicrophone = screenResult?.wroteMicrophone ?? cameraResult?.wroteMicrophone ?? false
                 let wroteSystemAudio = screenResult?.wroteSystemAudio ?? false
                 var media: [RecordedMedia] = []
-                if screenResult != nil { media.append(RecordedMedia(url: take.files.screen, kind: .screen)) }
+                if let screenResult { media.append(RecordedMedia(url: take.files.screen, kind: .screen, clicks: screenResult.clicks)) }
                 if wroteCamera { media.append(RecordedMedia(url: take.files.camera, kind: .camera)) }
                 if wroteMicrophone { media.append(RecordedMedia(url: take.files.microphone, kind: .microphone)) }
                 if wroteSystemAudio { media.append(RecordedMedia(url: take.files.systemAudio, kind: .systemAudio)) }
@@ -763,6 +771,7 @@ final class ScreenRecordingController: NSObject {
         freeSpaceTask = nil
         take = nil
         state = .idle
+        clickMonitor.stop()
         removeStatusItem()
         overlayPanels.close()
         if Self.active === self { Self.active = nil }
