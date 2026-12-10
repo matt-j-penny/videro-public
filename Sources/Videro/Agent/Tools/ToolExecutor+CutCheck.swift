@@ -83,7 +83,7 @@ extension ToolExecutor {
         var loudness: [String: (start: Int, frames: [Float])] = [:]
         for clip in clips where clip.durationFrames > 0 {
             try Task.checkCancellation()
-            loudness[clip.id] = await frameLoudness(editor, clipId: clip.id)
+            loudness[clip.id] = await editor.clipFrameLoudness(clipId: clip.id)
         }
         try Task.checkCancellation()
         guard editor.activeTimelineId == timelineId,

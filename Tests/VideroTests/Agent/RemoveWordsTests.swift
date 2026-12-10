@@ -364,3 +364,15 @@ struct RemoveSilenceParamTests {
         #expect(harness.editor.timeline.tracks[1].clips == [second])
     }
 }
+
+@Suite("Script word cuts")
+@MainActor
+struct ScriptWordCutTests {
+    @Test func staleScriptIsRefusedWithoutEditingTheTimeline() async {
+        let h = ToolHarness()
+        let before = h.editor.timeline
+        let refusal = await h.editor.cutTranscriptWords(0...0, seen: [StoryboardWord(text: "gone", startFrame: 0, endFrame: 10)])
+        #expect(refusal != nil)
+        #expect(h.editor.timeline == before)
+    }
+}

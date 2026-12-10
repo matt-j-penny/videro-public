@@ -1,8 +1,15 @@
 import SwiftUI
 
-/// Before the board exists: mark passages of the transcript with what the graphic there should be, then ask the agent.
+/// Before the board exists: cut the script down, mark passages of the transcript with what the graphic there should be, then ask the agent.
 struct StoryboardBriefView: View {
+    enum Step: Hashable {
+        case script, directions
+    }
+
     @Environment(EditorViewModel.self) private var editor
+    @State private var step: Step = .directions
+    @State private var cutTask: Task<Void, Never>?
+    @State private var cutRefusal: String?
     @State private var transcript: StoryboardTranscript?
     @State private var loadFailure: String?
     @State private var wantsTranscription = false
@@ -12,6 +19,7 @@ struct StoryboardBriefView: View {
     @State private var pickingTemplate = false
     @State private var refusal: String?
     @State private var cover: StoryboardCover = .timeline
+    @AppStorage("storyboardTranscriptSpacesLines") private var spacesLines = false
 
     private struct LoadRequest: Hashable {
         let revision: Int
@@ -32,13 +40,30 @@ struct StoryboardBriefView: View {
                 transcriptPane
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
-                directionsPane
-                    .frame(width: AppTheme.Storyboard.briefSidebarWidth)
-                    .frame(maxHeight: .infinity, alignment: .top)
+                VStack(alignment: .leading, spacing: AppTheme.Spacing.zero) {
+                    Picker(L10n.string("Step"), selection: $step) {
+                        Text(L10n.string("Script")).tag(Step.script)
+                        Text(L10n.string("Directions")).tag(Step.directions)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .padding([.horizontal, .top], AppTheme.Spacing.xl)
+                    switch step {
+                    case .script: scriptPane
+                    case .directions: directionsPane
+                    }
+                }
+                .frame(width: AppTheme.Storyboard.briefSidebarWidth)
+                .frame(maxHeight: .infinity, alignment: .top)
             }
             Divider()
-            footer
+            switch step {
+            case .script: scriptFooter
+            case .directions: footer
+            }
         }
+        .onChange(of: step) { _, _ in selection = nil }
+        .onDisappear { cutTask?.cancel() }
         .task(id: LoadRequest(revision: editor.timelineRenderRevision, transcribing: wantsTranscription)) {
             await load(transcribing: wantsTranscription)
         }
@@ -80,7 +105,8 @@ struct StoryboardBriefView: View {
                 } else {
                     TranscriptSelectionView(
                         words: transcript.words,
-                        marked: directions.compactMap { Self.wordRange(of: $0, in: transcript.words) },
+                        marked: step == .script ? [] : directions.compactMap { Self.wordRange(of: $0, in: transcript.words) },
+                        spacesLines: spacesLines,
                         selection: $selection
                     )
                 }
@@ -137,6 +163,94 @@ struct StoryboardBriefView: View {
         return first...last
     }
 
+    // MARK: Script
+
+    private var selectedWords: [StoryboardWord]? {
+        selection.flatMap { range in
+            transcript.flatMap { range.upperBound < $0.words.count ? Array($0.words[range]) : nil }
+        }
+    }
+
+    private var scriptPane: some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.lg) {
+            selectionSummary
+            if let cutRefusal {
+                Text(cutRefusal)
+                    .font(.system(size: AppTheme.FontSize.sm))
+                    .foregroundStyle(AppTheme.Status.errorColor)
+            }
+            HStack(spacing: AppTheme.Spacing.sm) {
+                if cutTask != nil { ProgressView().controlSize(.small) }
+                Spacer(minLength: AppTheme.Spacing.zero)
+                Button(L10n.string("Undo")) { _ = editor.undo.undoLatest() }
+                    .keyboardShortcut("z", modifiers: .command)
+                    .disabled(cutTask != nil)
+                Button(L10n.string("Cut Words"), action: cutSelection)
+                    .keyboardShortcut(.delete, modifiers: [])
+                    .disabled(selectedWords == nil || cutTask != nil || isForeignBoard)
+            }
+            Divider()
+            Text(L10n.string("Select the words you don't want and press Delete to cut them from the timeline. Then continue to directions."))
+                .font(.system(size: AppTheme.FontSize.sm))
+                .foregroundStyle(AppTheme.Text.tertiaryColor)
+            Spacer(minLength: AppTheme.Spacing.zero)
+        }
+        .padding(AppTheme.Spacing.xl)
+        .onChange(of: selection) { _, _ in cutRefusal = nil }
+    }
+
+    private func cutSelection() {
+        guard cutTask == nil, let selection, let words = transcript?.words else { return }
+        cutTask = Task {
+            let refusal = await editor.cutTranscriptWords(selection, seen: words)
+            cutTask = nil
+            guard !Task.isCancelled else { return }
+            cutRefusal = refusal
+            if refusal == nil { self.selection = nil }
+        }
+    }
+
+    private var lineSpacingToggle: some View {
+        Toggle(isOn: $spacesLines) {
+            Image(systemName: "arrow.up.and.down.text.horizontal")
+        }
+        .toggleStyle(.button)
+        .help(L10n.string("Space Out Lines"))
+        .accessibilityLabel(L10n.string("Space Out Lines"))
+    }
+
+    private var scriptFooter: some View {
+        HStack(spacing: AppTheme.Spacing.md) {
+            lineSpacingToggle
+            Spacer(minLength: AppTheme.Spacing.zero)
+            Button(L10n.string("Close")) { editor.storyboardSheet = nil }
+                .keyboardShortcut(.cancelAction)
+            Button(L10n.string("Continue")) { step = .directions }
+                .keyboardShortcut(.defaultAction)
+                .disabled(cutTask != nil)
+        }
+        .padding(.horizontal, AppTheme.Spacing.xl)
+        .padding(.vertical, AppTheme.Spacing.md)
+    }
+
+    @ViewBuilder
+    private var selectionSummary: some View {
+        if let selected = selectedWords, let first = selected.first, let last = selected.last {
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+                Text(verbatim: "\(StoryboardOptionCard.time(first.startFrame, fps: editor.timeline.fps)) – \(StoryboardOptionCard.time(last.endFrame, fps: editor.timeline.fps))")
+                    .font(.system(size: AppTheme.FontSize.sm).monospacedDigit())
+                    .foregroundStyle(AppTheme.Text.secondaryColor)
+                Text(verbatim: "“\(selected.map(\.text).joined(separator: " "))”")
+                    .font(.system(size: AppTheme.FontSize.sm))
+                    .lineLimit(3)
+            }
+        } else {
+            Text(L10n.string("Select words in the transcript."))
+                .font(.system(size: AppTheme.FontSize.sm))
+                .foregroundStyle(AppTheme.Text.tertiaryColor)
+        }
+    }
+
     // MARK: Directions
 
     private var directionsPane: some View {
@@ -160,23 +274,9 @@ struct StoryboardBriefView: View {
     }
 
     private var composer: some View {
-        let fps = editor.timeline.fps
-        let selected = selection.flatMap { range in
-            transcript.flatMap { range.upperBound < $0.words.count ? Array($0.words[range]) : nil }
-        }
+        let selected = selectedWords
         return VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
-            if let selected, let first = selected.first, let last = selected.last {
-                Text(verbatim: "\(StoryboardOptionCard.time(first.startFrame, fps: fps)) – \(StoryboardOptionCard.time(last.endFrame, fps: fps))")
-                    .font(.system(size: AppTheme.FontSize.sm).monospacedDigit())
-                    .foregroundStyle(AppTheme.Text.secondaryColor)
-                Text(verbatim: "“\(selected.map(\.text).joined(separator: " "))”")
-                    .font(.system(size: AppTheme.FontSize.sm))
-                    .lineLimit(3)
-            } else {
-                Text(L10n.string("Select words in the transcript."))
-                    .font(.system(size: AppTheme.FontSize.sm))
-                    .foregroundStyle(AppTheme.Text.tertiaryColor)
-            }
+            selectionSummary
             TextField(L10n.string("Describe the graphic"), text: $instruction, axis: .vertical)
                 .lineLimit(AppTheme.Storyboard.instructionMinLines...)
                 .textFieldStyle(.roundedBorder)
@@ -214,6 +314,8 @@ struct StoryboardBriefView: View {
             HStack {
                 Spacer(minLength: AppTheme.Spacing.zero)
                 Button(L10n.string("Add Direction"), action: addDirection)
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.Accent.brand)
                     .disabled(selected == nil || isForeignBoard
                         || (template == nil && instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
             }
@@ -313,6 +415,7 @@ struct StoryboardBriefView: View {
             }
             .pickerStyle(.menu)
             .fixedSize()
+            lineSpacingToggle
             if !editor.agentService.canStream {
                 Text(L10n.string("Connect a model in the Agent panel to create a storyboard."))
                     .font(.system(size: AppTheme.FontSize.sm))

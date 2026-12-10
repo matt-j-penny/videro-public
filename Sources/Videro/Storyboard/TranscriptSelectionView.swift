@@ -6,6 +6,8 @@ struct TranscriptSelectionView: NSViewRepresentable {
     let words: [StoryboardWord]
     /// Word index ranges drawn as marked passages.
     let marked: [ClosedRange<Int>]
+    /// Puts a blank line's worth of space between transcript lines.
+    var spacesLines = false
     @Binding var selection: ClosedRange<Int>?
 
     func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
@@ -31,21 +33,26 @@ struct TranscriptSelectionView: NSViewRepresentable {
             coordinator.words = words
             let layout = TranscriptText(words: words)
             coordinator.wordRanges = layout.wordRanges
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.lineSpacing = AppTheme.Spacing.xs
             coordinator.isApplyingSelection = true
             textView.textStorage?.setAttributedString(NSAttributedString(string: layout.string, attributes: [
                 .font: NSFont.systemFont(ofSize: AppTheme.FontSize.md),
                 .foregroundColor: NSColor.labelColor,
-                .paragraphStyle: paragraph,
             ]))
             coordinator.isApplyingSelection = false
             coordinator.marked = nil
+            coordinator.spacesLines = nil
+        }
+        if coordinator.spacesLines != spacesLines, let storage = textView.textStorage {
+            coordinator.spacesLines = spacesLines
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineSpacing = AppTheme.Spacing.xs
+            paragraph.paragraphSpacing = spacesLines ? AppTheme.Spacing.lg : AppTheme.Spacing.zero
+            storage.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: storage.length))
         }
         if coordinator.marked != marked, let storage = textView.textStorage {
             coordinator.marked = marked
             storage.removeAttribute(.backgroundColor, range: NSRange(location: 0, length: storage.length))
-            let tint = AppTheme.Accent.brandNSColor.withAlphaComponent(AppTheme.Opacity.muted)
+            let tint = AppTheme.Accent.brandNSColor.withAlphaComponent(AppTheme.Opacity.strong)
             for range in marked {
                 if let chars = coordinator.characters(of: range) { storage.addAttribute(.backgroundColor, value: tint, range: chars) }
             }
@@ -63,6 +70,7 @@ struct TranscriptSelectionView: NSViewRepresentable {
         var words: [StoryboardWord] = []
         var wordRanges: [NSRange] = []
         var marked: [ClosedRange<Int>]?
+        var spacesLines: Bool?
         var isApplyingSelection = false
 
         init(selection: Binding<ClosedRange<Int>?>) { self.selection = selection }
