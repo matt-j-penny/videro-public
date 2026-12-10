@@ -303,7 +303,7 @@ struct TemplateThumbnail: View {
         )
         .onHover { isHovering = $0 }
         .task(id: library.thumbnailURL(for: template)) {
-            image = await MotionTemplateLibrary.thumbnail(at: library.thumbnailURL(for: template))
+            image = await MotionTemplateCatalog.shared.thumbnail(for: template, in: library)
         }
         .task(id: isHovering) {
             guard isHovering else { isPlaying = false; return }

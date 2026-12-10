@@ -100,6 +100,9 @@ final class MotionTemplateCatalog {
     @ObservationIgnored private let userStore: UserTemplateStore
     @ObservationIgnored private var loading: Task<MotionTemplateLibrary, Error>?
     @ObservationIgnored private var appliedRevision = 0
+    @ObservationIgnored private var thumbnailRenders: [String: Task<CGImage?, Never>] = [:]
+    private static let thumbnailGate = AsyncSemaphore(value: 2)
+    private nonisolated static let thumbnailWidth = 480
 
     init(userStore: UserTemplateStore = UserTemplateStore(root: UserTemplateStore.defaultRoot)) {
         self.userStore = userStore
@@ -157,6 +160,58 @@ final class MotionTemplateCatalog {
     func removeUserTemplate(id: String) async throws {
         try await load()
         apply(try await userStore.remove(id: id))
+    }
+
+    /// The template's saved thumbnail; one of the user's own gets rendered and saved the first time it is asked for.
+    func thumbnail(for template: MotionTemplate, in library: MotionTemplateLibrary) async -> CGImage? {
+        let url = library.thumbnailURL(for: template)
+        if let image = await MotionTemplateLibrary.thumbnail(at: url) { return image }
+        guard library.isUserTemplate(template) else { return nil }
+        if let render = thumbnailRenders[template.id] { return await render.value }
+        let page = library.pageURL(for: template)
+        let render = Task { await Self.renderThumbnail(page: page, to: url, templateId: template.id) }
+        thumbnailRenders[template.id] = render
+        let image = await render.value
+        thumbnailRenders[template.id] = nil
+        return image
+    }
+
+    private static func renderThumbnail(page: URL, to url: URL, templateId: String) async -> CGImage? {
+        do {
+            let html = try await TemplatePageFile.read(page)
+            try await thumbnailGate.wait()
+            let frame: CGImage?
+            do {
+                frame = try await TemplateVideoGenerator.frames(page: html, fileURL: page, at: [TemplatePage(html: html).durationSeconds / 2]).first
+                await thumbnailGate.signal()
+            } catch {
+                await thumbnailGate.signal()
+                throw error
+            }
+            guard let frame else { return nil }
+            return try await saveThumbnail(frame, to: url)
+        } catch {
+            Log.app.error("template thumbnail failed id=\(templateId): \(Log.detail(error))")
+            return nil
+        }
+    }
+
+    @concurrent
+    private static func saveThumbnail(_ frame: CGImage, to url: URL) async throws -> CGImage {
+        let width = min(thumbnailWidth, frame.width)
+        let height = max(1, frame.height * width / max(frame.width, 1))
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { throw CocoaError(.fileWriteUnknown) }
+        context.interpolationQuality = .high
+        context.draw(frame, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let image = context.makeImage(), let data = ImageEncoder.encodeJPEG(image, quality: 0.7) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
+        return image
     }
 
     private func apply(_ list: UserTemplateStore.List) {
@@ -256,6 +311,7 @@ actor UserTemplateStore {
         let remaining = try readCatalog().filter { $0.id != id }
         try writeCatalog(remaining)
         revision += 1
+        try? FileManager.default.removeItem(at: root.appendingPathComponent("thumbnails/\(id).jpg"))
         do {
             try FileManager.default.removeItem(at: root.appendingPathComponent(id, isDirectory: true))
         } catch {
