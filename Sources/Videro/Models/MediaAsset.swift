@@ -233,8 +233,8 @@ final class MediaAsset: Identifiable {
                     sourceWidth = Int(abs(corrected.width))
                     sourceHeight = Int(abs(corrected.height))
                 }
-                if let rate = try? await videoTrack.load(.nominalFrameRate), rate > 0 {
-                    sourceFPS = Double(rate)
+                if let (rate, shortestFrame) = try? await videoTrack.load(.nominalFrameRate, .minFrameDuration) {
+                    sourceFPS = SourceFrameRate.constant(averageFPS: Double(rate), shortestFrameSeconds: shortestFrame.seconds)
                 }
                 videoDuration = (try? await videoTrack.load(.timeRange))?.duration.seconds
             }

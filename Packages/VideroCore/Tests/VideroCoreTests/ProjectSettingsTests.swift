@@ -38,6 +38,17 @@ struct ProjectSettingsTests {
         let unusable = MediaInfo(id: "u", type: .video, durationSeconds: 1, hasAudio: false, sourceFPS: 0.2)
         #expect(unusable.roundedFPS == nil)
     }
+
+    @Test(arguments: [
+        (10.083, 1.0 / 150, nil),
+        (24.99, 0.0317, 24.99),
+        (29.97, 1.0 / 29.97, 29.97),
+        (30, 0, 30),
+        (0, 1.0 / 30, nil),
+    ] as [(Double, Double, Double?)])
+    func variableRateTracksHaveNoConstantFrameRate(averageFPS: Double, shortestFrameSeconds: Double, expected: Double?) {
+        #expect(SourceFrameRate.constant(averageFPS: averageFPS, shortestFrameSeconds: shortestFrameSeconds) == expected)
+    }
 }
 
 @Suite("Track and nesting rules")
