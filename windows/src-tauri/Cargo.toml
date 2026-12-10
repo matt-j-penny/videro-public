@@ -27,5 +27,9 @@ trash = "5"
 tauri-plugin-updater = "2"
 png = "0.18"
 
+[features]
+# Links FFmpeg statically; scripts/build-ffmpeg-mac.sh builds the libraries for a Mac bundle.
+static-ffmpeg = ["ffmpeg-next/static"]
+
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }

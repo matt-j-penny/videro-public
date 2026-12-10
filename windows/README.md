@@ -27,7 +27,7 @@ swift build -c release --package-path windows/engine
 cd windows && npm install && npx tauri dev --release
 ```
 
-The engine is a Tauri sidecar (`bundle.externalBin`). `build.rs` copies `engine/.build/release/videro-engine` to `src-tauri/binaries/videro-engine-<target triple>`, Tauri copies it beside the app's executable, and the app runs the `videro-engine` beside its own executable. That holds for `tauri dev`, `cargo run`, `cargo test`, the Mac bundle (`Contents/MacOS`) and the Windows install folder. Rebuild the app after rebuilding the engine. A `.videro` path passed on the command line opens at launch.
+The engine is a Tauri sidecar (`bundle.externalBin`). `build.rs` copies `engine/.build/release/videro-engine` to `src-tauri/binaries/videro-engine-<target triple>`, Tauri copies it beside the app's executable, and the app runs the `videro-engine` beside its own executable. That holds for `tauri dev`, `cargo run`, `cargo test`, the Mac bundle (`Contents/MacOS`) and the Windows install folder. On a Mac, SwiftPM writes every architecture to that one folder, so `build.rs` refuses an engine not built for the Rust target. Rebuild the app after rebuilding the engine. A `.videro` path passed on the command line opens at launch.
 
 ## Windows release
 
@@ -57,6 +57,16 @@ The installer is `src-tauri/target/release/bundle/nsis/Videro_<version>_x64-setu
 3. Before bundling, runs `stage-windows-runtime.mjs verify`: every DLL the built `videro.exe`, `videro-engine.exe` and the staged DLLs import must be staged or come with Windows.
 
 The installer also installs Skills and Templates beside the executable and the WebView2 runtime when Windows lacks it. sherpa-onnx and ONNX Runtime are linked into `videro.exe`, and fonts are compiled into its assets. The speech and VAD models are not bundled: they download on first use, as below. Nothing is written to the install folder: settings, the project registry, profiles and the agent CLIs' working folders are in the app data folder (`%APPDATA%\com.videro.windows`); the speech model, samples and the WebView's data are in the local app data folder (`%LOCALAPPDATA%\com.videro.windows`), and transcripts in its `Cache` folder, the only one Clear Cache empties; API keys are in Windows Credential Manager. Windows' app cache folder is the local app data folder itself, which is why the cache has a folder of its own.
+
+## Intel Mac release
+
+The Mac app is Apple silicon only, so Intel Macs get this editor. `/publish` runs `node windows/scripts/release-intel.mjs` on the Apple silicon Mac after `scripts/release.sh`:
+
+1. Builds the engine with `--arch x86_64`, and static LGPL FFmpeg for x86_64 with `scripts/build-ffmpeg-mac.sh` (system libraries and VideoToolbox only; cached in `src-tauri/target`).
+2. Builds `x86_64-apple-darwin` with the `static-ffmpeg` feature and `tauri.intel.conf.json` (an ad-hoc signed `.app`), at the Mac app's version and minimum macOS from its `Info.plist`.
+3. Checks both executables are x86_64 and link only system libraries, zips the app and uploads `Videro-Intel-<version>-<build>.zip` beside the Mac release in R2, pointing `Videro-Intel.zip` at it. `--dry-run` stops before uploading.
+
+It needs `nasm`, `pkg-config` and `rustup target add x86_64-apple-darwin`. The build runs on Apple silicon under Rosetta for testing. There are no in-app updates on the Mac yet.
 
 ## Editing
 

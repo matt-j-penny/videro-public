@@ -50,6 +50,32 @@ export function parseEnv(text) {
   return values;
 }
 
+/// The R2 credentials and public URL from `.env.release` at the repository root.
+export function readReleaseEnv(root) {
+  const env = parseEnv(readFileSync(join(root, '.env.release'), 'utf8'));
+  for (const key of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'R2_PUBLIC_BASE_URL']) {
+    if (!env[key]) throw new Error(`${key} is missing from .env.release`);
+  }
+  return env;
+}
+
+/// Uploads into, and copies within, one folder of the release bucket.
+export function r2Folder(env, prefix) {
+  const folder = `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET}/${prefix}`;
+  const auth = ['--aws-sigv4', 'aws:amz:auto:s3', '--user', `${env.R2_ACCESS_KEY_ID}:${env.R2_SECRET_ACCESS_KEY}`];
+  const headers = (contentType, cacheControl) => ['-H', `Content-Type: ${contentType}`, '-H', `Cache-Control: ${cacheControl}`];
+  return {
+    upload: (file, contentType, cacheControl) => execFileSync('curl', [
+      '-sSf', ...auth, ...headers(contentType, cacheControl), '-T', file, `${folder}/${basename(file)}`,
+    ], { stdio: 'inherit' }),
+    copy: (from, to, contentType, cacheControl) => execFileSync('curl', [
+      '-sSf', '-X', 'PUT', ...auth, ...headers(contentType, cacheControl),
+      '-H', `x-amz-copy-source: /${env.R2_BUCKET}/${prefix}/${from}`, '-H', 'x-amz-metadata-directive: REPLACE',
+      `${folder}/${to}`,
+    ], { stdio: ['ignore', 'ignore', 'inherit'] }),
+  };
+}
+
 /// Minisign data as Tauri writes it: base64 of "untrusted comment: …\n<base64 payload>\n…"; returns each payload line.
 function minisignPayloads(encoded) {
   return Buffer.from(encoded.trim(), 'base64').toString('utf8').split('\n')
@@ -141,19 +167,11 @@ async function main() {
       return;
     }
 
-    const env = parseEnv(readFileSync(join(root, '.env.release'), 'utf8'));
-    for (const key of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'R2_PUBLIC_BASE_URL']) {
-      if (!env[key]) throw new Error(`${key} is missing from .env.release`);
-    }
+    const env = readReleaseEnv(root);
     if (`${env.R2_PUBLIC_BASE_URL}/${PREFIX}` !== publicFolder) {
       throw new Error(`the updater endpoint is ${endpoint} but releases publish to ${env.R2_PUBLIC_BASE_URL}/${PREFIX}/latest.json`);
     }
-    const uploadFolder = `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.R2_BUCKET}/${PREFIX}`;
-    const upload = (file, contentType, cacheControl) => execFileSync('curl', [
-      '-sSf', '--aws-sigv4', 'aws:amz:auto:s3', '--user', `${env.R2_ACCESS_KEY_ID}:${env.R2_SECRET_ACCESS_KEY}`,
-      '-H', `Content-Type: ${contentType}`, '-H', `Cache-Control: ${cacheControl}`,
-      '-T', file, `${uploadFolder}/${basename(file)}`,
-    ], { stdio: 'inherit' });
+    const { upload } = r2Folder(env, PREFIX);
 
     // The installer goes up first so latest.json never points at a missing file.
     console.log(`==> Uploading ${name}`);
