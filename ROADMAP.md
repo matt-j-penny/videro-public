@@ -6,11 +6,15 @@ Things we want to do and add. The list is in no particular order and will grow.
 
 These are the next things to work on, in this order.
 
-1. **Rough cut button.** A button somewhere in the editor that runs a rough cut in one click. It must be optimised to run fast.
-2. **Headless and multiple projects at once.** Run Videro headless, so the agent can edit a project without it open in the editor, and work on several projects at the same time. Today, editing or previewing one video while Claude edits another breaks the editor. Each project must keep its own state, playback and edits without interfering with the others.
-3. **Profiles.** Finish the Profiles section in Settings so it holds the right things about how we like to edit videos.
-4. **Edit history.** Record the full creation and edit history of every project, so it can later be reviewed by us or by AI and used to train how Videro edits. Log every change as it lands, whether made by hand, in the side chat or by Claude over MCP, with who made it, when, and what it touched (the words, media and time ranges, not just ids). Also log what was asked for (side chat messages, and the request behind each MCP edit), undo and redo, marker notes and resolutions, storyboard accept, revise and new-idea notes, profile changes, and imports, generated media and rendered templates. Store only what changed after a starting snapshot, so any point can be rebuilt, and keep a copy outside the project package so history survives deleting a project. The review process itself comes later.
-5. **Templates.** Templates built into the app, such as motion graphics templates, and possibly packs and styles as well.
+1. **Graphics as editor elements.** Build as much as possible in the editor from individual elements (text, shapes, images, clips, keyframes) instead of rendering one single overlay with something like HyperFrames, so every piece stays editable on the timeline.
+2. **Element templates.** Save these element-based graphics as templates that the agent can fully edit: every element, its text, timing, position and style.
+3. **Templates by aspect ratio.** Separate templates into 9:16 and 16:9, and only offer the ones that match the timeline.
+4. **Always follow the profile.** The agent follows the active profile at all times, unless the user explicitly says otherwise.
+5. **Rough cut button.** A button somewhere in the editor that runs a rough cut in one click. It must be optimised to run fast.
+6. **Headless and multiple projects at once.** Run Videro headless, so the agent can edit a project without it open in the editor, and work on several projects at the same time. Today, editing or previewing one video while Claude edits another breaks the editor. Each project must keep its own state, playback and edits without interfering with the others.
+7. **Profiles.** Finish the Profiles section in Settings so it holds the right things about how we like to edit videos.
+8. **Edit history.** Record the full creation and edit history of every project, so it can later be reviewed by us or by AI and used to train how Videro edits. Log every change as it lands, whether made by hand, in the side chat or by Claude over MCP, with who made it, when, and what it touched (the words, media and time ranges, not just ids). Also log what was asked for (side chat messages, and the request behind each MCP edit), undo and redo, marker notes and resolutions, storyboard accept, revise and new-idea notes, profile changes, and imports, generated media and rendered templates. Store only what changed after a starting snapshot, so any point can be rebuilt, and keep a copy outside the project package so history survives deleting a project. The review process itself comes later.
+9. **Templates.** Templates built into the app, such as motion graphics templates, and possibly packs and styles as well.
 
 ## Planned
 
