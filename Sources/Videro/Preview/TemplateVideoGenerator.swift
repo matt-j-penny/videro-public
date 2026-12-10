@@ -74,6 +74,7 @@ enum TemplateVideoGenerator {
         let stage = try await Stage.load(page, fileURL: fileURL)
         defer { stage.close() }
         let size = CGSize(width: stage.pixelWidth, height: stage.pixelHeight)
+        try await TemplatePageFile.createFolder(cache.directory)
         let temp = cache.directory.appendingPathComponent(".writing-\(UUID().uuidString).mov")
         do {
             let writer = try MovieWriter(url: temp, size: size)
@@ -353,6 +354,12 @@ enum TemplatePageFile {
     @concurrent
     static func exists(_ url: URL) async -> Bool {
         FileManager.default.fileExists(atPath: url.path)
+    }
+
+    /// The cache folder can be deleted while Videro runs, and the movie writer can't create it.
+    @concurrent
+    static func createFolder(_ url: URL) async throws {
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
 
     @concurrent

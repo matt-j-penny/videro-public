@@ -57,6 +57,17 @@ struct TemplateVideoGeneratorTests {
         #expect(try rgba(image, x: 0.75, y: 0.5).a < 10)
     }
 
+    @Test func renderFolderIsRecreatedAfterItWasDeleted() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "template-cache-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "TemplateVideos")
+
+        try await TemplatePageFile.createFolder(folder)
+
+        var isDirectory: ObjCBool = false
+        #expect(FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory) && isDirectory.boolValue)
+    }
+
     @Test func bundledOverlayTemplateRendersOnlyItsGraphic() async throws {
         let library = try await MotionTemplateCatalog.shared.load()
         let template = try #require(library.template(id: "lower-third-icon-glow-overlay"))
