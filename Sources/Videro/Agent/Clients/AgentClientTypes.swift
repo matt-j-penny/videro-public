@@ -162,6 +162,7 @@ struct AgentRequestContext: Equatable, Sendable {
     let inputMessageID: UUID
     let outputMessageID: UUID
     let projectID: String?
+    let editorSessionID: String?
 
     func apply(to request: inout URLRequest, telemetryEnabled: Bool) {
         request.setValue(conversationID.uuidString.lowercased(), forHTTPHeaderField: "X-Videro-Conversation-Id")

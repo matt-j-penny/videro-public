@@ -400,6 +400,7 @@ final class AgentService {
             mentions: referencedMentions, contextHint: contextHint
         ))
         streamError = nil
+        toolExecutor?.followVisibleTimeline()
         kickOffStream(
             conversationID: conversationID,
             traceID: UUID(),
@@ -481,7 +482,8 @@ final class AgentService {
                         spanID: UUID(),
                         inputMessageID: inputMessageID,
                         outputMessageID: assistantID,
-                        projectID: editor?.projectId
+                        projectID: editor?.projectId,
+                        editorSessionID: editor?.editorSessionID
                     )
                 )
 

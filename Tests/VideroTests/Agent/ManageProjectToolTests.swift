@@ -62,7 +62,6 @@ struct ManageProjectToolTests {
         let second = VideoProject()
         let controller = NSDocumentController.shared
         controller.addDocument(first)
-        controller.addDocument(second)
         defer {
             controller.removeDocument(first)
             controller.removeDocument(second)
@@ -73,12 +72,68 @@ struct ManageProjectToolTests {
         let firstSession = service.makeSessionToolExecutor()
         #expect(ToolHarness.textOf(await firstSession.execute(name: "get_timeline", args: [:])).contains("First Session"))
 
+        controller.addDocument(second)
         visible = second
         #expect(ToolHarness.textOf(await firstSession.execute(name: "get_timeline", args: [:])).contains("First Session"))
         #expect(!(await firstSession.execute(name: "create_timeline", args: ["name": "Background"])).isError)
         #expect(first.editorViewModel.timelines.contains { $0.name == "Background" })
         #expect(!second.editorViewModel.timelines.contains { $0.name == "Background" })
         #expect(!(await ToolExecutor(editor: first.editorViewModel).execute(name: "create_timeline", args: ["name": "In-App"])).isError)
+    }
+
+    @Test func newMCPSessionDoesNotGuessBetweenOpenProjects() async {
+        let (first, second) = (VideoProject(), VideoProject())
+        let controller = NSDocumentController.shared
+        controller.addDocument(first)
+        controller.addDocument(second)
+        defer {
+            controller.removeDocument(first)
+            controller.removeDocument(second)
+        }
+
+        let session = MCPService(projectProvider: { second }).makeSessionToolExecutor()
+        let result = await session.execute(name: "create_timeline", args: ["name": "Guess"])
+
+        #expect(result.isError)
+        #expect(ToolHarness.textOf(result).contains("manage_project action='open'"))
+        #expect(!first.editorViewModel.timelines.contains { $0.name == "Guess" })
+        #expect(!second.editorViewModel.timelines.contains { $0.name == "Guess" })
+    }
+
+    @Test func editorChatSessionEditsItsEditorWhileAnotherIsInFront() async {
+        let (first, second) = (VideoProject(), VideoProject())
+        let controller = NSDocumentController.shared
+        controller.addDocument(first)
+        controller.addDocument(second)
+        defer {
+            controller.removeDocument(first)
+            controller.removeDocument(second)
+        }
+
+        let session = MCPService(projectProvider: { first })
+            .makeSessionToolExecutor(editorSessionID: second.editorViewModel.editorSessionID)
+
+        #expect(!(await session.execute(name: "create_timeline", args: ["name": "Side Chat"])).isError)
+        #expect(second.editorViewModel.timelines.contains { $0.name == "Side Chat" })
+        #expect(!first.editorViewModel.timelines.contains { $0.name == "Side Chat" })
+    }
+
+    @Test func closedSessionProjectIsNotReplacedByAnotherOpenProject() async {
+        let (first, second) = (VideoProject(), VideoProject())
+        let controller = NSDocumentController.shared
+        controller.addDocument(first)
+        defer { controller.removeDocument(second) }
+
+        let session = MCPService(projectProvider: { second }).makeSessionToolExecutor()
+        #expect(!(await session.execute(name: "get_timeline", args: [:])).isError)
+
+        controller.removeDocument(first)
+        controller.addDocument(second)
+        let result = await session.execute(name: "create_timeline", args: ["name": "Wrong Project"])
+
+        #expect(result.isError)
+        #expect(ToolHarness.textOf(result).contains("is closed"))
+        #expect(!second.editorViewModel.timelines.contains { $0.name == "Wrong Project" })
     }
 
     @Test func mcpSessionActivatesOnFirstRecognizedToolCall() async {

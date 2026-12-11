@@ -93,7 +93,8 @@ enum AgentToolCheck {
         let process = Process()
         process.executableURL = executable
         process.arguments = ClaudeCodeClient.arguments(
-            system: "", settings: AgentRunSettings(model: .claudeCodeSonnet, reasoningEffort: .medium), resumeID: nil
+            system: "", settings: AgentRunSettings(model: .claudeCodeSonnet, reasoningEffort: .medium), resumeID: nil,
+            editorSessionID: nil
         )
         process.currentDirectoryURL = try ClaudeCodeClient.workingDirectory()
         process.environment = ClaudeCode.environment(ProcessInfo.processInfo.environment)

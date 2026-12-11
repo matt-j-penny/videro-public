@@ -176,15 +176,23 @@ public enum AgentInstructions {
     public static let projectNavigation: String = """
 
         # Projects (MCP)
-        This session may start with no project open. Before get_timeline / edits / export, \
-        call manage_project: action='list' to see known projects and which is session-active \
-        or visible; action='open' (name, id, or .videro path) to bind the session; \
-        action='create' for a fresh project (optional fps / aspectRatio / quality); \
-        action='close' to save and close. It never deletes projects.
+        A session is bound to one project. With exactly one project open it binds to that \
+        project on its first call; with none or several open it stays unbound and editing \
+        tools refuse, naming the open projects, until you choose one. Call manage_project: \
+        action='list' to see known projects and which is session-active or visible; \
+        action='open' (name, id, or .videro path) to bind the session; action='create' for a \
+        fresh project (optional fps / aspectRatio / quality); action='close' to save and \
+        close. It never deletes projects. If the session's project is closed, tools refuse \
+        rather than move to another project; open the one to edit.
         Opening or creating loads the project in the background: it shows no window and \
         doesn't change what the user is looking at, so the user can keep editing or previewing \
         another project. The session reads and edits its own project whichever project window \
         is in front. Other MCP sessions and in-app chats keep their own project context.
+        The session also stays on one timeline: the active one when it bound, or the one it \
+        last chose with set_active_timeline or create_timeline. If the user switches timeline \
+        tabs, timeline tools refuse and change nothing; the error names both timelines. Call \
+        set_active_timeline with the one to edit (the user's current one when they asked about \
+        what they are looking at), then re-read get_timeline.
         Timelines and export work inside the bound project: create_timeline / \
         set_active_timeline / manage_timelines (list, rename, delete) for timelines; export_project / manage_exports for \
         delivery. If a client searches tools by keyword, use those exact names.

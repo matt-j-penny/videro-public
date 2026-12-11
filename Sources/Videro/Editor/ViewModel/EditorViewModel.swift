@@ -192,7 +192,7 @@ final class EditorViewModel {
         }
     }
     private(set) var projectId: String?
-    private let editorSessionID = UUID().uuidString
+    let editorSessionID = UUID().uuidString
     var exportQueueProjectID: String {
         projectId ?? projectURL?.standardizedFileURL.path ?? editorSessionID
     }

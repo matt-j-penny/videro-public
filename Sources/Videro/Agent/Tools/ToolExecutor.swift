@@ -11,6 +11,10 @@ final class ToolExecutor {
     private let frontmostProjectProvider: (() -> VideoProject?)?
     // External MCP stays on this project until manage_project rebinds it.
     private weak var boundProject: VideoProject?
+    // Once resolved, a closed project is never replaced by whichever project is open.
+    private(set) var hasResolvedProject = false
+    // A timeline switch in the editor must not redirect this session's edits.
+    var sessionTimelineId: String?
     private var mcpClientInfo: MCPClientInfo?
     private(set) var mcpSessionActivation = Analytics.SessionActivation()
     private let analyticsSessionID = UUID().uuidString
@@ -31,6 +35,8 @@ final class ToolExecutor {
 
     var frontmostProject: VideoProject? { frontmostProjectProvider?() }
 
+    var isExternalSession: Bool { frontmostProjectProvider != nil }
+
     init(
         editor: EditorViewModel,
         exportQueue: ExportQueue = .shared,
@@ -50,10 +56,8 @@ final class ToolExecutor {
         skillStore: SkillStore = .shared,
         visualSearchModel: any VisualSearchModelLoading = VisualModelLoader.shared
     ) {
-        let project = projectProvider()
         self.inAppEditor = nil
         self.frontmostProjectProvider = projectProvider
-        self.boundProject = project
         self.exportQueue = exportQueue
         self.skillStore = skillStore
         self.visualSearchModel = visualSearchModel
@@ -62,6 +66,8 @@ final class ToolExecutor {
     func bindProject(_ project: VideoProject?) {
         guard frontmostProjectProvider != nil else { return }
         boundProject = project
+        hasResolvedProject = true
+        sessionTimelineId = project?.editorViewModel.activeTimelineId
         lastTranscriptSession = nil
     }
 
@@ -112,6 +118,7 @@ final class ToolExecutor {
             return result
         }
         activateMCPSessionIfNeeded(source: origin.source, toolName: tool.rawValue)
+        bindOnlyOpenProjectIfUnresolved()
 
         // project tools act on AppState before editor is available
         switch tool {
@@ -174,7 +181,7 @@ final class ToolExecutor {
         }
 
         guard let editor else {
-            let result = ToolResult.error("Editor not available")
+            let result = ToolResult.error(unavailableEditorMessage)
             captureToolAnalytics(
                 toolName: tool.rawValue,
                 origin: origin,
@@ -185,7 +192,9 @@ final class ToolExecutor {
             )
             return result
         }
+        if sessionTimelineId == nil { sessionTimelineId = editor.activeTimelineId }
         let activeTimelineIdBefore = editor.activeTimelineId
+        let followedActiveTimeline = sessionTimelineId == activeTimelineIdBefore
         let nonAgentMutationRevisionBefore = editor.nonAgentTimelineMutationRevision
         let before = editor.timelines
         let idsBefore = currentIdUniverse(editor)
@@ -197,6 +206,7 @@ final class ToolExecutor {
             data: ["tool": tool.rawValue, "projectId": editor.projectId ?? "unknown"]
         )
         do {
+            try requireSessionTimeline(for: tool, editor: editor)
             let resolved = try expandingIdPrefixes(in: args, editor: editor)
             readRevision = editor.beginAgentTimelineRead(
                 timelineReadActivity(for: tool, args: resolved, editor: editor)
@@ -209,6 +219,9 @@ final class ToolExecutor {
         }
         if let readRevision {
             editor.endAgentTimelineRead(readRevision, succeeded: !result.isError)
+        }
+        if !result.isError, tool.retargetsSessionTimeline(followedActiveTimeline: followedActiveTimeline) {
+            sessionTimelineId = editor.activeTimelineId
         }
         let timelineChanged = editor.timelines != before
         if !result.isError,

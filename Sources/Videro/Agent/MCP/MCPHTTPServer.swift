@@ -11,7 +11,7 @@ struct MCPServerInstance: Sendable {
 actor MCPHTTPServer {
 
     private let port: UInt16
-    private let makeServer: @Sendable () async -> MCPServerInstance
+    private let makeServer: @Sendable (_ editorSessionID: String?) async -> MCPServerInstance
     private nonisolated(unsafe) var listener: NWListener?
 
     private struct Session {
@@ -28,7 +28,7 @@ actor MCPHTTPServer {
 
     init(
         port: UInt16,
-        makeServer: @escaping @Sendable () async -> MCPServerInstance
+        makeServer: @escaping @Sendable (_ editorSessionID: String?) async -> MCPServerInstance
     ) {
         self.port = port
         self.makeServer = makeServer
@@ -89,11 +89,11 @@ actor MCPHTTPServer {
         case .invalid:
             sendRaw("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n", on: connection, keepAlive: false)
         case .complete:
-            guard let request = parseHTTPRequest(buffer) else {
+            guard let parsed = parseHTTPRequest(buffer) else {
                 sendRaw("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n", on: connection, keepAlive: false)
                 return
             }
-            await handle(request: request, connection: connection)
+            await handle(request: parsed.request, editorSessionID: parsed.editorSessionID, connection: connection)
         }
     }
 
@@ -119,7 +119,7 @@ actor MCPHTTPServer {
 
     // MARK: - Routing
 
-    private func handle(request: HTTPRequest, connection: NWConnection) async {
+    private func handle(request: HTTPRequest, editorSessionID: String?, connection: NWConnection) async {
         if request.path == "/.well-known/oauth-protected-resource" {
             let body = "{\"resource\":\"http://127.0.0.1:\(port)\"}"
             sendRaw("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", on: connection, keepAlive: true)
@@ -153,7 +153,7 @@ actor MCPHTTPServer {
             let transport = StatefulHTTPServerTransport(
                 validationPipeline: StandardValidationPipeline(validators: baseValidators() + [SessionValidator()])
             )
-            let instance = await makeServer()
+            let instance = await makeServer(editorSessionID)
             try? await instance.server.start(transport: transport) { clientInfo, _ in
                 await instance.onInitialize(clientInfo)
             }
@@ -207,7 +207,7 @@ actor MCPHTTPServer {
     private func fallbackPair() async -> (server: Server, transport: StatelessHTTPServerTransport) {
         if let fallback { return fallback }
         let pipeline = StandardValidationPipeline(validators: baseValidators())
-        let instance = await makeServer()
+        let instance = await makeServer(nil)
         let pair = (server: instance.server, transport: StatelessHTTPServerTransport(validationPipeline: pipeline))
         try? await pair.server.start(transport: pair.transport) { clientInfo, _ in
             await instance.onInitialize(clientInfo)
@@ -269,7 +269,7 @@ actor MCPHTTPServer {
 
     // MARK: - HTTP Parsing
 
-    private nonisolated func parseHTTPRequest(_ data: Data) -> HTTPRequest? {
+    nonisolated func parseHTTPRequest(_ data: Data) -> (request: HTTPRequest, editorSessionID: String?)? {
         guard let string = String(data: data, encoding: .utf8) else { return nil }
         let parts = string.components(separatedBy: "\r\n\r\n")
         guard let headerSection = parts.first else { return nil }
@@ -292,7 +292,9 @@ actor MCPHTTPServer {
 
         let bodyString = parts.dropFirst().joined(separator: "\r\n\r\n")
         let body = bodyString.isEmpty ? nil : bodyString.data(using: .utf8)
-        return HTTPRequest(method: method, headers: headers, body: body, path: path)
+        let editorSessionID = URLComponents(string: rawPath)?.queryItems?
+            .first { $0.name == MCPService.editorQueryName }?.value
+        return (HTTPRequest(method: method, headers: headers, body: body, path: path), editorSessionID)
     }
 
     private nonisolated func sendRaw(_ string: String, on connection: NWConnection, keepAlive: Bool) {

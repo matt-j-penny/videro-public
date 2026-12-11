@@ -61,7 +61,8 @@ struct CodexClient: AgentClient {
         let process = Process()
         process.executableURL = executable
         process.arguments = Self.arguments(
-            system: system, settings: settings, threadID: threadID, imagePaths: imageFiles.map(\.path)
+            system: system, settings: settings, threadID: threadID, imagePaths: imageFiles.map(\.path),
+            editorSessionID: context.editorSessionID
         )
         process.currentDirectoryURL = workingDirectory
 
@@ -108,10 +109,12 @@ struct CodexClient: AgentClient {
         return .upstream(String(message.prefix(600)))
     }
 
-    static func arguments(system: String, settings: AgentRunSettings, threadID: String?, imagePaths: [String]) -> [String] {
+    static func arguments(
+        system: String, settings: AgentRunSettings, threadID: String?, imagePaths: [String], editorSessionID: String?
+    ) -> [String] {
         Codex.arguments(
             system: system, settings: settings, threadID: threadID, imagePaths: imagePaths,
-            mcpURL: "http://127.0.0.1:\(MCPService.port)/mcp"
+            mcpURL: MCPService.url(editorSessionID: editorSessionID)
         )
     }
 

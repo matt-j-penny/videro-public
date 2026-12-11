@@ -7,6 +7,13 @@ import MCP
 final class MCPService {
 
     nonisolated static let port: UInt16 = 19789
+    nonisolated static let editorQueryName = "editor"
+
+    /// A chat that belongs to one editor names it, so its session never follows the frontmost project.
+    nonisolated static func url(editorSessionID: String?) -> String {
+        let base = "http://127.0.0.1:\(port)/mcp"
+        return editorSessionID.map { "\(base)?\(editorQueryName)=\($0)" } ?? base
+    }
 
     private static let enabledKey = "com.videro.app.mcp.enabled"
 
@@ -33,8 +40,8 @@ final class MCPService {
     }
 
     func start() {
-        let httpServer = MCPHTTPServer(port: Self.port) { [self] in
-            let toolExecutor = await makeSessionToolExecutor()
+        let httpServer = MCPHTTPServer(port: Self.port) { [self] editorSessionID in
+            let toolExecutor = await makeSessionToolExecutor(editorSessionID: editorSessionID)
             let server = Server(
                 name: "videro",
                 version: "1.0.0",
@@ -59,8 +66,14 @@ final class MCPService {
         }
     }
 
-    func makeSessionToolExecutor() -> ToolExecutor {
-        ToolExecutor(projectProvider: projectProvider)
+    func makeSessionToolExecutor(editorSessionID: String? = nil) -> ToolExecutor {
+        let executor = ToolExecutor(projectProvider: projectProvider)
+        if let editorSessionID {
+            executor.bindProject(AppState.shared.openProjects.first {
+                $0.editorViewModel.editorSessionID == editorSessionID
+            })
+        }
+        return executor
     }
 
     func stop() {

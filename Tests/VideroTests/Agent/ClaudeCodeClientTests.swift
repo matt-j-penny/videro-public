@@ -87,7 +87,7 @@ struct ClaudeCodeClientTests {
 
     @Test func startsClaudeCodeWithTheUsersToolServersApprovedButNotTheirHooks() throws {
         let settings = AgentRunSettings(model: .claudeCodeOpus, reasoningEffort: .high)
-        let args = ClaudeCodeClient.arguments(system: "SYSTEM", settings: settings, resumeID: nil)
+        let args = ClaudeCodeClient.arguments(system: "SYSTEM", settings: settings, resumeID: nil, editorSessionID: "editor-1")
         func value(after flag: String) -> String? { args.firstIndex(of: flag).map { args[$0 + 1] } }
         #expect(args.contains("--print"))
         #expect(value(after: "--tools") == "default")
@@ -102,7 +102,8 @@ struct ClaudeCodeClientTests {
         #expect(!args.contains("--resume"))
         let config = try #require(value(after: "--mcp-config"))
         #expect(config.contains("127.0.0.1:19789"))
-        let resumed = ClaudeCodeClient.arguments(system: "S", settings: settings, resumeID: "sess-1")
+        #expect(config.contains("?editor=editor-1"))
+        let resumed = ClaudeCodeClient.arguments(system: "S", settings: settings, resumeID: "sess-1", editorSessionID: nil)
         #expect(resumed.firstIndex(of: "--resume").map { resumed[$0 + 1] } == "sess-1")
     }
 

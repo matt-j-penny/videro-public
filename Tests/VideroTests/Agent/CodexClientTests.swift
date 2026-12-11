@@ -36,19 +36,19 @@ struct CodexClientTests {
 
     @Test func startsCodexReadOnlyWithViderosToolsApproved() {
         let settings = AgentRunSettings(model: .codexAstra, reasoningEffort: .high)
-        let args = CodexClient.arguments(system: "SYSTEM", settings: settings, threadID: nil, imagePaths: ["/tmp/a.png"])
+        let args = CodexClient.arguments(system: "SYSTEM", settings: settings, threadID: nil, imagePaths: ["/tmp/a.png"], editorSessionID: "editor-1")
         #expect(args.first == "exec")
         #expect(!args.contains("resume"))
         #expect(args.contains("--json"))
         #expect(args.firstIndex(of: "-m").map { args[$0 + 1] } == "gpt-6.2-astra")
         #expect(args.contains("sandbox_mode=\"read-only\""))
-        #expect(args.contains("mcp_servers.videro.url=\"http://127.0.0.1:19789/mcp\""))
+        #expect(args.contains("mcp_servers.videro.url=\"http://127.0.0.1:19789/mcp?editor=editor-1\""))
         #expect(args.contains("mcp_servers.videro.default_tools_approval_mode=\"approve\""))
         #expect(args.contains("developer_instructions=\"SYSTEM\""))
         #expect(args.contains("model_reasoning_effort=\"high\""))
         #expect(args.firstIndex(of: "-i").map { args[$0 + 1] } == "/tmp/a.png")
         #expect(args.last == "-")
-        let resumed = CodexClient.arguments(system: "S", settings: settings, threadID: "t-9", imagePaths: [])
+        let resumed = CodexClient.arguments(system: "S", settings: settings, threadID: "t-9", imagePaths: [], editorSessionID: nil)
         #expect(Array(resumed.prefix(3)) == ["exec", "resume", "t-9"])
     }
 

@@ -81,7 +81,9 @@ struct ClaudeCodeClient: AgentClient {
 
         let process = Process()
         process.executableURL = executable
-        process.arguments = Self.arguments(system: system, settings: settings, resumeID: resumeID)
+        process.arguments = Self.arguments(
+            system: system, settings: settings, resumeID: resumeID, editorSessionID: context.editorSessionID
+        )
         process.currentDirectoryURL = try Self.workingDirectory()
         process.environment = ClaudeCode.environment(ProcessInfo.processInfo.environment)
 
@@ -132,13 +134,15 @@ struct ClaudeCodeClient: AgentClient {
         return .upstream(String(message.prefix(600)))
     }
 
-    static func arguments(system: String, settings: AgentRunSettings, resumeID: String?) -> [String] {
+    static func arguments(
+        system: String, settings: AgentRunSettings, resumeID: String?, editorSessionID: String?
+    ) -> [String] {
         ClaudeCode.arguments(
             system: system,
             modelAlias: settings.model.claudeCodeModelAlias,
             effort: settings.model.supportedReasoningEfforts.contains(settings.reasoningEffort) ? settings.reasoningEffort.rawValue : nil,
             resumeID: resumeID,
-            mcpURL: "http://127.0.0.1:\(MCPService.port)/mcp"
+            mcpURL: MCPService.url(editorSessionID: editorSessionID)
         )
     }
 

@@ -8,9 +8,19 @@ import Testing
 /// standalone GET stream attaches, so proxied clients refetch across app restarts.
 struct MCPToolListAnnouncementTests {
 
+    @Test func readsTheEditorNamedInTheRequestTarget() {
+        let server = MCPHTTPServer(port: 1) { _ in fatalError("unused") }
+        let named = server.parseHTTPRequest(Data("POST /mcp?editor=abc-1 HTTP/1.1\r\nHost: x\r\n\r\n".utf8))
+        let plain = server.parseHTTPRequest(Data("POST /mcp HTTP/1.1\r\nHost: x\r\n\r\n".utf8))
+
+        #expect(named?.request.path == "/mcp")
+        #expect(named?.editorSessionID == "abc-1")
+        #expect(plain?.editorSessionID == nil)
+    }
+
     @Test func sessionAnnouncesToolListChangedOnceOnGetStreamAttach() async throws {
         let port = UInt16.random(in: 49_500...64_000)
-        let server = MCPHTTPServer(port: port) {
+        let server = MCPHTTPServer(port: port) { _ in
             let server = Server(
                 name: "test",
                 version: "1.0.0",
