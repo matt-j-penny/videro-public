@@ -96,7 +96,7 @@ enum ScreenRecorderInterruption: Sendable {
 struct ScreenRecordingResult: Sendable {
     let startTime: CMTime
     let endTime: CMTime
-    /// The movie's writer failed, so the file holds only what was written before that.
+    /// The file holds only the frames written before the recorder could no longer keep up.
     let wasCutShort: Bool
     let wroteSystemAudio: Bool
     let wroteMicrophone: Bool
@@ -132,7 +132,11 @@ actor ScreenRecorder {
     private var pauses = RecordingPauseTimeline()
     private var frameHeldDuringPause: CMSampleBuffer?
     private var latestAcceptedCaptureTime = CMTime.invalid
-    private var latestWrittenFrameTime = CMTime.invalid
+    private var frameClock: ScreenFrameClock?
+    private var latestWrittenIndex: Int64?
+    private var latestWrittenFrame: CMSampleBuffer?
+    private var firstFrame: CMSampleBuffer?
+    private var pendingFrame: (sample: CMSampleBuffer, index: Int64)?
     private var isFinished = false
     private var reportedWriterFailure = false
     private var recordedFrame: CGRect?
@@ -241,8 +245,8 @@ actor ScreenRecorder {
         pauses.resume(at: time)
         // A screen that changed while paused but is static afterwards would otherwise keep showing the pre-pause frame.
         if let held = frameHeldDuringPause, startTime.isValid,
-           let adjusted = pauses.adjusted(time, origin: startTime), let frame = held.retimed(to: adjusted) {
-            write(frame, at: adjusted)
+           let adjusted = pauses.adjusted(time, origin: startTime) {
+            queueFrame(held, at: adjusted, afterLastWritten: true)
         }
         frameHeldDuringPause = nil
     }
@@ -254,18 +258,31 @@ actor ScreenRecorder {
         try? await stream?.stopCapture()
         stream = nil
         streamOutput = nil
-        guard startTime.isValid else {
+        guard let frameClock else {
             cancelWriters()
             throw ScreenRecorderError.noFramesCaptured
         }
-        let endTime = pauses.adjustedClamped(latestFrameTime, origin: startTime)
+        let captureEnd = pauses.adjustedClamped(latestFrameTime, origin: startTime)
+        let finalIndex = max(frameClock.lastIndex(through: captureEnd), pendingFrame?.index ?? 0, latestWrittenIndex ?? 0)
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(2)
+        writeThrough(finalIndex)
+        while (latestWrittenIndex ?? -1) < finalIndex, writer.status == .writing, clock.now < deadline {
+            guard (try? await Task.sleep(for: .milliseconds(8))) != nil else { break }
+            writeThrough(finalIndex)
+        }
+        guard let latestWrittenIndex else {
+            cancelWriters()
+            throw writer.error ?? ScreenRecorderError.noFramesCaptured
+        }
+        let endTime = frameClock.time(at: latestWrittenIndex + 1)
         if writer.status == .writing {
             writer.endSession(atSourceTime: endTime)
             videoInput.markAsFinished()
             await writer.finishWriting()
         }
-        let wasCutShort = writer.status != .completed
-        if wasCutShort {
+        let wasCutShort = latestWrittenIndex < finalIndex || writer.status != .completed
+        if writer.status != .completed {
             let error = writer.error ?? ScreenRecorderError.noFramesCaptured
             Log.recording.error("screen writer failed: \(Log.detail(error))")
             guard await RecordingTakeStore.isReadableMedia(at: files.screen) else {
@@ -273,6 +290,7 @@ actor ScreenRecorder {
                 throw error
             }
         }
+        let recordedDuration = (endTime - startTime).seconds
         let wroteSystemAudio = await systemAudioWriter?.finish(at: endTime) ?? false
         let wroteMicrophone = await microphoneWriter?.finish(at: endTime) ?? false
         return ScreenRecordingResult(
@@ -281,7 +299,7 @@ actor ScreenRecorder {
             wasCutShort: wasCutShort,
             wroteSystemAudio: wroteSystemAudio,
             wroteMicrophone: wroteMicrophone,
-            clicks: clicks.sorted { $0.seconds < $1.seconds }
+            clicks: clicks.filter { $0.seconds < recordedDuration }.sorted { $0.seconds < $1.seconds }
         )
     }
 
@@ -324,13 +342,37 @@ actor ScreenRecorder {
         latestAcceptedCaptureTime = latestAcceptedCaptureTime.isValid ? max(latestAcceptedCaptureTime, captureTime) : captureTime
     }
 
-    /// A frame that isn't later than the last one written would make the writer fail, so it is skipped.
-    @discardableResult
-    private func write(_ frame: CMSampleBuffer, at time: CMTime) -> Bool {
-        guard let videoInput, writer?.status == .writing, videoInput.isReadyForMoreMediaData,
-              !latestWrittenFrameTime.isValid || time > latestWrittenFrameTime,
-              videoInput.append(frame) else { return false }
-        latestWrittenFrameTime = time
+    private func queueFrame(_ frame: CMSampleBuffer, at time: CMTime, afterLastWritten: Bool = false) {
+        guard let frameClock else { return }
+        let nearestIndex = frameClock.nearestIndex(at: time)
+        let lastIndex = latestWrittenIndex ?? -1
+        let index = afterLastWritten ? max(nearestIndex, lastIndex + 1) : nearestIndex
+        guard index > lastIndex, index >= (pendingFrame?.index ?? 0) else { return }
+        if let pendingFrame, pendingFrame.index < index {
+            writeThrough(pendingFrame.index)
+        }
+        pendingFrame = (frame, index)
+        writeThrough(index)
+    }
+
+    private func writeThrough(_ index: Int64) {
+        var slot = (latestWrittenIndex ?? -1) + 1
+        while slot <= index {
+            let usePendingFrame = pendingFrame?.index == slot
+            let frame = usePendingFrame ? pendingFrame?.sample : latestWrittenFrame ?? firstFrame
+            guard let frame, append(frame, at: slot) else { return }
+            if usePendingFrame { pendingFrame = nil }
+            if slot == 0 { firstFrame = nil }
+            slot += 1
+        }
+    }
+
+    private func append(_ frame: CMSampleBuffer, at index: Int64) -> Bool {
+        guard let frameClock, let videoInput, writer?.status == .writing, videoInput.isReadyForMoreMediaData,
+              let retimed = frame.retimed(to: frameClock.time(at: index)),
+              videoInput.append(retimed) else { return false }
+        latestWrittenIndex = index
+        latestWrittenFrame = frame
         return true
     }
 
@@ -345,10 +387,8 @@ actor ScreenRecorder {
             frameHeldDuringPause = sampleBuffer
             return
         }
-        guard let frame = adjusted == time ? sampleBuffer : sampleBuffer.retimed(to: adjusted) else { return }
-        if write(frame, at: adjusted) {
-            noteAccepted(captureTime: time)
-        }
+        queueFrame(sampleBuffer, at: adjusted)
+        noteAccepted(captureTime: time)
     }
 
     private func appendFrame(_ sampleBuffer: CMSampleBuffer) {
@@ -366,9 +406,14 @@ actor ScreenRecorder {
                 systemAudioWriter?.start(at: time)
                 microphoneWriter?.start(at: time)
                 startTime = time
+                firstFrame = sampleBuffer
+                frameClock = ScreenFrameClock(origin: time, framesPerSecond: Self.framesPerSecond)
                 onFirstFrame(time)
             }
             appendUnpausedFrame(sampleBuffer, at: time)
+        }
+        if status == .idle, let frameClock, let adjusted = pauses.adjusted(time, origin: startTime) {
+            writeThrough(frameClock.lastIndex(through: adjusted))
         }
         // Idle frames carry no pixels but still advance the clock, so a static screen keeps its duration.
         if startTime.isValid, status == .complete || status == .idle {
