@@ -131,18 +131,21 @@ enum TemplateVideoGenerator {
             style.textContent = `html, body, [data-composition-id] { background: transparent !important; }
               [src*="\(TemplatePage.footagePlaceholderMarker)"], [poster*="\(TemplatePage.footagePlaceholderMarker)"] { visibility: hidden !important; }`;
             document.head.appendChild(style);
+            window.__videroOverlayReady = true;
             """
 
         let webView: WKWebView
         let window: NSWindow
         let canvas: CGSize
+        let isOverlay: Bool
         let pixelWidth: Int
         let pixelHeight: Int
 
-        private init(webView: WKWebView, window: NSWindow, canvas: CGSize) {
+        private init(webView: WKWebView, window: NSWindow, canvas: CGSize, isOverlay: Bool) {
             self.webView = webView
             self.window = window
             self.canvas = canvas
+            self.isOverlay = isOverlay
             pixelWidth = Self.even(Int(canvas.width))
             pixelHeight = Self.even(Int(canvas.height))
         }
@@ -186,7 +189,7 @@ enum TemplateVideoGenerator {
             window.orderBack(nil)
             webView.load(URLRequest(url: url))
 
-            let stage = Stage(webView: webView, window: window, canvas: canvas)
+            let stage = Stage(webView: webView, window: window, canvas: canvas, isOverlay: page.isOverlay)
             do {
                 try await stage.waitUntilReady()
             } catch {
@@ -204,17 +207,24 @@ enum TemplateVideoGenerator {
 
         private func waitUntilReady() async throws {
             let deadline = ContinuousClock.now + TemplateVideoGenerator.readyTimeout
-            while ContinuousClock.now < deadline {
+            while true {
+                // Check once after the deadline in case WebKit or the main actor delayed the previous reply.
+                let isFinalCheck = ContinuousClock.now >= deadline
+                try Task.checkCancellation()
                 let ready = try? await webView.evaluateJavaScript(
-                    "document.readyState === 'complete' && (!!window.__player || Object.keys(window.__timelines || {}).length > 0)"
+                    """
+                    document.readyState !== 'loading'
+                      && (!!window.__player || Object.keys(window.__timelines || {}).length > 0)
+                      && (!\(isOverlay) || window.__videroOverlayReady === true)
+                    """
                 ) as? Bool
                 if ready == true {
                     _ = try? await webView.callAsyncJavaScript("await document.fonts.ready; return true;", contentWorld: .page)
                     return
                 }
+                if isFinalCheck { throw RenderError.notReady }
                 try await Task.sleep(for: .milliseconds(100))
             }
-            throw RenderError.notReady
         }
 
         /// Puts every timeline at `seconds`, as the preview's player would show it.

@@ -3,7 +3,7 @@ import AppKit
 import Testing
 @testable import Videro
 
-@Suite("Template video rendering")
+@Suite("Template video rendering", .serialized)
 @MainActor
 struct TemplateVideoGeneratorTests {
     /// A 200×100 overlay: a backdrop and placeholder footage to drop, and a green box on the left that the
@@ -15,8 +15,10 @@ struct TemplateVideoGeneratorTests {
         video { position: absolute; inset: 0; width: 200px; height: 100px; background: #ff0000; }
         </style></head><body>
         <div data-composition-id="main" data-width="200" data-height="100" data-duration="1" data-fps="10">
-        <video src="assets/placeholder-video.mp4"></video><div id="box"></div></div>
+        <video poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#placeholder-video"></video>
+        <div id="box"></div></div>
         <script>
+        window.__timelines ||= {};
         window.__timelines.main = { pause() {}, seek(t) { document.getElementById('box').style.opacity = t >= 0.5 ? 1 : 0; } };
         </script></body></html>
         """
