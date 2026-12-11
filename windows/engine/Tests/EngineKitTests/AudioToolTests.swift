@@ -135,14 +135,17 @@ struct AudioToolTests {
         #expect(response.toolResult?.text == "check_cuts: cannot check track 0 because its audio could not be read.")
     }
 
-    @Test func tightenCutsMeasuresThroughTheHostAndLeavesUncutEdgesAlone() throws {
+    @Test(arguments: [(1.0, 1), (3.0, 0)])
+    func tightenCutsMeasuresThroughTheHostAndHonorsTheMinimumPause(minimumPause: Double, pausesRemoved: Int) throws {
         let host = FakeAudioHost()
         var fixture = try AgentToolTests.Fixture(host: host.link)
         defer { fixture.remove() }
-        let receipt = try json(fixture.call("tighten_cuts", ["handleFrames": 2]))
+        let response = fixture.call("tighten_cuts", ["handleFrames": 2, "minimumPauseSeconds": minimumPause])
+        let receipt = try json(response)
         #expect(host.callbacks.first?["callback"] as? String == "loudness")
-        #expect(receipt["changed"] as? Bool == false && receipt["edgesTrimmed"] as? Int == 0)
-        #expect(fixture.engine.file?.timelines[0].tracks[0].clips.count == 1)
+        #expect(response.changed == (pausesRemoved > 0))
+        #expect(receipt["pausesRemoved"] as? Int == pausesRemoved && receipt["edgesTrimmed"] as? Int == 0)
+        #expect(fixture.engine.file?.timelines[0].tracks[0].clips.count == 1 + pausesRemoved)
     }
 }
 

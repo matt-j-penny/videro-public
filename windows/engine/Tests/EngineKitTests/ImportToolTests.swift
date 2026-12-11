@@ -85,7 +85,7 @@ struct ImportToolTests {
         (#"{"path":"/definitely/missing.mp4"}"#, "File not found"),
         (#"{"path":"/definitely/missing.mp4","url":"https://example.com/a.mp4"}"#, "exactly one"),
         (#"{"bytes":"AAAA"}"#, "mimeType is required"),
-        (#"{"bytes":"AAAA","mimeType":"application/x-subrip"}"#, "subtitle files can't be imported"),
+        (#"{"bytes":"AAAA","mimeType":"application/vnd.lottie+json"}"#, "Lottie files can't be imported"),
     ])
     func refusalsAreToolErrorsWithoutAnImport(sourceJSON: String, message: String) throws {
         let source = try #require(JSONSerialization.jsonObject(with: Data(sourceJSON.utf8)) as? [String: Any])

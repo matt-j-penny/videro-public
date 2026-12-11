@@ -40,6 +40,21 @@ extension Engine {
     /// Handles a timeline editing command, or returns nil when `request.command` isn't one.
     mutating func timelineEditCommand(line: String, request: EngineRequest) throws -> EngineResponse? {
         let r = try JSONDecoder().decode(TimelineEditRequest.self, from: Data(line.utf8))
+        switch request.command {
+        case "rippleTrim":
+            return try rippleTrim(r, requestId: request.id)
+        case "roll":
+            return try roll(r, requestId: request.id)
+        case "slip":
+            return try slip(r, requestId: request.id)
+        case "moveClips":
+            return try moveClips(r, requestId: request.id)
+        default:
+            return try timelineStructureCommand(r, request: request)
+        }
+    }
+
+    private mutating func timelineStructureCommand(_ r: TimelineEditRequest, request: EngineRequest) throws -> EngineResponse? {
         let id = request.id
         func need<T>(_ value: T?, _ what: String) throws -> T {
             guard let value else { throw EngineError(code: "invalid_request", message: "\(request.command) requires \(what)") }
@@ -115,14 +130,6 @@ extension Engine {
             return try clipMenuCommand(request.command, r, requestId: id)
 
         // Clips
-        case "rippleTrim":
-            return try rippleTrim(r, requestId: id)
-        case "roll":
-            return try roll(r, requestId: id)
-        case "slip":
-            return try slip(r, requestId: id)
-        case "moveClips":
-            return try moveClips(r, requestId: id)
         case "rippleDelete":
             let ids = Set(try need(r.clipIds, "clipIds"))
             return try outcomeEdit(timelineId: try need(r.timelineId, "timelineId"), actionName: "Ripple Delete", requestId: id) { t, groups, markers in

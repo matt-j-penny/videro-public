@@ -35,194 +35,223 @@ public struct Engine {
             return .failure(nil, EngineError(code: "invalid_request", message: "Request is not valid JSON for the engine protocol"))
         }
         do {
-            switch request.command {
-            case "open":
-                guard let path = request.path, !path.isEmpty else {
-                    throw EngineError(code: "invalid_request", message: "open requires path")
-                }
-                return EngineResponse(id: request.id, ok: true, project: try open(path: path))
-            case "frame":
-                if let snapshotId = request.snapshotId, let frame = request.frame {
-                    return EngineResponse(id: request.id, ok: true, frame: try exportFrame(snapshotId: snapshotId, frame: frame))
-                }
-                guard let timelineId = request.timelineId, let frame = request.frame else {
-                    throw EngineError(code: "invalid_request", message: "frame requires timelineId and frame")
-                }
-                return EngineResponse(id: request.id, ok: true, frame: try layers(timelineId: timelineId, frame: frame))
-            case "sourceTimes":
-                guard let timelineId = request.timelineId, let clips = request.clips,
-                      clips.reduce(0, { $0 + $1.frames.count }) <= 100_000 else {
-                    throw EngineError(code: "invalid_request", message: "sourceTimes requires timelineId and at most 100000 frames")
-                }
-                return EngineResponse(id: request.id, ok: true, sourceTimes: try sourceTimes(timelineId: timelineId, clips: clips))
-            case "split":
-                guard let timelineId = request.timelineId, let clipIds = request.clipIds, let frame = request.frame else {
-                    throw EngineError(code: "invalid_request", message: "split requires timelineId, clipIds and frame")
-                }
-                return try split(timelineId: timelineId, clipIds: clipIds, frame: frame, requestId: request.id)
-            case "delete":
-                guard let timelineId = request.timelineId, let clipIds = request.clipIds else {
-                    throw EngineError(code: "invalid_request", message: "delete requires timelineId and clipIds")
-                }
-                return try delete(timelineId: timelineId, clipIds: Set(clipIds), requestId: request.id)
-            case "trim":
-                guard let timelineId = request.timelineId, let clipId = request.clipId,
-                      let edge = request.edge.flatMap(TrimEdge.init(rawValue:)), let delta = request.deltaFrames else {
-                    throw EngineError(code: "invalid_request", message: "trim requires timelineId, clipId, edge (left/right) and deltaFrames")
-                }
-                return try trim(timelineId: timelineId, clipId: clipId, edge: edge, deltaFrames: delta,
-                                linked: request.linked ?? true, preview: request.preview ?? false, snap: request.snap,
-                                requestId: request.id)
-            case "move":
-                guard let timelineId = request.timelineId, let clipIds = request.clipIds, let lead = request.leadClipId,
-                      clipIds.contains(lead), let delta = request.deltaFrames else {
-                    throw EngineError(code: "invalid_request", message: "move requires timelineId, clipIds, leadClipId in clipIds and deltaFrames")
-                }
-                return try move(timelineId: timelineId, clipIds: clipIds, leadClipId: lead, frameDelta: delta,
-                                trackDelta: request.trackDelta ?? 0, preview: request.preview ?? false, snap: request.snap,
-                                requestId: request.id)
-            case "clipProperties":
-                guard let timelineId = request.timelineId, let clipIds = request.clipIds, let frame = request.frame else {
-                    throw EngineError(code: "invalid_request", message: "clipProperties requires timelineId, clipIds and frame")
-                }
-                return try clipProperties(timelineId: timelineId, clipIds: clipIds, frame: frame, requestId: request.id)
-            case "setClipProperty":
-                guard let timelineId = request.timelineId, let clipIds = request.clipIds, !clipIds.isEmpty,
-                      let frame = request.frame, let property = request.property else {
-                    throw EngineError(code: "invalid_request", message: "setClipProperty requires timelineId, clipIds, frame and property")
-                }
-                return try setClipProperty(timelineId: timelineId, clipIds: clipIds, frame: frame, property: property,
-                                           value: request.value, x: request.x, y: request.y, reset: request.reset ?? false,
-                                           live: request.live ?? false, requestId: request.id)
-            case "toggleKeyframe":
-                guard let timelineId = request.timelineId, let clipId = request.clipId, let frame = request.frame,
-                      let property = request.keyframeProperty.flatMap(AnimatableProperty.init(rawValue:)) else {
-                    throw EngineError(code: "invalid_request", message: "toggleKeyframe requires timelineId, clipId, frame and keyframeProperty")
-                }
-                return try toggleKeyframe(timelineId: timelineId, clipId: clipId, property: property, frame: frame, requestId: request.id)
-            case "inspectorCancel":
-                for id in request.clipIds ?? [] { liveClips[id] = nil }
-                return EngineResponse(id: request.id, ok: true)
-            case "textLayout", "clipTexts", "text":
-                return try handleTextCommand(request)
-            case "listChats":
-                var response = EngineResponse(id: request.id, ok: true)
-                response.chats = try chats()
-                return response
-            case "appendChat":
-                guard let chatId = request.chatId, let messages = request.messages else {
-                    throw EngineError(code: "invalid_request", message: "appendChat requires chatId and messages")
-                }
-                try appendChat(id: chatId, messages: messages)
-                return EngineResponse(id: request.id, ok: true)
-            case "deleteChat":
-                guard let chatId = request.chatId else {
-                    throw EngineError(code: "invalid_request", message: "deleteChat requires chatId")
-                }
-                try deleteChat(id: chatId)
-                return EngineResponse(id: request.id, ok: true)
-            case "mediaMentions", "clipMentions", "rangeMention", "mentionHint":
-                return try handleMentionCommand(request)
-            case "agentModels":
-                var response = EngineResponse(id: request.id, ok: true)
-                response.agentModels = AgentModelInfo.all
-                return response
-            case "listTools":
-                var response = EngineResponse(id: request.id, ok: true)
-                response.toolsJSON = agentJSONString(SharedToolDefinitions.all.map(\.listing))
-                response.instructions = ChatTurn.instructions
-                return response
-            case "callTool":
-                guard let tool = request.tool, let timelineId = request.timelineId, let frame = request.frame,
-                      let transcriptDirectory = request.transcriptDirectory else {
-                    throw EngineError(code: "invalid_request", message: "callTool requires tool, timelineId, frame and transcriptDirectory")
-                }
-                return try callTool(tool, argumentsJSON: request.arguments ?? "{}", timelineId: timelineId, frame: frame,
-                                    transcriptDirectory: URL(fileURLWithPath: transcriptDirectory, isDirectory: true),
-                                    skillDirectories: (request.skillDirectories ?? []).map { URL(fileURLWithPath: $0, isDirectory: true) },
-                                    requestId: request.id)
-            case "adjustLayout", "lut", "clipLooks", "adjust":
-                return try handleAdjustCommand(request)
-            case "exportOptions", "exportSummary", "prepareExport", "releaseExport":
-                return try handleExportCommand(request)
-            case "addMarker", "updateMarker", "moveMarker", "deleteMarkers", "markerRequests", "markerRequestProgress":
-                return try handleMarkerCommand(request)
-            case "setRipplesMarkers":
-                guard let ripplesMarkers = request.ripplesMarkers else {
-                    throw EngineError(code: "invalid_request", message: "setRipplesMarkers requires ripplesMarkers")
-                }
-                self.ripplesMarkers = ripplesMarkers
-                return EngineResponse(id: request.id, ok: true)
-            case "applyVoiceNote":
-                guard var marker = request.marker, let note = request.voiceNote,
-                      let color = request.colorHex.flatMap(TextStyle.RGBA.init(hex:)) else {
-                    throw EngineError(code: "invalid_request", message: "applyVoiceNote requires marker, voiceNote and colorHex")
-                }
-                marker.applyVoiceNote(note, color: color)
-                var response = EngineResponse(id: request.id, ok: true)
-                response.marker = marker
-                return response
-            case "parseTimecodes":
-                guard let fps = request.fps, fps > 0, let texts = request.texts, texts.count <= 10_000 else {
-                    throw EngineError(code: "invalid_request", message: "parseTimecodes requires fps > 0 and at most 10000 texts")
-                }
-                var response = EngineResponse(id: request.id, ok: true)
-                response.frames = texts.map { parseTimecode($0, fps: fps) }
-                return response
-            case "activateTimeline":
-                guard let timelineId = request.timelineId else {
-                    throw EngineError(code: "invalid_request", message: "activateTimeline requires timelineId")
-                }
-                _ = try timeline(timelineId)
-                activateTimeline(timelineId)
-                return EngineResponse(id: request.id, ok: true)
-            case "undo":
-                return try restore(history.undo().map { ($0.before, $0.timelineId, $0.actionName) }, requestId: request.id)
-            case "redo":
-                return try restore(history.redo().map { ($0.after, $0.timelineId, $0.actionName) }, requestId: request.id)
-            case "newProject":
-                guard let path = request.path, !path.isEmpty else {
-                    throw EngineError(code: "invalid_request", message: "newProject requires path")
-                }
-                return EngineResponse(id: request.id, ok: true, project: try newProject(path: path))
-            case let command where Self.mediaLibraryCommands.contains(command):
-                return try mediaLibraryCommand(line: line, command: command, requestId: request.id)
-            case let command where Self.transcriptIndexCommands.contains(command):
-                return try transcriptIndexCommand(line: line, requestId: request.id)
-            case let command where Self.captionsCommands.contains(command):
-                return try captionsCommand(line: line, command: command, requestId: request.id)
-            case let command where Self.silenceCommands.contains(command):
-                return try silenceCommand(line: line, command: command, requestId: request.id)
-            case "addToTimeline":
-                guard let timelineId = request.timelineId, let mediaIds = request.mediaIds, !mediaIds.isEmpty,
-                      let frame = request.frame, frame >= 0 else {
-                    throw EngineError(code: "invalid_request", message: "addToTimeline requires timelineId, mediaIds and frame >= 0")
-                }
-                return try addToTimeline(timelineId: timelineId, mediaIds: mediaIds, frame: frame, trackIndex: request.trackIndex,
-                                         ripple: request.ripple ?? false, segments: try Self.segments(request.segments), requestId: request.id)
-            case "save":
-                try save()
-                return EngineResponse(id: request.id, ok: true, editState: editState)
-            case "audioPlan":
-                guard let timelineId = request.timelineId else {
-                    throw EngineError(code: "invalid_request", message: "audioPlan requires timelineId")
-                }
-                return EngineResponse(id: request.id, ok: true, audioPlan: try audioPlan(timelineId: timelineId))
-            case "applyTimelineSettings":
-                return try applyTimelineSettings(request)
-            case "timecodes":
-                guard let fps = request.fps, fps > 0, let frames = request.frames, frames.count <= 10_000 else {
-                    throw EngineError(code: "invalid_request", message: "timecodes requires fps > 0 and at most 10000 frames")
-                }
-                return EngineResponse(id: request.id, ok: true, timecodes: frames.map { formatTimecode(frame: $0, fps: fps) })
-            default:
-                if let response = try timelineEditCommand(line: line, request: request) { return response }
-                throw EngineError(code: "unknown_command", message: "Unknown command \(request.command)")
-            }
+            if let response = try handleClipRequest(request) { return response }
+            if let response = try handleAgentRequest(request) { return response }
+            if let response = try handleTimelineRequest(request) { return response }
+            if let response = try handleProjectRequest(request, line: line) { return response }
+            if let response = try timelineEditCommand(line: line, request: request) { return response }
+            throw EngineError(code: "unknown_command", message: "Unknown command \(request.command)")
         } catch let error as EngineError {
             return .failure(request.id, error)
         } catch {
             return .failure(request.id, EngineError(code: "internal", message: String(describing: error)))
+        }
+    }
+
+    private mutating func handleClipRequest(_ request: EngineRequest) throws -> EngineResponse? {
+        switch request.command {
+        case "frame":
+            if let snapshotId = request.snapshotId, let frame = request.frame {
+                return EngineResponse(id: request.id, ok: true, frame: try exportFrame(snapshotId: snapshotId, frame: frame))
+            }
+            guard let timelineId = request.timelineId, let frame = request.frame else {
+                throw EngineError(code: "invalid_request", message: "frame requires timelineId and frame")
+            }
+            return EngineResponse(id: request.id, ok: true, frame: try layers(timelineId: timelineId, frame: frame))
+        case "sourceTimes":
+            guard let timelineId = request.timelineId, let clips = request.clips,
+                  clips.reduce(0, { $0 + $1.frames.count }) <= 100_000 else {
+                throw EngineError(code: "invalid_request", message: "sourceTimes requires timelineId and at most 100000 frames")
+            }
+            return EngineResponse(id: request.id, ok: true, sourceTimes: try sourceTimes(timelineId: timelineId, clips: clips))
+        case "split":
+            guard let timelineId = request.timelineId, let clipIds = request.clipIds, let frame = request.frame else {
+                throw EngineError(code: "invalid_request", message: "split requires timelineId, clipIds and frame")
+            }
+            return try split(timelineId: timelineId, clipIds: clipIds, frame: frame, requestId: request.id)
+        case "delete":
+            guard let timelineId = request.timelineId, let clipIds = request.clipIds else {
+                throw EngineError(code: "invalid_request", message: "delete requires timelineId and clipIds")
+            }
+            return try delete(timelineId: timelineId, clipIds: Set(clipIds), requestId: request.id)
+        case "trim":
+            guard let timelineId = request.timelineId, let clipId = request.clipId,
+                  let edge = request.edge.flatMap(TrimEdge.init(rawValue:)), let delta = request.deltaFrames else {
+                throw EngineError(code: "invalid_request", message: "trim requires timelineId, clipId, edge (left/right) and deltaFrames")
+            }
+            return try trim(timelineId: timelineId, clipId: clipId, edge: edge, deltaFrames: delta,
+                            linked: request.linked ?? true, preview: request.preview ?? false, snap: request.snap,
+                            requestId: request.id)
+        case "move":
+            guard let timelineId = request.timelineId, let clipIds = request.clipIds, let lead = request.leadClipId,
+                  clipIds.contains(lead), let delta = request.deltaFrames else {
+                throw EngineError(code: "invalid_request", message: "move requires timelineId, clipIds, leadClipId in clipIds and deltaFrames")
+            }
+            return try move(timelineId: timelineId, clipIds: clipIds, leadClipId: lead, frameDelta: delta,
+                            trackDelta: request.trackDelta ?? 0, preview: request.preview ?? false, snap: request.snap,
+                            requestId: request.id)
+        case "clipProperties":
+            guard let timelineId = request.timelineId, let clipIds = request.clipIds, let frame = request.frame else {
+                throw EngineError(code: "invalid_request", message: "clipProperties requires timelineId, clipIds and frame")
+            }
+            return try clipProperties(timelineId: timelineId, clipIds: clipIds, frame: frame, requestId: request.id)
+        case "setClipProperty":
+            guard let timelineId = request.timelineId, let clipIds = request.clipIds, !clipIds.isEmpty,
+                  let frame = request.frame, let property = request.property else {
+                throw EngineError(code: "invalid_request", message: "setClipProperty requires timelineId, clipIds, frame and property")
+            }
+            return try setClipProperty(timelineId: timelineId, clipIds: clipIds, frame: frame, property: property,
+                                       value: request.value, x: request.x, y: request.y, reset: request.reset ?? false,
+                                       live: request.live ?? false, requestId: request.id)
+        case "toggleKeyframe":
+            guard let timelineId = request.timelineId, let clipId = request.clipId, let frame = request.frame,
+                  let property = request.keyframeProperty.flatMap(AnimatableProperty.init(rawValue:)) else {
+                throw EngineError(code: "invalid_request", message: "toggleKeyframe requires timelineId, clipId, frame and keyframeProperty")
+            }
+            return try toggleKeyframe(timelineId: timelineId, clipId: clipId, property: property, frame: frame, requestId: request.id)
+        case "inspectorCancel":
+            for id in request.clipIds ?? [] { liveClips[id] = nil }
+            return EngineResponse(id: request.id, ok: true)
+        case "textLayout", "clipTexts", "text":
+            return try handleTextCommand(request)
+        default:
+            return nil
+        }
+    }
+
+    private mutating func handleAgentRequest(_ request: EngineRequest) throws -> EngineResponse? {
+        switch request.command {
+        case "listChats":
+            var response = EngineResponse(id: request.id, ok: true)
+            response.chats = try chats()
+            return response
+        case "appendChat":
+            guard let chatId = request.chatId, let messages = request.messages else {
+                throw EngineError(code: "invalid_request", message: "appendChat requires chatId and messages")
+            }
+            try appendChat(id: chatId, messages: messages)
+            return EngineResponse(id: request.id, ok: true)
+        case "deleteChat":
+            guard let chatId = request.chatId else {
+                throw EngineError(code: "invalid_request", message: "deleteChat requires chatId")
+            }
+            try deleteChat(id: chatId)
+            return EngineResponse(id: request.id, ok: true)
+        case "mediaMentions", "clipMentions", "rangeMention", "mentionHint":
+            return try handleMentionCommand(request)
+        case "agentModels":
+            var response = EngineResponse(id: request.id, ok: true)
+            response.agentModels = AgentModelInfo.all
+            return response
+        case "listTools":
+            var response = EngineResponse(id: request.id, ok: true)
+            response.toolsJSON = agentJSONString(SharedToolDefinitions.all.map(\.listing))
+            response.instructions = ChatTurn.instructions
+            return response
+        case "callTool":
+            guard let tool = request.tool, let timelineId = request.timelineId, let frame = request.frame,
+                  let transcriptDirectory = request.transcriptDirectory else {
+                throw EngineError(code: "invalid_request", message: "callTool requires tool, timelineId, frame and transcriptDirectory")
+            }
+            return try callTool(tool, argumentsJSON: request.arguments ?? "{}", timelineId: timelineId, frame: frame,
+                                transcriptDirectory: URL(fileURLWithPath: transcriptDirectory, isDirectory: true),
+                                skillDirectories: (request.skillDirectories ?? []).map { URL(fileURLWithPath: $0, isDirectory: true) },
+                                requestId: request.id)
+        default:
+            return nil
+        }
+    }
+
+    private mutating func handleTimelineRequest(_ request: EngineRequest) throws -> EngineResponse? {
+        switch request.command {
+        case "adjustLayout", "lut", "clipLooks", "adjust":
+            return try handleAdjustCommand(request)
+        case "exportOptions", "exportSummary", "prepareExport", "releaseExport":
+            return try handleExportCommand(request)
+        case "addMarker", "updateMarker", "moveMarker", "deleteMarkers", "markerRequests", "markerRequestProgress":
+            return try handleMarkerCommand(request)
+        case "setRipplesMarkers":
+            guard let ripplesMarkers = request.ripplesMarkers else {
+                throw EngineError(code: "invalid_request", message: "setRipplesMarkers requires ripplesMarkers")
+            }
+            self.ripplesMarkers = ripplesMarkers
+            return EngineResponse(id: request.id, ok: true)
+        case "applyVoiceNote":
+            guard var marker = request.marker, let note = request.voiceNote,
+                  let color = request.colorHex.flatMap(TextStyle.RGBA.init(hex:)) else {
+                throw EngineError(code: "invalid_request", message: "applyVoiceNote requires marker, voiceNote and colorHex")
+            }
+            marker.applyVoiceNote(note, color: color)
+            var response = EngineResponse(id: request.id, ok: true)
+            response.marker = marker
+            return response
+        case "parseTimecodes":
+            guard let fps = request.fps, fps > 0, let texts = request.texts, texts.count <= 10_000 else {
+                throw EngineError(code: "invalid_request", message: "parseTimecodes requires fps > 0 and at most 10000 texts")
+            }
+            var response = EngineResponse(id: request.id, ok: true)
+            response.frames = texts.map { parseTimecode($0, fps: fps) }
+            return response
+        case "activateTimeline":
+            guard let timelineId = request.timelineId else {
+                throw EngineError(code: "invalid_request", message: "activateTimeline requires timelineId")
+            }
+            _ = try timeline(timelineId)
+            activateTimeline(timelineId)
+            return EngineResponse(id: request.id, ok: true)
+        case "undo":
+            return try restore(history.undo().map { ($0.before, $0.timelineId, $0.actionName) }, requestId: request.id)
+        case "redo":
+            return try restore(history.redo().map { ($0.after, $0.timelineId, $0.actionName) }, requestId: request.id)
+        default:
+            return nil
+        }
+    }
+
+    private mutating func handleProjectRequest(_ request: EngineRequest, line: String) throws -> EngineResponse? {
+        switch request.command {
+        case "open":
+            guard let path = request.path, !path.isEmpty else {
+                throw EngineError(code: "invalid_request", message: "open requires path")
+            }
+            return EngineResponse(id: request.id, ok: true, project: try open(path: path))
+        case "newProject":
+            guard let path = request.path, !path.isEmpty else {
+                throw EngineError(code: "invalid_request", message: "newProject requires path")
+            }
+            return EngineResponse(id: request.id, ok: true, project: try newProject(path: path))
+        case let command where Self.mediaLibraryCommands.contains(command):
+            return try mediaLibraryCommand(line: line, command: command, requestId: request.id)
+        case let command where Self.transcriptIndexCommands.contains(command):
+            return try transcriptIndexCommand(line: line, requestId: request.id)
+        case let command where Self.captionsCommands.contains(command):
+            return try captionsCommand(line: line, command: command, requestId: request.id)
+        case let command where Self.silenceCommands.contains(command):
+            return try silenceCommand(line: line, command: command, requestId: request.id)
+        case "addToTimeline":
+            guard let timelineId = request.timelineId, let mediaIds = request.mediaIds, !mediaIds.isEmpty,
+                  let frame = request.frame, frame >= 0 else {
+                throw EngineError(code: "invalid_request", message: "addToTimeline requires timelineId, mediaIds and frame >= 0")
+            }
+            return try addToTimeline(timelineId: timelineId, mediaIds: mediaIds, frame: frame, trackIndex: request.trackIndex,
+                                     ripple: request.ripple ?? false, segments: try Self.segments(request.segments), requestId: request.id)
+        case "save":
+            try save()
+            return EngineResponse(id: request.id, ok: true, editState: editState)
+        case "audioPlan":
+            guard let timelineId = request.timelineId else {
+                throw EngineError(code: "invalid_request", message: "audioPlan requires timelineId")
+            }
+            return EngineResponse(id: request.id, ok: true, audioPlan: try audioPlan(timelineId: timelineId))
+        case "applyTimelineSettings":
+            return try applyTimelineSettings(request)
+        case "timecodes":
+            guard let fps = request.fps, fps > 0, let frames = request.frames, frames.count <= 10_000 else {
+                throw EngineError(code: "invalid_request", message: "timecodes requires fps > 0 and at most 10000 frames")
+            }
+            return EngineResponse(id: request.id, ok: true, timecodes: frames.map { formatTimecode(frame: $0, fps: fps) })
+        default:
+            return nil
         }
     }
 
