@@ -170,6 +170,7 @@ struct CaptureFrameToolTests {
         fixture.editor.seekSourceToFrame(5, mode: .interactiveScrub)
         engine.play()
         await load.value
+        await engine.playbackStartTask?.value
 
         #expect(engine.sourcePreviewTask == nil)
         #expect(engine.player.currentItem != nil)

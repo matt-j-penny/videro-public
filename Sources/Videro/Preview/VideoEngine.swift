@@ -31,6 +31,7 @@ final class VideoEngine {
     private var rebuildGeneration = 0
     private var visualRefreshGeneration = 0
     private(set) var sourcePreviewTask: Task<Void, Never>?
+    private(set) var playbackStartTask: Task<Void, Never>?
     private var sourcePreviewGeneration = 0
     private var sourceTrackStart: CMTime = .zero
 
@@ -73,6 +74,7 @@ final class VideoEngine {
     }
 
     func teardown() {
+        cancelPlaybackStart()
         invalidateRebuild()
         cancelSourcePreviewLoad()
         compositionCache.removeAll()
@@ -104,13 +106,46 @@ final class VideoEngine {
         editor.isPlaying = true
         guard rebuildTask == nil, sourcePreviewTask == nil else { return }
         let frame = playbackStartFrame(for: editor)
-        if pendingInteractiveSeek != nil || playerFrame(for: editor) != frame {
-            seek(to: frame, mode: .exact)
+        let needsSeek = pendingInteractiveSeek != nil || playerFrame(for: editor) != frame
+        startPlayer(seekingTo: needsSeek ? frame : nil)
+    }
+
+    /// Primes every track before the clock starts; without it, audio from files not yet decoding is dropped.
+    private func startPlayer(seekingTo frame: Int? = nil) {
+        guard let editor else { return }
+        cancelPlaybackStart()
+        let target = frame.map {
+            SourceMediaTimebase.absoluteTime(relativeFrame: $0, fps: editor.timeline.fps, trackStart: sourceTrackStart)
         }
-        player.play()
+        if target != nil { invalidateSeekState() }
+        playbackStartTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            if let target { _ = await self.seekPlayer(to: target) }
+            guard !Task.isCancelled else { return }
+            await self.prerollPlayer()
+            guard !Task.isCancelled, self.editor?.isPlaying == true else { return }
+            self.playbackStartTask = nil
+            self.player.play()
+        }
+    }
+
+    private func prerollPlayer() async {
+        guard player.currentItem != nil, player.status == .readyToPlay, player.rate == 0 else { return }
+        let rate = player.defaultRate
+        await withCheckedContinuation { continuation in
+            player.preroll(atRate: rate) { _ in continuation.resume() }
+        }
+    }
+
+    private func cancelPlaybackStart() {
+        guard let playbackStartTask else { return }
+        playbackStartTask.cancel()
+        self.playbackStartTask = nil
+        player.cancelPendingPrerolls()
     }
 
     func pause() {
+        cancelPlaybackStart()
         scrubAudioEngine.stopScrubbing()
         let wasRunning = player.timeControlStatus != .paused
         player.pause()
@@ -128,7 +163,7 @@ final class VideoEngine {
         scrubAudioEngine.stopScrubbing()
         editor?.isPlaying = true
         guard sourcePreviewTask == nil else { return }
-        player.play()
+        startPlayer()
     }
 
     func togglePlayback() {
@@ -240,7 +275,7 @@ final class VideoEngine {
             guard !Task.isCancelled,
                   self.isCurrentSourcePreview(id: id, url: url, generation: generation) else { return }
             shouldPause = !didSeek
-            if didSeek, editor.isPlaying { self.player.play() }
+            if didSeek, editor.isPlaying { self.startPlayer() }
         }
     }
 
@@ -272,6 +307,7 @@ final class VideoEngine {
         reason: String,
         sourceTrackStart: CMTime = .zero
     ) {
+        cancelPlaybackStart()
         invalidateSeekState()
         self.sourceTrackStart = sourceTrackStart
         scrubAudioEngine.configure(asset: item?.asset, audioMix: item?.audioMix)
@@ -467,8 +503,11 @@ final class VideoEngine {
         editor.timelineCompositionGeneration &+= 1
         replacePlayerItem(item, reason: "rebuild")
 
-        seek(to: editor.currentFrame, mode: .exact)
-        if editor.isPlaying { player.play() }
+        if editor.isPlaying {
+            startPlayer(seekingTo: editor.currentFrame)
+        } else {
+            seek(to: editor.currentFrame, mode: .exact)
+        }
     }
 
     func refreshVisuals(seekMode: PreviewSeekMode = .exact) {

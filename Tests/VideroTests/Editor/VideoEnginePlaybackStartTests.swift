@@ -15,6 +15,7 @@ struct VideoEnginePlaybackStartTests {
         editor.currentFrame = 3
 
         engine.play()
+        await engine.playbackStartTask?.value
 
         #expect(engine.player.currentTime() >= parked)
         #expect(engine.player.rate > 0)
@@ -27,8 +28,35 @@ struct VideoEnginePlaybackStartTests {
         editor.currentFrame = 6
 
         engine.play()
+        await engine.playbackStartTask?.value
 
-        #expect(engine.player.currentTime() == CMTime(value: 6, timescale: 5))
+        #expect(engine.player.currentTime() >= CMTime(value: 6, timescale: 5))
+    }
+
+    @Test func playStartsClockOnlyAfterPreroll() async throws {
+        let (editor, engine, videoURL) = try await makeEngine()
+        defer { tearDown(editor, engine, videoURL) }
+
+        engine.play()
+
+        #expect(engine.player.rate == 0)
+        #expect(editor.isPlaying)
+        await engine.playbackStartTask?.value
+        #expect(engine.player.rate > 0)
+    }
+
+    @Test func pauseDuringPrerollKeepsPlayerStopped() async throws {
+        let (editor, engine, videoURL) = try await makeEngine()
+        defer { tearDown(editor, engine, videoURL) }
+
+        engine.play()
+        let start = try #require(engine.playbackStartTask)
+        engine.pause()
+        await start.value
+
+        #expect(engine.player.rate == 0)
+        #expect(engine.playbackStartTask == nil)
+        #expect(editor.isPlaying == false)
     }
 
     @Test func pauseLeavesPlayheadOnPlayerFrame() async throws {
@@ -36,6 +64,7 @@ struct VideoEnginePlaybackStartTests {
         defer { tearDown(editor, engine, videoURL) }
 
         engine.play()
+        await engine.playbackStartTask?.value
         #expect(await engine.player.seek(to: CMTime(value: 15, timescale: 10), toleranceBefore: .zero, toleranceAfter: .zero))
         engine.pause()
 
