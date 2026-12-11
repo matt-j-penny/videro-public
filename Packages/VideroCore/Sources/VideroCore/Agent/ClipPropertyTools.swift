@@ -203,22 +203,58 @@ public enum ClipPropertyTools {
             throw ToolError("Timing fields would slip a multicam clip out of sync — switch angles with change_cam; split/delete and property fields (volumeDb, opacity, edgeRounding, edgeSoftness, transform, crop) stay editable.")
         }
 
-        if input.fadeInFrames != nil || input.fadeOutFrames != nil {
+        let propagatesTiming = input.durationFrames != nil || input.trimStartFrame != nil
+            || input.trimEndFrame != nil || input.speed != nil
+        var timings: [String: ClipTiming] = [:]
+        if propagatesTiming {
+            let nestedTimeline: (String) -> Timeline? = { id in project.timelines.first { $0.id == id } }
             for id in clipIds {
-                guard var candidate = targetClips[id] else { continue }
-                _ = Self.applyTimingChanges(
+                guard let clip = targetClips[id] else { continue }
+                let timing = try Self.resolvedTiming(
                     durationFrames: input.durationFrames,
                     trimStartFrame: input.trimStartFrame,
                     trimEndFrame: input.trimEndFrame,
                     speed: input.speed,
-                    to: &candidate
+                    for: clip,
+                    nestedTimeline: nestedTimeline
                 )
-                let fadeInFrames = input.fadeInFrames ?? candidate.fadeInFrames
-                let fadeOutFrames = input.fadeOutFrames ?? candidate.fadeOutFrames
-                guard fadeInFrames <= candidate.durationFrames,
-                      fadeOutFrames <= candidate.durationFrames - fadeInFrames else {
+                timings[id] = timing
+                for partnerId in timeline.linkedPartnerIds(of: id) where targetClips[partnerId] == nil && timings[partnerId] == nil {
+                    guard let partner = timeline.clip(id: partnerId) else { continue }
+                    let partnerIsText = partner.mediaType == .text
+                    timings[partnerId] = try Self.resolvedTiming(
+                        durationFrames: timing.durationFrames,
+                        trimStartFrame: partnerIsText ? nil : input.trimStartFrame,
+                        trimEndFrame: nil,
+                        speed: partnerIsText ? nil : input.speed,
+                        for: partner,
+                        nestedTimeline: nestedTimeline
+                    )
+                }
+            }
+            for track in timeline.tracks {
+                let clips = track.clips.sorted { $0.startFrame < $1.startFrame }
+                for (index, clip) in clips.enumerated() {
+                    guard let timing = timings[clip.id], timing.durationFrames > clip.durationFrames else { continue }
+                    let (end, overflow) = clip.startFrame.addingReportingOverflow(timing.durationFrames)
+                    guard !overflow else { throw ToolError("Clip \(clip.id): resulting end frame is out of range") }
+                    let nextIndex = index + 1
+                    if nextIndex < clips.count, end > clips[nextIndex].startFrame {
+                        throw ToolError("Clip \(clip.id): extending to frame \(end) would overlap clip \(clips[nextIndex].id) on the same track")
+                    }
+                }
+            }
+        }
+
+        if input.fadeInFrames != nil || input.fadeOutFrames != nil {
+            for id in clipIds {
+                guard let clip = targetClips[id] else { continue }
+                let duration = timings[id]?.durationFrames ?? clip.durationFrames
+                let fadeInFrames = input.fadeInFrames ?? clip.fadeInFrames
+                let fadeOutFrames = input.fadeOutFrames ?? clip.fadeOutFrames
+                guard fadeInFrames <= duration, fadeOutFrames <= duration - fadeInFrames else {
                     throw ToolError(
-                        "Fades for clip \(id) must fit within its resulting duration of \(candidate.durationFrames) frames "
+                        "Fades for clip \(id) must fit within its resulting duration of \(duration) frames "
                             + "(fadeInFrames \(fadeInFrames) + fadeOutFrames \(fadeOutFrames))"
                     )
                 }
@@ -267,13 +303,7 @@ public enum ClipPropertyTools {
             }
         }
 
-        // Expand timing fields to linked partners via the shared model helper.
-        // Partners drop trim/speed when they're text — handled per-partner below.
-        let propagatesTiming = input.durationFrames != nil || input.trimStartFrame != nil
-            || input.trimEndFrame != nil || input.speed != nil
-        let partners: Set<String> = propagatesTiming
-            ? timeline.timingPropagationPartners(of: Set(clipIds))
-            : []
+        let partners = Set(timings.keys).subtracting(clipIds)
 
         var notes: [String] = []
         let clearedKeyframes = clipIds.filter { id in
@@ -297,10 +327,8 @@ public enum ClipPropertyTools {
         do {
             for id in clipIds {
                 let changed = Self.applyPropertyChanges(
-                    durationFrames: input.durationFrames,
-                    trimStartFrame: input.trimStartFrame,
-                    trimEndFrame: input.trimEndFrame,
-                    speed: input.speed,
+                    timing: timings[id],
+                    skipsSpeed: input.speed != nil && targetClips[id]?.supportsRetiming == false,
                     volumeDb: input.volumeDb,
                     opacity: input.opacity,
                     fadeInFrames: input.fadeInFrames,
@@ -319,13 +347,9 @@ public enum ClipPropertyTools {
                 notes.append(contentsOf: changed.filter { $0.contains("skipped") }.map { "\(id): \($0)" })
             }
             for partnerId in partners {
-                guard let pLoc = timeline.location(ofClip: partnerId) else { continue }
-                let partnerIsText = timeline.tracks[pLoc.trackIndex].clips[pLoc.clipIndex].mediaType == .text
                 _ = Self.applyPropertyChanges(
-                    durationFrames: input.durationFrames,
-                    trimStartFrame: partnerIsText ? nil : input.trimStartFrame,
-                    trimEndFrame:   partnerIsText ? nil : input.trimEndFrame,
-                    speed:          partnerIsText ? nil : input.speed,
+                    timing: timings[partnerId],
+                    skipsSpeed: false,
                     volumeDb: nil, opacity: nil,
                     fadeInFrames: nil, fadeOutFrames: nil,
                     fadeInInterpolation: nil, fadeOutInterpolation: nil,
@@ -347,10 +371,8 @@ public enum ClipPropertyTools {
     }
 
     static func applyPropertyChanges(
-        durationFrames: Int?,
-        trimStartFrame: Int?,
-        trimEndFrame: Int?,
-        speed: Double?,
+        timing: ClipTiming?,
+        skipsSpeed: Bool,
         volumeDb: Double?,
         opacity: Double?,
         fadeInFrames: Int?,
@@ -368,13 +390,8 @@ public enum ClipPropertyTools {
     ) -> [String] {
         var changed: [String] = []
         timeline.modifyClip(id: clipId) { clip in
-            changed.append(contentsOf: applyTimingChanges(
-                durationFrames: durationFrames,
-                trimStartFrame: trimStartFrame,
-                trimEndFrame: trimEndFrame,
-                speed: speed,
-                to: &clip
-            ))
+            if let timing { changed.append(contentsOf: apply(timing, to: &clip)) }
+            if skipsSpeed { changed.append("speed skipped (nested timelines don't support retiming)") }
             // Setting a scalar clears any existing keyframe track on the same property.
             if let v = volumeDb {
                 clip.volume = VolumeScale.linearFromDb(v)
@@ -408,33 +425,74 @@ public enum ClipPropertyTools {
         return changed
     }
 
-    private static func applyTimingChanges(
+    struct ClipTiming {
+        var durationFrames: Int
+        var trimStartFrame: Int
+        var trimEndFrame: Int
+        var speed: Double
+    }
+
+    /// Resolves a timing request so trimStart + consumed + trimEnd still spans the clip's source;
+    /// trimEndFrame is derived unless given, in which case durationFrames is derived unless also given.
+    private static func resolvedTiming(
         durationFrames: Int?,
         trimStartFrame: Int?,
         trimEndFrame: Int?,
         speed: Double?,
-        to clip: inout Clip
-    ) -> [String] {
+        for clip: Clip,
+        nestedTimeline: (String) -> Timeline?
+    ) throws -> ClipTiming {
+        let newSpeed = clip.supportsRetiming ? speed ?? clip.speed : clip.speed
+        let trimStart = trimStartFrame ?? clip.trimStartFrame
+        func frames(_ value: Double) throws -> Int {
+            guard let frames = safeInt(value.rounded()) else {
+                throw ToolError("Clip \(clip.id): timing at speed \(newSpeed) is out of range")
+            }
+            return frames
+        }
+
+        var duration = try durationFrames
+            ?? (newSpeed == clip.speed ? clip.durationFrames : max(1, frames(Double(clip.sourceFramesConsumed) / newSpeed)))
+        guard !clip.hasUnboundedSource else {
+            return ClipTiming(durationFrames: duration, trimStartFrame: trimStart, trimEndFrame: trimEndFrame ?? clip.trimEndFrame, speed: newSpeed)
+        }
+
+        let sourceLength = clip.sourceLengthFrames(nestedTimeline: nestedTimeline)
+        if let trimEndFrame, durationFrames == nil {
+            guard trimStart < sourceLength, trimEndFrame < sourceLength - trimStart else {
+                throw ToolError(
+                    "Clip \(clip.id): trimStartFrame \(trimStart) + trimEndFrame \(trimEndFrame) leaves no source to play "
+                        + "(source is \(sourceLength) frames)"
+                )
+            }
+            duration = max(1, try frames(Double(sourceLength - trimStart - trimEndFrame) / newSpeed))
+        }
+        let consumed = try frames(Double(duration) * newSpeed)
+        guard trimStart <= sourceLength, consumed <= sourceLength - trimStart else {
+            throw ToolError(
+                "Clip \(clip.id): trimStartFrame \(trimStart) + durationFrames \(duration) × speed \(newSpeed) runs past "
+                    + "the end of its source (\(sourceLength) frames)"
+            )
+        }
+        let trimEnd = sourceLength - trimStart - consumed
+        if let trimEndFrame, durationFrames != nil, trimEndFrame != trimEnd {
+            throw ToolError(
+                "Clip \(clip.id): trimStartFrame + durationFrames × speed + trimEndFrame must equal its source length of "
+                    + "\(sourceLength) frames (trimEndFrame would be \(trimEnd)); omit one of them to derive it"
+            )
+        }
+        return ClipTiming(durationFrames: duration, trimStartFrame: trimStart, trimEndFrame: trimEnd, speed: newSpeed)
+    }
+
+    private static func apply(_ timing: ClipTiming, to clip: inout Clip) -> [String] {
         var changed: [String] = []
-        if let v = durationFrames {
-            clip.setDuration(v)
+        if timing.durationFrames != clip.durationFrames {
+            clip.setDuration(timing.durationFrames)
             changed.append("durationFrames")
         }
-        if let v = trimStartFrame { clip.trimStartFrame = v; changed.append("trimStartFrame") }
-        if let v = trimEndFrame   { clip.trimEndFrame   = v; changed.append("trimEndFrame") }
-        if let v = speed {
-            if !clip.supportsRetiming {
-                changed.append("speed skipped (nested timelines don't support retiming)")
-            } else {
-                if durationFrames == nil, v > 0 {
-                    let sourceConsumed = Double(clip.durationFrames) * clip.speed
-                    clip.setDuration(max(1, safeInt((sourceConsumed / v).rounded()) ?? clip.durationFrames))
-                    changed.append("durationFrames")
-                }
-                clip.speed = v
-                changed.append("speed")
-            }
-        }
+        if timing.trimStartFrame != clip.trimStartFrame { clip.trimStartFrame = timing.trimStartFrame; changed.append("trimStartFrame") }
+        if timing.trimEndFrame != clip.trimEndFrame { clip.trimEndFrame = timing.trimEndFrame; changed.append("trimEndFrame") }
+        if timing.speed != clip.speed { clip.speed = timing.speed; changed.append("speed") }
         return changed
     }
 

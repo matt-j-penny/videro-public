@@ -26,6 +26,11 @@ extension Clip {
         guard sourceClipType == .sequence, let child = nestedTimeline(mediaRef) else { return trimEndFrame }
         return max(0, child.totalFrames - trimStartFrame - durationFrames)
     }
+
+    /// Source frames both trims and the played span cover together.
+    public func sourceLengthFrames(nestedTimeline: (String) -> Timeline?) -> Int {
+        trimStartFrame + sourceFramesConsumed + effectiveTrimEnd(nestedTimeline: nestedTimeline)
+    }
 }
 
 extension Timeline {

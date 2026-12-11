@@ -688,7 +688,7 @@ struct ToolExecutorClipTests {
 
     @Test func setSpeedWithExplicitDurationKeepsThatDuration() async throws {
         let h = ToolHarness(timeline: Fixtures.timeline(tracks: [
-            Fixtures.videoTrack(clips: [Fixtures.clip(id: "c1", start: 0, duration: 100)]),
+            Fixtures.videoTrack(clips: [Fixtures.clip(id: "c1", start: 0, duration: 100, trimEnd: 60)]),
         ]))
         let result = await h.runRaw("set_clip_properties", args: [
             "clipIds": ["c1"], "speed": 2.0, "durationFrames": 80,
@@ -697,6 +697,7 @@ struct ToolExecutorClipTests {
         let clip = h.editor.timeline.tracks[0].clips[0]
         #expect(clip.speed == 2.0)
         #expect(clip.durationFrames == 80)  // explicit duration wins over the speed rescale
+        #expect(clip.trimEndFrame == 0)
     }
 
     @Test func setHalfSpeedDoublesDuration() async throws {
@@ -1592,6 +1593,69 @@ struct ToolExecutorClipTests {
         let audioClip = h.editor.timeline.tracks[audioLoc.trackIndex].clips[audioLoc.clipIndex]
         #expect(videoClip.durationFrames == 30 && audioClip.durationFrames == 30)
         #expect(videoClip.speed == 2.0 && audioClip.speed == 2.0)
+    }
+
+    private func linkedPairClips(_ h: ToolHarness, _ videoId: String, _ audioId: String) throws -> (video: Clip, audio: Clip) {
+        (try #require(h.editor.timeline.clip(id: videoId)), try #require(h.editor.timeline.clip(id: audioId)))
+    }
+
+    @Test(arguments: [
+        ["durationFrames": 90], ["trimStartFrame": 20], ["trimStartFrame": 10, "durationFrames": 100],
+        ["trimEndFrame": 30], ["speed": 2], ["durationFrames": 40, "speed": 1.5],
+    ] as [[String: Double]])
+    func setClipPropertiesKeepsTrimsSpanningTheSource(timing: [String: Double]) async throws {
+        let (h, videoId, audioId) = await setupLinkedPair()
+        let sourceLength = try linkedPairClips(h, videoId, audioId).video.sourceDurationFrames
+        var args: [String: Any] = ["clipIds": [videoId]]
+        for (field, value) in timing { args[field] = field == "speed" ? value : Int(value) }
+
+        let result = await h.runRaw("set_clip_properties", args: args)
+
+        #expect(!result.isError, "\(ToolHarness.textOf(result))")
+        let (video, audio) = try linkedPairClips(h, videoId, audioId)
+        #expect(video.sourceDurationFrames == sourceLength && audio.sourceDurationFrames == sourceLength)
+        #expect(video.durationFrames == audio.durationFrames)
+    }
+
+    @Test func setClipPropertiesTrimEndWithoutDurationSetsLength() async throws {
+        let (h, videoId, audioId) = await setupLinkedPair()
+        let sourceLength = try linkedPairClips(h, videoId, audioId).video.sourceDurationFrames
+
+        _ = await h.runRaw("set_clip_properties", args: ["clipIds": [videoId], "trimEndFrame": 30])
+
+        #expect(try linkedPairClips(h, videoId, audioId).video.durationFrames == sourceLength - 30)
+    }
+
+    @Test(arguments: [false, true])
+    func setClipPropertiesRefusesTrimThatOverlapsTheNextClip(onLinkedTrack: Bool) async throws {
+        let (h, videoId, audioId) = await setupLinkedPair()
+        let trackIndex = try #require(h.editor.findClip(id: onLinkedTrack ? audioId : videoId)).trackIndex
+        let next = Fixtures.clip(mediaType: onLinkedTrack ? .audio : .video, start: 60, duration: 30)
+        h.editor.timeline.tracks[trackIndex].clips.append(next)
+        let before = h.editor.timeline
+
+        let result = await h.runRaw("set_clip_properties", args: ["clipIds": [videoId], "trimEndFrame": 30])
+
+        #expect(result.isError)
+        #expect(ToolHarness.textOf(result).contains("overlap"))
+        #expect(h.editor.timeline == before)
+    }
+
+    @Test(arguments: [
+        ["durationFrames": 1000], ["trimStartFrame": 1000], ["trimEndFrame": 1000],
+        ["trimStartFrame": 0, "durationFrames": 60, "trimEndFrame": 1],
+    ] as [[String: Int]])
+    func setClipPropertiesRefusesTimingOutsideTheSource(timing: [String: Int]) async throws {
+        let (h, videoId, audioId) = await setupLinkedPair()
+        let before = try linkedPairClips(h, videoId, audioId)
+        var args: [String: Any] = ["clipIds": [videoId]]
+        for (field, value) in timing { args[field] = value }
+
+        let result = await h.runRaw("set_clip_properties", args: args)
+
+        #expect(result.isError)
+        let after = try linkedPairClips(h, videoId, audioId)
+        #expect(after.video == before.video && after.audio == before.audio)
     }
 
     @Test func setClipPropertiesOpacityDoesNotPropagateToLinkedPartner() async throws {
