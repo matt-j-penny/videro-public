@@ -40,9 +40,12 @@ struct SpeedChangedAudioExportTests {
         let expected = stride(from: 0.0, to: Self.sourceSeconds, by: Self.clickInterval)
             .map { $0 / speed }
             .filter { $0 > 0.2 && $0 < timelineSeconds - 0.2 }
-        #expect(clicks.count >= expected.count - 1, "found \(clicks.count) of \(expected.count) clicks at speed \(speed)")
-        let worst = expected.map { want in clicks.map { abs($0 - want) }.min() ?? .infinity }.max() ?? .infinity
-        #expect(worst < 0.03, "worst click offset \(worst)s at speed \(speed)")
+        let measured = clicks.filter { $0 > 0.2 && $0 < timelineSeconds - 0.2 }
+        let tolerance = 0.03
+        let missing = expected.filter { want in !measured.contains { abs($0 - want) < tolerance } }
+        #expect(missing.count <= 1, "missing clicks at \(missing) for speed \(speed)")
+        let worst = measured.map { found in expected.map { abs($0 - found) }.min() ?? .infinity }.max() ?? .infinity
+        #expect(worst < tolerance, "worst measured click offset \(worst)s at speed \(speed)")
     }
 
     /// A ramped clip: every source click lands where the speed curve says it should on the timeline.

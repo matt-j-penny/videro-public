@@ -40,11 +40,11 @@ private final class SkillToolHarness {
 @Suite("In-app skill tools")
 @MainActor
 struct SkillToolTests {
-    @Test func schemasAreExposedOnlyToTheInAppAgent() throws {
+    @Test func schemaIsExposedToInAppAndMCPAgents() throws {
         let inAppNames = Set(ToolDefinitions.inAppAgent.map(\.name))
         let mcpNames = Set(ToolDefinitions.mcpServer.map(\.name))
         #expect(inAppNames.contains(.manageSkills))
-        #expect(!mcpNames.contains(.manageSkills))
+        #expect(mcpNames.contains(.manageSkills))
 
         let tool = try #require(ToolDefinitions.inAppAgent.first { $0.name == .manageSkills })
         let properties = try #require(tool.inputSchema["properties"] as? [String: [String: Any]])
@@ -132,15 +132,12 @@ struct SkillToolTests {
         }
     }
 
-    @Test func rejectsInvalidUpdatesAndMCPCalls() async throws {
+    @Test(arguments: ["agent", "mcp"])
+    func rejectsInvalidUpdates(source: String) async throws {
         try await withHarness { harness in
-            let invalidUpdate = await harness.call("update", id: "missing")
+            let invalidUpdate = await harness.call("update", id: "missing", source: source)
             #expect(invalidUpdate.isError)
             #expect(resultText(invalidUpdate).contains("at least one"))
-
-            let mcpCreate = await harness.call("create", name: "Private Workflow", source: "mcp")
-            #expect(mcpCreate.isError)
-            #expect(resultText(mcpCreate).contains("Unknown tool"))
             #expect(harness.store.skills.isEmpty)
         }
     }

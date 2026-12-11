@@ -3,16 +3,14 @@ import MCP
 import Testing
 @testable import Videro
 
-@Suite("MCP read_skill", .serialized)
+@Suite("MCP skill tools", .serialized)
 @MainActor
 struct MCPReadSkillTests {
-    @Test func listsAndLoadsSkillsWithNoProjectOpen() async throws {
+    @Test func createsReadsAndRemovesSkillsWithNoProjectOpen() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("videro-mcp-skills-\(UUID().uuidString)", isDirectory: true)
         let store = SkillStore(directory: directory)
         await store.reloadSkills()
-        let raw = SkillFrontmatter.contents(name: "Rough Cut", description: "Use for rough cuts.", instructions: "Cut bad takes.")
-        let id = try #require(await store.createSkill(raw: raw, preferredID: "rough-cut"))
         let executor = ToolExecutor(projectProvider: { nil }, skillStore: store)
 
         let server = Server(name: "read-skill-test", version: "1.0.0", capabilities: .init(tools: .init(listChanged: false)))
@@ -24,7 +22,15 @@ struct MCPReadSkillTests {
             _ = try await client.connect(transport: transports.client)
             let names = Set(try await client.listTools().tools.map(\.name))
             #expect(names.contains("read_skill"))
-            #expect(!names.contains("manage_skills"))
+            #expect(names.contains("manage_skills"))
+
+            let created = try Self.json(try await client.callTool(name: "manage_skills", arguments: [
+                "action": .string("create"), "name": .string("Rough Cut"),
+                "description": .string("Use for rough cuts."), "instructions": .string("Cut bad takes."),
+            ]))
+            let skill = try #require(created["skill"] as? [String: Any])
+            let id = try #require(skill["id"] as? String)
+            #expect(created["status"] as? String == "created")
 
             let listing = try Self.json(try await client.callTool(name: "read_skill", arguments: [:]))
             let skills = try #require(listing["skills"] as? [[String: Any]])
@@ -38,8 +44,11 @@ struct MCPReadSkillTests {
 
             #expect(try await client.callTool(name: "read_skill", arguments: ["id": .string("missing")]).isError == true)
             #expect(try await client.callTool(name: "read_skill", arguments: ["skill": .string(id)]).isError == true)
-            #expect(try await client.callTool(name: "manage_skills", arguments: ["action": .string("remove"), "id": .string(id)]).isError == true)
-            #expect(store.skills.map(\.id) == [id])
+            let removed = try Self.json(try await client.callTool(name: "manage_skills", arguments: [
+                "action": .string("remove"), "id": .string(id),
+            ]))
+            #expect(removed["status"] as? String == "removed")
+            #expect(try await client.callTool(name: "read_skill", arguments: ["id": .string(id)]).isError == true)
         } catch {
             await server.stop()
             await client.disconnect()
