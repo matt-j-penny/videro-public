@@ -81,7 +81,7 @@ enum CompositionBuilder {
             // Text is composited at render, not as a track.
             let sortedClips = track.clips
                 .sorted { $0.startFrame < $1.startFrame }
-                .filter { $0.mediaType != .text }
+                .filter { !$0.mediaType.isGenerated }
             guard !sortedClips.isEmpty else { continue }
             if track.type == .audio {
                 guard !track.muted else { continue }
@@ -290,7 +290,7 @@ enum CompositionBuilder {
         var previousEndFrame = Int.min
         for clip in clips {
             guard clip.durationFrames > 0, clip.startFrame >= previousEndFrame else { continue }
-            if clip.mediaType == .text { continue }   // text renders in instructions, nests render it in groups
+            if clip.mediaType.isGenerated { continue }   // text and shapes render in instructions, nests render them in groups
             if clip.mediaType == .sequence {
                 try await expandNestVideo(carrier: clip, parentTrackIndex: parentTrackIndex, depth: depth, ctx: ctx)
                 previousEndFrame = clip.endFrame
@@ -726,7 +726,7 @@ enum CompositionBuilder {
             switch mapping.kind {
             case .timeline(let trackIndex, let clipIds):
                 guard timeline.tracks.indices.contains(trackIndex) else { continue }
-                ids = clipIds ?? Set(timeline.tracks[trackIndex].clips.filter { $0.mediaType != .text }.map(\.id))
+                ids = clipIds ?? Set(timeline.tracks[trackIndex].clips.filter { !$0.mediaType.isGenerated }.map(\.id))
             case .nested(let clips, _, _):
                 ids = Set(clips.map(\.id))
             case .blackBackground:
@@ -764,6 +764,9 @@ enum CompositionBuilder {
                     if clip.mediaType == .text {
                         guard overlapsWindow, !(clip.textContent ?? "").isEmpty else { continue }
                         children.append(LayerPlan(source: .text, clip: clip, natSize: childCanvas, preferredTransform: .identity))
+                    } else if clip.mediaType == .shape {
+                        guard overlapsWindow else { continue }
+                        children.append(LayerPlan(source: .shape, clip: clip, natSize: childCanvas, preferredTransform: .identity))
                     } else if clip.mediaType == .sequence {
                         guard clip.startFrame >= prevEnd else { continue }
                         prevEnd = clip.endFrame
@@ -806,6 +809,8 @@ enum CompositionBuilder {
                 if clip.mediaType == .text {
                     guard !(clip.textContent ?? "").isEmpty else { continue }
                     plan = LayerPlan(source: .text, clip: clip, natSize: renderSize, preferredTransform: .identity)
+                } else if clip.mediaType == .shape {
+                    plan = LayerPlan(source: .shape, clip: clip, natSize: renderSize, preferredTransform: .identity)
                 } else if clip.mediaType == .sequence {
                     guard clip.startFrame >= prevEndFrame else { continue }
                     prevEndFrame = clip.endFrame

@@ -280,7 +280,7 @@ final class TimelineInputController {
                     originalTrimEnd: headroom.right,
                     originalStartFrame: clip.startFrame,
                     originalDuration: clip.durationFrames,
-                    hasNoSourceMedia: clip.mediaType == .image || clip.mediaType == .text,
+                    hasNoSourceMedia: clip.hasUnboundedSource,
                     propagateToLinked: linkedOn,
                     isRipple: rippleTrim
                 )
@@ -289,7 +289,7 @@ final class TimelineInputController {
                 if clip.multicamGroupId != nil {
                     editor.refuseWithToast("Can't slip a multicam clip — it would go out of sync with the group.")
                     dragState = .idle
-                } else if clip.mediaType == .image || clip.mediaType == .text {
+                } else if clip.hasUnboundedSource {
                     dragState = .idle
                 } else {
                     Self.slipCursor.set()

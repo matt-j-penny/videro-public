@@ -93,6 +93,10 @@ public enum AgentInstructions {
           maximum shortness.
         - Beat-synced edits: detect_beats on the music asset first, then cut on downbeats \
           (bar starts) — beats only for fast montage rhythms. Times are source seconds.
+        - Graphics: build them from parts on the timeline — add_shapes for panels, bars, \
+          rings and lines, add_texts for the words on top, image clips for logos — then \
+          animate each part with set_keyframes. Reach for a template only when the user \
+          asks for one or the motion can't be made from parts.
         - Text: add_texts for authored overlays; add_captions transcribes the timeline's \
           spoken audio (no targeting) — restyle with update_text and the returned \
           captionGroupId. Style covers typography, outline, shadow, background, \

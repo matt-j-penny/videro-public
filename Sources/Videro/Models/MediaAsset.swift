@@ -135,7 +135,7 @@ final class MediaAsset: Identifiable {
             defer { releaseThumbnailPermit() }
             guard thumbnail == nil, !Task.isCancelled else { return }
             _ = await loadMetadata()
-        case .audio, .text, .sequence, .subtitle:
+        case .audio, .text, .shape, .sequence, .subtitle:
             break
         }
     }

@@ -26,7 +26,7 @@ extension Timeline {
     /// The clips a swap of `clipId` changes, sorted; throws when the clip can't take another source.
     public func mediaSwapTargetClipIds(for clipId: String) throws -> [String] {
         guard let clip = clip(id: clipId) else { throw ToolError("Clip not found: \(clipId)") }
-        guard clip.mediaType != .text, clip.sourceClipType != .text, clip.sourceClipType != .sequence else {
+        guard !clip.mediaType.isGenerated, !clip.sourceClipType.isGenerated, clip.sourceClipType != .sequence else {
             throw ToolError("This clip does not support media source swapping.")
         }
         let ids = linkedClipIdsSharingMedia(anchor: clipId).sorted()

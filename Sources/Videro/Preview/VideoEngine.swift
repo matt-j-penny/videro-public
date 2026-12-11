@@ -380,7 +380,7 @@ final class VideoEngine {
         let involvedTimelines = [editor.timeline]
             + editor.timeline.reachableTimelines(resolve: { editor.timeline(for: $0) })
         let inputs = RebuildInputs(
-            involved: involvedTimelines.map { $0.strippingTextClips() },
+            involved: involvedTimelines.map { $0.strippingGeneratedClips() },
             involvedTotalFrames: involvedTimelines.map(\.totalFrames),
             mediaURLs: mediaURLs,
             assetSizes: assetSizes,
@@ -912,10 +912,10 @@ final class VideoEngine {
 }
 
 extension Timeline {
-    func strippingTextClips() -> Timeline {
+    func strippingGeneratedClips() -> Timeline {
         var stripped = self
         for index in stripped.tracks.indices {
-            stripped.tracks[index].clips.removeAll { $0.mediaType == .text }
+            stripped.tracks[index].clips.removeAll { $0.mediaType.isGenerated }
         }
         return stripped
     }

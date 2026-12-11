@@ -251,6 +251,9 @@ public struct Clip: Codable, Sendable, Equatable, Identifiable {
     public var wordStyles: [Int: WordStyle]?
     public var textFillMode: TextFillMode?
 
+    /// Shape clips only.
+    public var shape: ClipShape?
+
     // Keyframe tracks for each animatable property. Nil when no animation exists.
     public var opacityTrack: KeyframeTrack<Double>?
     public var positionTrack: KeyframeTrack<AnimPair>?
@@ -302,6 +305,7 @@ public struct Clip: Codable, Sendable, Equatable, Identifiable {
         wordTimings: [WordTiming]? = nil,
         wordStyles: [Int: WordStyle]? = nil,
         textFillMode: TextFillMode? = nil,
+        shape: ClipShape? = nil,
         opacityTrack: KeyframeTrack<Double>? = nil,
         positionTrack: KeyframeTrack<AnimPair>? = nil,
         scaleTrack: KeyframeTrack<AnimPair>? = nil,
@@ -342,6 +346,7 @@ public struct Clip: Codable, Sendable, Equatable, Identifiable {
         self.wordTimings = wordTimings
         self.wordStyles = wordStyles
         self.textFillMode = textFillMode
+        self.shape = shape
         self.opacityTrack = opacityTrack
         self.positionTrack = positionTrack
         self.scaleTrack = scaleTrack
@@ -361,7 +366,7 @@ public struct Clip: Codable, Sendable, Equatable, Identifiable {
         case fadeInFrames, fadeOutFrames, fadeInInterpolation, fadeOutInterpolation
         case opacity, transform, crop, edgeRounding, edgeSoftness
         case linkGroupId, captionGroupId, multicamGroupId, textContent, textStyle, textAnimation, wordTimings, wordStyles
-        case textFillMode
+        case textFillMode, shape
         case opacityTrack, positionTrack, scaleTrack, rotationTrack, cropTrack, volumeTrack
         case effects, blendMode, masks, speedCurve, templatePage
     }
@@ -692,6 +697,7 @@ extension Clip {
             wordTimings: try? c.decode([WordTiming].self, forKey: .wordTimings),
             wordStyles: try? c.decode([Int: WordStyle].self, forKey: .wordStyles),
             textFillMode: try? c.decode(TextFillMode.self, forKey: .textFillMode),
+            shape: try? c.decode(ClipShape.self, forKey: .shape),
             opacityTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .opacityTrack),
             positionTrack: try? c.decode(KeyframeTrack<AnimPair>.self, forKey: .positionTrack),
             scaleTrack: try? c.decode(KeyframeTrack<AnimPair>.self, forKey: .scaleTrack),

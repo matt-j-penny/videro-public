@@ -293,6 +293,8 @@ enum ToolDefinitions {
         ),
         SharedToolDefinitions.addTexts,
         SharedToolDefinitions.updateText,
+        SharedToolDefinitions.addShapes,
+        SharedToolDefinitions.updateShapes,
         SharedToolDefinitions.addCaptions,
         SharedToolDefinitions.applyColor,
         SharedToolDefinitions.setSpeedRamp,

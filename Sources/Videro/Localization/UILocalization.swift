@@ -6,6 +6,7 @@ extension ClipType {
         case .audio: L10n.string("Audio")
         case .image: L10n.string("Image")
         case .text: L10n.string("Text")
+        case .shape: L10n.string("Shape")
         case .lottie: "Lottie"
         case .template: L10n.string("Template")
         case .subtitle: L10n.string("Subtitle")

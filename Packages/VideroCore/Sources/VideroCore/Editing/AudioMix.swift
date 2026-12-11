@@ -10,7 +10,7 @@ extension Track {
         return clips
             .sorted { $0.startFrame < $1.startFrame }
             .filter { clip in
-                guard clip.mediaType != .text, clip.durationFrames > 0, clip.startFrame >= previousEnd else { return false }
+                guard !clip.mediaType.isGenerated, clip.durationFrames > 0, clip.startFrame >= previousEnd else { return false }
                 previousEnd = clip.endFrame
                 return true
             }

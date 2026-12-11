@@ -317,7 +317,7 @@ public enum TimelineReading {
             out.removeValue(forKey: "sourceClipType")
         }
         // Text has no source media; trims are placement bookkeeping, not signal.
-        if out["mediaType"] as? String == "text" {
+        if (out["mediaType"] as? String).flatMap(ClipType.init(rawValue:))?.isGenerated == true {
             out.removeValue(forKey: "trimStartFrame")
             out.removeValue(forKey: "trimEndFrame")
         }

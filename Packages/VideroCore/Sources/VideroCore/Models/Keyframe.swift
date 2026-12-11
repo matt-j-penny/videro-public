@@ -166,7 +166,7 @@ extension Clip {
             return mediaType.isVisual
         case .scale:
             switch mediaType {
-            case .video, .image, .lottie, .template, .sequence, .text:
+            case .video, .image, .lottie, .template, .sequence, .text, .shape:
                 return true
             case .audio, .subtitle:
                 return false
@@ -175,7 +175,7 @@ extension Clip {
             switch mediaType {
             case .video, .image, .lottie, .template, .sequence:
                 return true
-            case .audio, .text, .subtitle:
+            case .audio, .text, .shape, .subtitle:
                 return false
             }
         }

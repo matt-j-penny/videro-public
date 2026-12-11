@@ -628,6 +628,10 @@ final class EditorViewModel {
     }
 
     func fitTransform(for clip: Clip) -> Transform {
+        if let shape = clip.shape, clip.mediaType == .shape {
+            return ClipShape.defaultTransform(
+                kind: shape.kind, canvasWidth: Double(timeline.width), canvasHeight: Double(timeline.height))
+        }
         guard let dims = sourceDimensions(for: clip) else { return Transform() }
         return fitTransform(sourceWidth: dims.width, sourceHeight: dims.height)
     }

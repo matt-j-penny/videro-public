@@ -13,7 +13,7 @@ extension ToolName {
         .setClipProperties, .copyClipSettings, .setKeyframes, .applyLayout, .syncClips, .undo, .redo,
         .manageMulticam, .changeCam,
         .removeWords, .removeSilence,
-        .addTexts, .updateText, .addCaptions,
+        .addTexts, .updateText, .addCaptions, .addShapes, .updateShapes,
         .applyColor, .applyEffect, .setMasks, .setSpeedRamp, .denoiseAudio,
     ]
 

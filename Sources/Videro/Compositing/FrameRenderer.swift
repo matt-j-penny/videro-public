@@ -87,6 +87,8 @@ enum FrameRenderer {
             case .text:
                 image = composedTextLayer(layer, frame: frame, renderSize: renderSize,
                                           bakeOpacity: isNormal)
+            case .shape:
+                image = composedShapeLayer(layer, frame: frame, renderSize: renderSize, bakeOpacity: isNormal)
             case .group(let children, let canvas):
                 image = composedGroupLayer(layer, children: children, canvas: canvas, frame: frame,
                                            renderSize: renderSize, sourceFrame: sourceFrame, bakeOpacity: isNormal)
@@ -113,6 +115,23 @@ enum FrameRenderer {
             return nil
         }
         return transformedTextImage(image, clip: clip, frame: frame, renderSize: renderSize)
+    }
+
+    /// The raster stands in for a source frame the size of the shape's box, so the clip pipeline applies unchanged.
+    private static func composedShapeLayer(
+        _ layer: LayerPlan,
+        frame: Int,
+        renderSize: CGSize,
+        bakeOpacity: Bool
+    ) -> CIImage? {
+        let alpha = min(1.0, max(0.0, layer.clip.opacityAt(frame: frame)))
+        guard alpha > 0,
+              let raster = ShapeFrameRenderer.image(clip: layer.clip, frame: frame, renderSize: renderSize) else { return nil }
+        let sized = LayerPlan(source: .shape, clip: layer.clip, natSize: raster.extent.size, preferredTransform: .identity)
+        return applyClipPipeline(
+            image: raster.unpremultiplyingAlpha(), srcHeight: raster.extent.height, layer: sized, frame: frame,
+            renderSize: renderSize, alpha: alpha, bakeOpacity: bakeOpacity
+        )
     }
 
     /// Children composite at the child canvas; the nest clip's pipeline runs on the result.

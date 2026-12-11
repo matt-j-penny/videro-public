@@ -35,6 +35,7 @@ struct ToolbarView: View {
 
             HStack(spacing: AppTheme.Spacing.md) {
                 textGlyphButton("T", help: L10n.string("Add Text"), action: { _ = editor.addTextClip() })
+                addShapeMenu
                 markerButton
                 markerRequestsButton
                 roughCutButton
@@ -280,6 +281,26 @@ struct ToolbarView: View {
         }
         .buttonStyle(.plain)
         .hoverTooltip(help)
+    }
+
+    private var addShapeMenu: some View {
+        Menu {
+            ForEach(ClipShape.Kind.allCases, id: \.self) { kind in
+                Button {
+                    editor.addShapeClip(kind: kind)
+                } label: {
+                    Label(L10n.string(key: kind.displayName), systemImage: kind.sfSymbolName)
+                }
+            }
+        } label: {
+            Image(systemName: ClipType.shape.sfSymbolName)
+                .font(.system(size: AppTheme.FontSize.md))
+                .foregroundStyle(AppTheme.Text.secondaryColor)
+                .frame(width: AppTheme.IconSize.mdLg, height: AppTheme.IconSize.mdLg)
+                .hoverHighlight()
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusable(false)
+        .hoverTooltip(L10n.string("Add Shape"))
     }
 
     private func textGlyphButton(_ glyph: String, help: String, action: @escaping () -> Void) -> some View {

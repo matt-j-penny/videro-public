@@ -3,6 +3,7 @@ public enum ClipType: String, Codable, Sendable, CaseIterable {
     case audio
     case image
     case text
+    case shape
     case lottie
     /// A HyperFrames HTML motion template, rendered to a transparent video.
     case template
@@ -15,6 +16,7 @@ public enum ClipType: String, Codable, Sendable, CaseIterable {
         case .audio: "Audio"
         case .image: "Image"
         case .text: "Text"
+        case .shape: "Shape"
         case .lottie: "Lottie"
         case .template: "Template"
         case .sequence: "Video"
@@ -27,6 +29,9 @@ public enum ClipType: String, Codable, Sendable, CaseIterable {
     public var isVisual: Bool {
         self != .audio && self != .subtitle
     }
+
+    /// Drawn by the compositor from the clip itself; there is no source media.
+    public var isGenerated: Bool { self == .text || self == .shape }
 
     public func isCompatible(with other: ClipType) -> Bool {
         self == other || (self.isVisual && other.isVisual)

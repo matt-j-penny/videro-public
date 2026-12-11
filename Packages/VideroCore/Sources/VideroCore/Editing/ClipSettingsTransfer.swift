@@ -39,6 +39,11 @@ extension Clip {
             result.transform.rotation = source.transform.rotation
             result.transform.flipHorizontal = source.transform.flipHorizontal
             result.transform.flipVertical = source.transform.flipVertical
+        case .shape:
+            result.opacity = source.opacity
+            result.transform = source.transform
+            result.shape = source.shape
+            result.blendMode = source.blendMode
         case .video, .image, .lottie, .template, .sequence:
             result.opacity = source.opacity
             result.transform = source.transform

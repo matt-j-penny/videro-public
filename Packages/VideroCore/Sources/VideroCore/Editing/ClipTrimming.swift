@@ -6,7 +6,7 @@ public enum TrimEdge: String, Sendable {
 
 extension Clip {
     /// Image and text clips have no source-length bound, so their trim fields may go negative.
-    public var hasUnboundedSource: Bool { mediaType == .image || mediaType == .text }
+    public var hasUnboundedSource: Bool { mediaType == .image || mediaType.isGenerated }
 
     /// New trim fields after moving `edge` by `delta` timeline frames.
     public func trimValues(edge: TrimEdge, delta: Int) -> (trimStart: Int, trimEnd: Int) {

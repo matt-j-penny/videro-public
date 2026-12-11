@@ -61,6 +61,10 @@ public enum ToolName: String, CaseIterable, Sendable {
     case updateText = "update_text"
     case addCaptions = "add_captions"
 
+    // Shapes
+    case addShapes = "add_shapes"
+    case updateShapes = "update_shapes"
+
     // Color & effects
     case applyColor = "apply_color"
     case applyEffect = "apply_effect"
@@ -107,7 +111,7 @@ public struct AgentTool: @unchecked Sendable {
 public enum SharedToolDefinitions {
     public static let all: [AgentTool] = [
         getTimeline, getMedia, splitClips, removeClips, moveClips, rippleDeleteRanges, setClipProperties, setKeyframes, manageMarkers,
-        undo, getTranscript, removeWords, removeSilence, checkCuts, tightenCuts, readSkill, addClips, insertClips, manageTracks, setProjectSettings, addTexts, updateText, addCaptions,
+        undo, getTranscript, removeWords, removeSilence, checkCuts, tightenCuts, readSkill, addClips, insertClips, manageTracks, setProjectSettings, addTexts, updateText, addCaptions, addShapes, updateShapes,
         importMedia, createTimeline, setActiveTimeline, manageClipLinks, swapClipMedia, copyClipSettings, applyLayout, setSpeedRamp,
         applyColor, applyEffect, setMasks, inspectColor, exportProject, manageExports,
     ]
@@ -693,6 +697,60 @@ public enum SharedToolDefinitions {
             required: []
         )
     )
+
+    public static let addShapes = AgentTool(
+        name: .addShapes,
+        description: "Adds rectangles, ellipses and lines as timeline clips, for building graphics out of editable parts: panels, cards, bars, dividers, rings, underlines, dots. Each shape is its own clip, so it can be moved, restyled, keyframed with set_keyframes (position, scale, rotation, opacity), blurred, masked and blended like any visual clip. Omit trackIndex on every entry to stack the shapes on new top tracks in the order given: later entries paint over earlier ones they share frames with, so list background first. Otherwise set trackIndex on every entry; that track's clips under the shape are overwritten. Positions and sizes are fractions of the canvas (0–1, origin top-left); a rectangle or ellipse with only width or only height is drawn square or circular in pixels. Put text on top with add_texts. Restyle later with update_shapes and move or resize with set_clip_properties transform. Unknown fields are rejected.",
+        inputSchema: objectSchema(
+            properties: [
+                "entries": [
+                    "type": "array",
+                    "description": "Shapes to add, bottom of the stack first.",
+                    "items": [
+                        "type": "object",
+                        "properties": mergedProperties([
+                            "kind": ["type": "string", "enum": ClipShape.Kind.allCases.map(\.rawValue), "description": "rectangle and ellipse are placed by x, y, width, height and rotation. line is placed by from, to and thickness."],
+                            "trackIndex": ["type": "integer", "description": "Existing video track. Omit on all entries to stack on new top tracks."],
+                            "startFrame": ["type": "integer", "description": "Timeline start frame."],
+                            "endFrame": ["type": "integer", "description": "Occupy timeline frames [startFrame, endFrame)."],
+                            "x": ["type": "number", "description": "Rectangle/ellipse centre, 0 left to 1 right. Default 0.5."],
+                            "y": ["type": "number", "description": "Rectangle/ellipse centre, 0 top to 1 bottom. Default 0.5."],
+                            "width": ["type": "number", "description": "Rectangle/ellipse width as a fraction of canvas width."],
+                            "height": ["type": "number", "description": "Rectangle/ellipse height as a fraction of canvas height."],
+                            "rotation": ["type": "number", "description": "Rectangle/ellipse clockwise degrees."],
+                            "from": ["type": "array", "items": ["type": "number"], "description": "Line start [x, y] in 0–1 canvas coordinates."],
+                            "to": ["type": "array", "items": ["type": "number"], "description": "Line end [x, y] in 0–1 canvas coordinates."],
+                            "thickness": ["type": "number", "description": "Line weight in 1080p canvas pixels; scales with output resolution. Default 8."],
+                            "opacity": ["type": "number", "minimum": 0, "maximum": 1],
+                        ], shapeStyleProperties()),
+                        "required": ["kind", "startFrame", "endFrame"],
+                    ],
+                ],
+            ],
+            required: ["entries"]
+        )
+    )
+
+    public static let updateShapes = AgentTool(
+        name: .updateShapes,
+        description: "Restyles shape clips made with add_shapes. A partial patch: omitted values stay unchanged, and the same patch applies to every clip in clipIds. Changes the look only; move, resize, rotate or fade a shape with set_clip_properties, and animate it with set_keyframes. A shape must keep a fill or a stroke. Unknown fields are rejected.",
+        inputSchema: objectSchema(
+            properties: mergedProperties([
+                "clipIds": ["type": "array", "items": ["type": "string"], "description": "Shape clip IDs."],
+                "kind": ["type": "string", "enum": ClipShape.Kind.allCases.map(\.rawValue), "description": "Swaps the drawn shape inside the same box. A line drops its stroke; an ellipse drops its corner radius."],
+            ], shapeStyleProperties()),
+            required: ["clipIds"]
+        )
+    )
+
+    private static func shapeStyleProperties() -> [String: [String: Any]] {
+        [
+            "fill": ["type": "string", "description": "Fill hex ('#RGB', '#RRGGBB' or '#RRGGBBAA'), or 'none' for an outline only. New shapes default to white. A line's colour."],
+            "stroke": ["type": "string", "description": "Outline hex, or 'none' to remove it. Rectangle and ellipse only; drawn inside the box."],
+            "strokeWidth": ["type": "number", "description": "Outline weight in 1080p canvas pixels; scales with output resolution. Default 4 when stroke is set."],
+            "cornerRadius": ["type": "number", "minimum": 0, "maximum": 1, "description": "0 square corners to 1 fully rounded ends (a pill). Rectangle and line only."],
+        ]
+    }
 
     public static let addCaptions = AgentTool(
         name: .addCaptions,

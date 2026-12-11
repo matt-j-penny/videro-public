@@ -280,19 +280,19 @@ public enum ClipPropertyTools {
         }
         if input.edgeRounding != nil || input.edgeSoftness != nil {
             let unsupported = targetClips.filter {
-                $0.value.mediaType == .audio || $0.value.mediaType == .text
+                $0.value.mediaType == .audio || $0.value.mediaType.isGenerated
             }.map(\.key).sorted()
             if !unsupported.isEmpty {
-                throw ToolError("edgeRounding and edgeSoftness only apply to non-text visual clips: \(unsupported.joined(separator: ", "))")
+                throw ToolError("edgeRounding and edgeSoftness only apply to visual clips backed by media or a nested timeline; round a shape with update_shapes cornerRadius: \(unsupported.joined(separator: ", "))")
             }
         }
         var crops: [String: Crop] = [:]
         if let parsedCrop = input.crop, parsedCrop.hasAnyField {
             let unsupported = targetClips.filter {
-                $0.value.mediaType == .audio || $0.value.mediaType == .text
+                $0.value.mediaType == .audio || $0.value.mediaType.isGenerated
             }.map(\.key).sorted()
             if !unsupported.isEmpty {
-                throw ToolError("crop only applies to non-text visual clips: \(unsupported.joined(separator: ", "))")
+                throw ToolError("crop only applies to visual clips backed by media or a nested timeline: \(unsupported.joined(separator: ", "))")
             }
             for id in clipIds {
                 guard let clip = targetClips[id] else { continue }

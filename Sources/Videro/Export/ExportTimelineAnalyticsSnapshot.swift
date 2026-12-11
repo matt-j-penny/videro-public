@@ -23,12 +23,12 @@ enum ExportTimelineAnalyticsSnapshot {
         mutating func clip(_ clip: Clip, fps: Int, timelineIds: [String: String]) -> Analytics.Payload? {
             guard clip.captionGroupId == nil else { return nil }
             let nested = clip.sourceClipType == .sequence
-            let assetId = nested || clip.mediaType == .text ? nil : assetId(for: clip.mediaRef, fallbackType: clip.sourceClipType)
+            let assetId = nested || clip.mediaType.isGenerated ? nil : assetId(for: clip.mediaRef, fallbackType: clip.sourceClipType)
             if assetId != nil {
                 switch clip.mediaType {
                 case .video, .image, .lottie, .template: visualClipCount += 1
                 case .audio: audioClipCount += 1
-                case .text, .sequence, .subtitle: break
+                case .text, .shape, .sequence, .subtitle: break
                 }
             }
 

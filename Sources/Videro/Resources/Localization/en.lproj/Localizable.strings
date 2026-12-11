@@ -46,6 +46,7 @@
 "Add Mask" = "Add Mask";
 "Add Point" = "Add Point";
 "Add Range to Chat" = "Add Range to Chat";
+"Add Shape" = "Add Shape";
 "Add Sound Effects" = "Add Sound Effects";
 "Add Sound Effects…" = "Add Sound Effects…";
 "Add Template…" = "Add Template…";
@@ -291,6 +292,7 @@
 "Cut" = "Cut";
 "Cut %@ s: %lld words and %lld pauses." = "Cut %@ s: %lld words and %lld pauses.";
 "Cut Out" = "Cut Out";
+"Cut Words" = "Cut Words";
 "Cut to the beat" = "Cut to the beat";
 "Cutting" = "Cutting";
 "Dark" = "Dark";
@@ -334,6 +336,7 @@
 "Detecting speech…" = "Detecting speech…";
 "Difference" = "Difference";
 "Dimensions" = "Dimensions";
+"Directions" = "Directions";
 "Directions can only be added before the storyboard is created." = "Directions can only be added before the storyboard is created.";
 "Discard" = "Discard";
 "Discard Changes" = "Discard Changes";
@@ -514,6 +517,7 @@
 "Keeps this much audio before and after detected speech." = "Keeps this much audio before and after detected speech.";
 "Keyboard Shortcuts" = "Keyboard Shortcuts";
 "Keyframes" = "Keyframes";
+"Kind" = "Kind";
 "LUTs" = "LUTs";
 "Language" = "Language";
 "Language for the editor UI" = "Language for the editor UI";
@@ -530,6 +534,7 @@
 "Light" = "Light";
 "Light appearance" = "Light appearance";
 "Lighten" = "Lighten";
+"Line" = "Line";
 "Line Spacing" = "Line Spacing";
 "Linear" = "Linear";
 "Link" = "Link";
@@ -780,6 +785,7 @@
 "Rename Skill" = "Rename Skill";
 "Rename Track" = "Rename Track";
 "Rendering" = "Rendering";
+"Rendering graphic…" = "Rendering graphic…";
 "Rendering…" = "Rendering…";
 "Reset All" = "Reset All";
 "Reset Clipping Indicators" = "Reset Clipping Indicators";
@@ -843,6 +849,7 @@
 "Screen and audio are saved as separate clips that start together." = "Screen and audio are saved as separate clips that start together.";
 "Screen, camera and audio are saved as separate clips that start together." = "Screen, camera and audio are saved as separate clips that start together.";
 "Screenshot a frame" = "Screenshot a frame";
+"Script" = "Script";
 "Scroll Horizontally" = "Scroll Horizontally";
 "Scroll to latest" = "Scroll to latest";
 "Search" = "Search";
@@ -860,6 +867,7 @@
 "Select media files or folders to import" = "Select media files or folders to import";
 "Select spoken words." = "Select spoken words.";
 "Select the timeline to add a marker." = "Select the timeline to add a marker.";
+"Select the words you don't want and press Delete to cut them from the timeline. Then continue to directions." = "Select the words you don't want and press Delete to cut them from the timeline. Then continue to directions.";
 "Select words in the transcript, then describe the graphic you want there, choose a template, or both. Without directions, the agent plans every graphic itself." = "Select words in the transcript, then describe the graphic you want there, choose a template, or both. Without directions, the agent plans every graphic itself.";
 "Select words in the transcript." = "Select words in the transcript.";
 "Selected" = "Selected";
@@ -881,6 +889,7 @@
 "Setup instructions" = "Setup instructions";
 "Shadow" = "Shadow";
 "Shadows" = "Shadows";
+"Shape" = "Shape";
 "Share usage data" = "Share usage data";
 "Sharpen" = "Sharpen";
 "Shortcuts" = "Shortcuts";
@@ -915,6 +924,7 @@
 "Sound Effects Pack" = "Sound Effects Pack";
 "Sound effects the AI agent should use, and when. Add WAV, AIFF, MP3, M4A or any other audio file." = "Sound effects the AI agent should use, and when. Add WAV, AIFF, MP3, M4A or any other audio file.";
 "Source" = "Source";
+"Space Out Lines" = "Space Out Lines";
 "Speech Padding" = "Speech Padding";
 "Speech is detected on-device in the background. Dims quiet, speech-free spans on timeline waveforms." = "Speech is detected on-device in the background. Dims quiet, speech-free spans on timeline waveforms.";
 "Speed" = "Speed";
@@ -930,6 +940,7 @@
 "Starts %@s into the group's clock; matched the master with %@%% confidence." = "Starts %@s into the group's clock; matched the master with %@%% confidence.";
 "Status Filter" = "Status Filter";
 "Status: %@" = "Status: %@";
+"Step" = "Step";
 "Step %lld of %lld" = "Step %lld of %lld";
 "Step Backward" = "Step Backward";
 "Step Forward" = "Step Forward";
@@ -942,6 +953,8 @@
 "Streaming through your Anthropic API key (BYOK)" = "Streaming through your Anthropic API key (BYOK)";
 "Streaming through your OpenAI API key (BYOK)" = "Streaming through your OpenAI API key (BYOK)";
 "Strikethrough" = "Strikethrough";
+"Stroke" = "Stroke";
+"Stroke Width" = "Stroke Width";
 "Style" = "Style";
 "Subscriptions" = "Subscriptions";
 "Subtitle" = "Subtitle";
@@ -985,8 +998,10 @@
 "The selected model refused this request. Revise the prompt and try again." = "The selected model refused this request. Revise the prompt and try again.";
 "The selected projects will be moved to the Trash." = "The selected projects will be moved to the Trash.";
 "The timeline changed during the rough cut. Run it again." = "The timeline changed during the rough cut. Run it again.";
+"The timeline changed. Select the words again." = "The timeline changed. Select the words again.";
 "The timeline has no transcript yet." = "The timeline has no transcript yet.";
 "The timeline settings changed. Close this sheet and try again." = "The timeline settings changed. Close this sheet and try again.";
+"The transcript changed. Select the words again." = "The transcript changed. Select the words again.";
 "The words here changed. Remove this direction and mark the passage again." = "The words here changed. Remove this direction and mark the passage again.";
 "Theme" = "Theme";
 "There are no spoken words on this timeline." = "There are no spoken words on this timeline.";

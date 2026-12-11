@@ -403,10 +403,12 @@ struct InspectorView: View {
 
     @ViewBuilder
     private func videoTabContent(clips: [Clip], audioClips: [Clip]) -> some View {
-        transformSection(clips: clips)
-        imageAdjustmentSection(clips: clips)
+        let shapesOnly = !clips.isEmpty && clips.allSatisfy { $0.mediaType == .shape }
+        if shapesOnly { ShapeSection(clips: clips) }
+        transformSection(clips: clips, showsCrop: !shapesOnly)
+        if !shapesOnly { imageAdjustmentSection(clips: clips) }
         if clips.count == 1 { MasksSection(clip: clips[0]) }
-        speedSection(clips: (clips + audioClips).filter(\.supportsRetiming))
+        speedSection(clips: (clips + audioClips).filter { $0.supportsRetiming && $0.mediaType != .shape })
     }
 
     @ViewBuilder
@@ -453,7 +455,7 @@ struct InspectorView: View {
     // MARK: - Transform Section
 
     @ViewBuilder
-    private func transformSection(clips: [Clip]) -> some View {
+    private func transformSection(clips: [Clip], showsCrop: Bool) -> some View {
         EditorPanelGroup(
             L10n.string("Transform"),
             isExpanded: $transformExpanded,
@@ -472,11 +474,11 @@ struct InspectorView: View {
                 }
             }
         ) {
-            transformRows(clips: clips, spacing: AppTheme.Spacing.smMd)
+            transformRows(clips: clips, showsCrop: showsCrop, spacing: AppTheme.Spacing.smMd)
         }
     }
 
-    private func transformRows(clips: [Clip], spacing: CGFloat) -> some View {
+    private func transformRows(clips: [Clip], showsCrop: Bool, spacing: CGFloat) -> some View {
         let single = clips.count == 1 ? clips.first : nil
         return VStack(alignment: .leading, spacing: spacing) {
             animatableRow(
@@ -526,8 +528,10 @@ struct InspectorView: View {
                     }
                 }
             )
-            cropRow(single: single)
-                .propertyClipboardMenu(clips: clips, property: .crop)
+            if showsCrop {
+                cropRow(single: single)
+                    .propertyClipboardMenu(clips: clips, property: .crop)
+            }
             flipRow(clips: clips)
             blendRow(clips: clips)
         }

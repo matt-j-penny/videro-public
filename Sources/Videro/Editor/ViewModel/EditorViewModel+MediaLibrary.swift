@@ -374,6 +374,9 @@ extension EditorViewModel {
                 .replacingOccurrences(of: "\n", with: " ")
                 .replacingOccurrences(of: "\r", with: " ")
         }
+        if clip.mediaType == .shape {
+            return L10n.string(key: (clip.shape?.kind ?? .rectangle).displayName)
+        }
         if let asset = mediaAssetsById[clip.mediaRef], asset.isGenerating {
             return asset.name
         }
@@ -540,7 +543,7 @@ extension EditorViewModel {
             mediaVisualCache.generateWaveform(for: asset)
         case .image:
             mediaVisualCache.generateImageThumbnail(for: asset)
-        case .text, .lottie, .template, .sequence, .subtitle:
+        case .text, .shape, .lottie, .template, .sequence, .subtitle:
             break
         }
     }
@@ -596,6 +599,24 @@ extension EditorViewModel {
             sortClips(trackIndex: trackIdx)
         }
         selectedClipIds = [clipId]
+        return clipId
+    }
+
+    @discardableResult
+    func addShapeClip(kind: ClipShape.Kind) -> String? {
+        let spec = ShapeClipSpec(
+            trackIndex: 0,
+            startFrame: max(0, currentFrame),
+            durationFrames: max(1, secondsToFrame(seconds: Defaults.textDurationSeconds, fps: timeline.fps)),
+            shape: ClipShape(kind: kind),
+            transform: ClipShape.defaultTransform(
+                kind: kind, canvasWidth: Double(timeline.width), canvasHeight: Double(timeline.height))
+        )
+        var clipId: String?
+        withTimelineSwap(actionName: "Add Shape") {
+            clipId = timeline.placeShapeClipsOnNewTracks([spec]).first
+        }
+        if let clipId { selectedClipIds = [clipId] }
         return clipId
     }
 }

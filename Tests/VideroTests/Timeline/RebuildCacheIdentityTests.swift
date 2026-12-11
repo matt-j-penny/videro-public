@@ -16,7 +16,7 @@ struct RebuildCacheIdentityTests {
     }
 
     @Test func strippingRemovesTextClipsFromAllTracks() {
-        let stripped = timeline().strippingTextClips()
+        let stripped = timeline().strippingGeneratedClips()
         #expect(stripped.tracks.flatMap(\.clips).allSatisfy { $0.mediaType != .text })
         #expect(stripped.tracks.flatMap(\.clips).count == 2)
     }
@@ -31,7 +31,7 @@ struct RebuildCacheIdentityTests {
         clip.transform.centerY = 0.2
         edited.tracks[0].clips[1] = clip
 
-        #expect(edited.strippingTextClips() == base.strippingTextClips())
+        #expect(edited.strippingGeneratedClips() == base.strippingGeneratedClips())
         #expect(edited.totalFrames == base.totalFrames)
     }
 
@@ -40,7 +40,7 @@ struct RebuildCacheIdentityTests {
         var edited = base
         edited.tracks[0].clips[0].durationFrames = 50
 
-        #expect(edited.strippingTextClips() != base.strippingTextClips())
+        #expect(edited.strippingGeneratedClips() != base.strippingGeneratedClips())
     }
 
     @Test func captionExtendingDurationChangesTotalFrames() {
@@ -48,7 +48,7 @@ struct RebuildCacheIdentityTests {
         var edited = base
         edited.tracks[0].clips[1].startFrame = 200
 
-        #expect(edited.strippingTextClips() == base.strippingTextClips())
+        #expect(edited.strippingGeneratedClips() == base.strippingGeneratedClips())
         #expect(edited.totalFrames != base.totalFrames)
     }
 }

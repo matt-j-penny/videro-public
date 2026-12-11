@@ -383,6 +383,8 @@ final class ToolExecutor {
         case .redo:          return try redo(editor)
         case .addTexts:      return try addTexts(editor, args)
         case .updateText:    return try updateText(editor, args)
+        case .addShapes:     return apply(try ShapeTools.addShapes(editor.agentProjectState, args), to: editor)
+        case .updateShapes:  return try updateShapes(editor, args)
         case .addCaptions:   return try await addCaptions(editor, args)
         case .exportProject: return try await exportProject(editor, args)
         case .manageExports: return try manageExports(editor, args)

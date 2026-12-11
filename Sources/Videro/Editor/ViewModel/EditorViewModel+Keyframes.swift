@@ -299,7 +299,7 @@ extension EditorViewModel {
             clip.setTextScale(newScale, at: activeFrame)
             return
         }
-        clip.setScale(newScale, at: activeFrame, canvasAspect: mediaCanvasAspect(for: clip) ?? 1.0)
+        clip.setScale(newScale, at: activeFrame, canvasAspect: clip.shapeBoxAspect ?? mediaCanvasAspect(for: clip) ?? 1.0)
     }
 
     func applyTransform(clipId: String, newTransform: Transform) {

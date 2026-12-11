@@ -63,7 +63,7 @@ extension ToolExecutor {
         case .lottie: return try await readLottie(asset: asset, args: args)
         case .template: return try await readTemplate(asset: asset, args: args, clip: mapping?.clip)
         case .subtitle: return try await readSubtitle(asset: asset)
-        case .text: throw ToolError("Text clips are not stored as media assets.")
+        case .text, .shape: throw ToolError("Text and shape clips are not stored as media assets.")
         case .sequence: throw ToolError("Sequences are timelines, not media assets. Use get_timeline.")
         }
     }

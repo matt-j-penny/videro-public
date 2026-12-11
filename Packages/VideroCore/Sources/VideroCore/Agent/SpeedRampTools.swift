@@ -27,7 +27,7 @@ public enum SpeedRampTools {
         }
         for id in clipIds {
             guard let clip = project.timeline.clip(id: id) else { throw ToolError("Clip not found: \(id)") }
-            guard clip.supportsRetiming, clip.mediaType != .text, clip.mediaType != .image else {
+            guard clip.supportsRetiming, !clip.hasUnboundedSource else {
                 throw ToolError("Clip \(id) can't be retimed; speed ramps need a video or audio clip.")
             }
             guard clip.multicamGroupId == nil else {

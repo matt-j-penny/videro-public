@@ -641,7 +641,7 @@ extension ClipType {
         case .audio: AppTheme.TrackColor.audio
         case .image: AppTheme.TrackColor.image
         case .text: AppTheme.TrackColor.text
-        case .lottie, .template: AppTheme.TrackColor.lottie
+        case .shape, .lottie, .template: AppTheme.TrackColor.lottie
         case .sequence: AppTheme.TrackColor.sequence
         case .subtitle: AppTheme.TrackColor.text
         }
