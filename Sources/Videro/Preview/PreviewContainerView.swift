@@ -492,7 +492,7 @@ struct PreviewContainerView: View {
         let hasOffline = !editor.offlineMediaRefs.isEmpty
             || !editor.unprocessableMediaRefs.isEmpty
             || !editor.missingMediaRefs.isEmpty
-        let hasGenerating = editor.mediaAssets.contains(where: \.isGenerating)
+        let hasGenerating = editor.mediaAssets.contains(where: \.isGenerating) || !editor.renderingMediaRefs.isEmpty
         guard hasOffline || hasGenerating else { return .none }
         let frame = editor.playheadState.timelineFrame
         var offline: Clip?
@@ -502,6 +502,8 @@ struct PreviewContainerView: View {
                 guard clip.contains(timelineFrame: frame), clip.opacityAt(frame: frame) > 0.01 else { continue }
                 if let asset = generatingAsset(for: clip) {
                     generatingLabel = generatingLabel ?? asset.generatingLabel
+                } else if editor.renderingMediaRefs.contains(clip.mediaRef) {
+                    generatingLabel = generatingLabel ?? L10n.string("Rendering graphic…")
                 } else if editor.isMediaOffline(clip.mediaRef) {
                     offline = offline ?? clip
                 } else {

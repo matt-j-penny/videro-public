@@ -25,6 +25,8 @@ struct CompositionResult {
     let clipTransforms: [String: CGAffineTransform]
     let offlineMediaRefs: Set<String>
     let unprocessableMediaRefs: Set<String>
+    /// Template clips left out because their graphic hasn't rendered yet.
+    let unrenderedMediaRefs: Set<String>
 }
 
 /// Builds an AVFoundation composition from a Timeline.
@@ -32,6 +34,12 @@ enum CompositionBuilder {
 
     /// One algorithm for preview, scrub, and every export, so speed-changed audio lands on the same samples everywhere.
     static let audioTimePitchAlgorithm: AVAudioTimePitchAlgorithm = .timeDomain
+
+    /// Whether a build waits for template graphics to render, or leaves out those not rendered yet.
+    enum TemplateRenders: Sendable {
+        case wait
+        case renderedOnly
+    }
 
     struct InvalidTimelineError: LocalizedError {
         let reason: String
@@ -45,6 +53,7 @@ enum CompositionBuilder {
         resolveTimeline: @escaping @Sendable (String) -> Timeline? = { _ in nil },
         missingMediaRefs: Set<String> = [],
         renderSize: CGSize,
+        templateRenders: TemplateRenders = .wait,
         makeAsset: @escaping @Sendable (URL) -> AVURLAsset = { AVURLAsset(url: $0) },
         loadTracks: @escaping @Sendable (AVURLAsset, AVMediaType) async throws -> [AVAssetTrack] = {
             try await $0.loadTracks(withMediaType: $1)
@@ -63,6 +72,7 @@ enum CompositionBuilder {
             resolveSourceSize: resolveSourceSize,
             resolveTimeline: resolveTimeline,
             missingMediaRefs: missingMediaRefs,
+            templateRenders: templateRenders,
             makeAsset: makeAsset,
             loadTracks: loadTracks
         )
@@ -114,7 +124,8 @@ enum CompositionBuilder {
             clipNaturalSizes: ctx.clipNaturalSizes,
             clipTransforms: ctx.clipTransforms,
             offlineMediaRefs: ctx.offlineMediaRefs,
-            unprocessableMediaRefs: ctx.unprocessableMediaRefs
+            unprocessableMediaRefs: ctx.unprocessableMediaRefs,
+            unrenderedMediaRefs: ctx.unrenderedMediaRefs
         )
     }
 
@@ -127,6 +138,7 @@ enum CompositionBuilder {
         let resolveSourceSize: @Sendable (String) -> CGSize?
         let resolveTimeline: @Sendable (String) -> Timeline?
         let missingMediaRefs: Set<String>
+        let templateRenders: TemplateRenders
         let makeAsset: @Sendable (URL) -> AVURLAsset
         let loadTracks: @Sendable (AVURLAsset, AVMediaType) async throws -> [AVAssetTrack]
         var trackMappings: [TrackMapping] = []
@@ -134,6 +146,7 @@ enum CompositionBuilder {
         var clipTransforms: [String: CGAffineTransform] = [:]
         var offlineMediaRefs: Set<String> = []
         var unprocessableMediaRefs: Set<String> = []
+        var unrenderedMediaRefs: Set<String> = []
         var sourceAssetsByURL: [URL: AVURLAsset] = [:]
         var trackLoadOutcomes: [TrackLoadKey: LoadOutcome] = [:]
         var loadOutcomesByMedia: [MediaLoadKey: LoadOutcome] = [:]
@@ -146,6 +159,7 @@ enum CompositionBuilder {
             resolveSourceSize: @escaping @Sendable (String) -> CGSize?,
             resolveTimeline: @escaping @Sendable (String) -> Timeline?,
             missingMediaRefs: Set<String>,
+            templateRenders: TemplateRenders,
             makeAsset: @escaping @Sendable (URL) -> AVURLAsset,
             loadTracks: @escaping @Sendable (AVURLAsset, AVMediaType) async throws -> [AVAssetTrack]
         ) {
@@ -156,6 +170,7 @@ enum CompositionBuilder {
             self.resolveSourceSize = resolveSourceSize
             self.resolveTimeline = resolveTimeline
             self.missingMediaRefs = missingMediaRefs
+            self.templateRenders = templateRenders
             self.makeAsset = makeAsset
             self.loadTracks = loadTracks
         }
@@ -211,7 +226,15 @@ enum CompositionBuilder {
                 do {
                     let html: String
                     if let page = clip.templatePage { html = page } else { html = try await TemplatePageFile.read(resolvedURL) }
-                    mediaURL = try await TemplateVideoGenerator.video(page: html, fileURL: resolvedURL)
+                    switch templateRenders {
+                    case .wait:
+                        mediaURL = try await TemplateVideoGenerator.video(page: html, fileURL: resolvedURL)
+                    case .renderedOnly:
+                        guard let rendered = await TemplateVideoGenerator.renderedVideo(page: html, fileURL: resolvedURL) else {
+                            return .unrendered
+                        }
+                        mediaURL = rendered
+                    }
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch {
@@ -278,6 +301,7 @@ enum CompositionBuilder {
             case .loaded(let asset, let track): source = (asset, track)
             case .offline: ctx.offlineMediaRefs.insert(clip.mediaRef); continue
             case .unprocessable: ctx.unprocessableMediaRefs.insert(clip.mediaRef); continue
+            case .unrendered: ctx.unrenderedMediaRefs.insert(clip.mediaRef); continue
             }
             if compTrack == nil {
                 compTrack = ctx.composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
@@ -334,6 +358,7 @@ enum CompositionBuilder {
             case .loaded(let asset, let track): source = (asset, track)
             case .offline: ctx.offlineMediaRefs.insert(clip.mediaRef); continue
             case .unprocessable: ctx.unprocessableMediaRefs.insert(clip.mediaRef); continue
+            case .unrendered: ctx.unrenderedMediaRefs.insert(clip.mediaRef); continue
             }
             if compTrack == nil {
                 compTrack = ctx.composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
@@ -404,6 +429,7 @@ enum CompositionBuilder {
         case loaded(asset: AVURLAsset, track: AVAssetTrack)
         case offline
         case unprocessable
+        case unrendered
     }
 
     private struct MediaLoadKey: Hashable {

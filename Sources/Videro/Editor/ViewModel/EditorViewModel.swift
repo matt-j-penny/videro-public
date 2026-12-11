@@ -180,6 +180,8 @@ final class EditorViewModel {
     private(set) var mediaAssetsById: [String: MediaAsset] = [:]
     var offlineMediaRefs: Set<String> = []
     var unprocessableMediaRefs: Set<String> = []
+    /// Template graphics the preview is still rendering.
+    var renderingMediaRefs: Set<String> = []
     var missingMediaRefs: Set<String> = []
     @ObservationIgnored var missingMediaRefreshTask: Task<Void, Never>?
     let mediaVisualCache = MediaVisualCache()

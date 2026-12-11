@@ -27,6 +27,7 @@ final class VideoEngine {
     private var timeObserver: Any?
     private var playbackEndObserver: NSObjectProtocol?
     private(set) var rebuildTask: Task<Void, Never>?
+    private var templateRenderTask: Task<Void, Never>?
     private var rebuildGeneration = 0
     private var visualRefreshGeneration = 0
     private(set) var sourcePreviewTask: Task<Void, Never>?
@@ -361,55 +362,67 @@ final class VideoEngine {
         }
 
         let snapshot = involvedTimelines[0]
-        rebuildTask = Task {
-            let result: CompositionResult
+        func build(_ templateRenders: CompositionBuilder.TemplateRenders) async -> CompositionResult? {
             do {
-                result = try await CompositionBuilder.build(
+                return try await CompositionBuilder.build(
                     timeline: snapshot,
                     resolveURL: { mediaURLs[$0] },
                     resolveSourceSize: { assetSizes[$0] },
                     resolveTimeline: resolveTimeline,
                     missingMediaRefs: missingMediaRefs,
-                    renderSize: CGSize(width: snapshot.width, height: snapshot.height)
+                    renderSize: CGSize(width: snapshot.width, height: snapshot.height),
+                    templateRenders: templateRenders
                 )
             } catch {
-                guard generation == rebuildGeneration else { return }
-                rebuildTask = nil
-                if !Task.isCancelled {
+                if !Task.isCancelled, generation == rebuildGeneration {
                     Log.preview.error("rebuild failed: \(error.localizedDescription)")
                 }
-                return
+                return nil
             }
+        }
 
-            guard generation == rebuildGeneration,
-                  !Task.isCancelled,
-                  editor.activePreviewTab == .timeline,
-                  editor.timeline.id == timelineId else { return }
-
+        func commit(_ result: CompositionResult) {
             let useCurrentVisuals = startingVisualRefreshGeneration != visualRefreshGeneration
-            let appliedTimelineResolver = useCurrentVisuals ? editor.timelineResolver() : resolveTimeline
             let correctiveVisuals = useCurrentVisuals
                 ? CompositionBuilder.buildVisuals(
                     timeline: editor.timeline,
                     trackMappings: result.trackMappings,
                     clipNaturalSizes: result.clipNaturalSizes,
                     clipTransforms: result.clipTransforms,
-                    resolveTimeline: appliedTimelineResolver,
+                    resolveTimeline: editor.timelineResolver(),
                     compositionDuration: result.composition.duration,
                     renderSize: CGSize(width: editor.timeline.width, height: editor.timeline.height)
                 )
                 : nil
-
-            rebuildTask = nil
-            if result.offlineMediaRefs.isEmpty && result.unprocessableMediaRefs.isEmpty {
+            if result.offlineMediaRefs.isEmpty && result.unprocessableMediaRefs.isEmpty && result.unrenderedMediaRefs.isEmpty {
                 compositionCache[timelineId] = (inputs, result)
             }
             compositionCache = compositionCache.filter { editor.openTimelineIds.contains($0.key) }
-            apply(
-                result,
-                editor: editor,
-                visuals: correctiveVisuals
-            )
+            apply(result, editor: editor, visuals: correctiveVisuals)
+        }
+
+        func isCurrent() -> Bool {
+            generation == rebuildGeneration
+                && !Task.isCancelled
+                && editor.activePreviewTab == .timeline
+                && editor.timeline.id == timelineId
+        }
+
+        // Plays at once with the graphics already rendered; the rest join when their renders finish.
+        rebuildTask = Task {
+            let result = await build(.renderedOnly)
+            guard generation == rebuildGeneration else { return }
+            rebuildTask = nil
+            guard let result, isCurrent() else { return }
+            commit(result)
+            guard !result.unrenderedMediaRefs.isEmpty else { return }
+            templateRenderTask = Task {
+                let rendered = await build(.wait)
+                guard generation == rebuildGeneration else { return }
+                templateRenderTask = nil
+                guard let rendered, isCurrent() else { return }
+                commit(rendered)
+            }
         }
     }
 
@@ -418,6 +431,8 @@ final class VideoEngine {
         rebuildGeneration &+= 1
         rebuildTask?.cancel()
         rebuildTask = nil
+        templateRenderTask?.cancel()
+        templateRenderTask = nil
         return rebuildGeneration
     }
 
@@ -438,6 +453,7 @@ final class VideoEngine {
         compositionDuration = result.composition.duration
         editor.offlineMediaRefs = result.offlineMediaRefs
         editor.unprocessableMediaRefs = result.unprocessableMediaRefs
+        editor.renderingMediaRefs = result.unrenderedMediaRefs
 
         let appliedVisuals = visuals ?? (
             audioMix: result.audioMix,

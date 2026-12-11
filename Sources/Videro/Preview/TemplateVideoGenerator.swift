@@ -39,9 +39,9 @@ enum TemplateVideoGenerator {
     static func video(page html: String, fileURL: URL) async throws -> URL {
         let key = cacheKey(html, fileURL: fileURL)
         if let running = renders[key] { return try await running.value }
-        let output = cache.directory.appendingPathComponent("\(key).mov")
+        let output = outputURL(forKey: key)
         let task = Task<URL, Error> {
-            if await TemplatePageFile.exists(output) { return output }
+            if await TemplatePageFile.isRendered(output) { return output }
             try await renderGate.wait()
             defer { Task { await renderGate.signal() } }
             try await render(TemplatePage(html: html), fileURL: fileURL, to: output)
@@ -55,6 +55,12 @@ enum TemplateVideoGenerator {
             Log.preview.error("template render failed file=\(fileURL.lastPathComponent): \(Log.detail(error))")
             throw error
         }
+    }
+
+    /// The rendered video of `html` if it is already on disk, without rendering it.
+    static func renderedVideo(page html: String, fileURL: URL) async -> URL? {
+        let output = outputURL(forKey: cacheKey(html, fileURL: fileURL))
+        return await TemplatePageFile.isRendered(output) ? output : nil
     }
 
     /// Frames of the page at each of `seconds`, without rendering the whole video.
@@ -104,6 +110,10 @@ enum TemplateVideoGenerator {
         let library = try await MotionTemplateCatalog.shared.load()
         guard let template = library.template(id: id) else { throw RenderError.templateMissing(id) }
         return (library.root(for: template), library.pageURL(for: template))
+    }
+
+    private static func outputURL(forKey key: String) -> URL {
+        cache.directory.appendingPathComponent("\(key).mov")
     }
 
     /// A page from no library template also depends on the folder it sits in.
@@ -351,9 +361,15 @@ enum TemplatePageFile {
         try String(contentsOf: url, encoding: .utf8)
     }
 
+    /// Marks a render used when present: macOS doesn't update access dates on read, and the launch trim evicts by them.
     @concurrent
-    static func exists(_ url: URL) async -> Bool {
-        FileManager.default.fileExists(atPath: url.path)
+    static func isRendered(_ url: URL) async -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        var values = URLResourceValues()
+        values.contentAccessDate = .now
+        var marked = url
+        try? marked.setResourceValues(values)
+        return true
     }
 
     /// The cache folder can be deleted while Videro runs, and the movie writer can't create it.
