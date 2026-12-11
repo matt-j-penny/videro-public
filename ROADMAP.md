@@ -29,6 +29,7 @@ These are the next things to work on, in this order.
 
 ## Done
 
+- **Agent edits stay with their project and timeline.** Sessions stay bound when you switch windows or timelines. If the session target becomes unavailable, the agent refuses the edit.
 - **Record clicks in screen recordings.** Screen recordings save when and where each click happened, and the agent sees them in inspect_media so it knows where to zoom.
 - **Your own templates.** The agent can save, list and rename your own motion templates, and Edit Details… in the Templates tab names them and says when to use them.
 - **Any file in the chat.** Drop, paste or attach any file in the side chat. Media is imported; PDFs, Word documents and text files are read and sent to the agent.
