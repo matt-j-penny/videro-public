@@ -6,12 +6,16 @@ enum ExportError: LocalizedError {
     case unsupportedPreset
     case invalidFormat
     case xmlEncodingFailed
+    case stalled
+    case audioMixdownFailed
 
     var errorDescription: String? {
         switch self {
         case .unsupportedPreset: "Export preset not supported on this system"
         case .invalidFormat: "Invalid export format"
         case .xmlEncodingFailed: "Couldn't encode the timeline as XML"
+        case .stalled: "Export stopped responding"
+        case .audioMixdownFailed: "Couldn't mix the timeline audio"
         }
     }
 }
@@ -122,11 +126,8 @@ final class ExportService {
     var onProgressChange: ((Double) -> Void)?
     private var activeCancellation: (() -> Void)?
 
-    private enum SessionObservationPhase {
-        case pending
-        case started
-        case ended
-    }
+    /// No progress for this long means AVFoundation has hung; long enough for the file to finalize at 100%.
+    static let stallTimeout: Duration = .seconds(120)
 
     @discardableResult
     func cancel() -> Bool {
@@ -237,44 +238,20 @@ final class ExportService {
                 format: format, resolution: resolution,
                 missingMediaRefs: missingMediaRefs
             )
-            let session = prepared.session
+            defer { if let mixURL = prepared.audioMixURL { Task { await ExportAudioMixdown.removeFile(at: mixURL) } } }
             guard let fileType = format.utType else { throw ExportError.invalidFormat }
-            nonisolated(unsafe) let unsafeSession = session
+            nonisolated(unsafe) let unsafeSession = prepared.session
             failureStage = "exporting"
             try await withStagedOutput(to: outputURL, onCommit: { failureStage = "committing" }) { stagingURL in
-                var observationPhase = SessionObservationPhase.pending
-                let stateTask = Task { @MainActor in
-                    defer { observationPhase = .ended }
-                    for await state in unsafeSession.states(updateInterval: 0.2) {
-                        switch state {
-                        case .pending:
-                            break
-                        case .waiting:
-                            observationPhase = .started
-                        case .exporting(let progress):
-                            observationPhase = .started
-                            setProgress(progress.fractionCompleted)
-                        @unknown default:
-                            break
-                        }
-                    }
-                }
-                defer { stateTask.cancel() }
-
                 let exportTask = Task { @MainActor in
-                    try await session.export(to: stagingURL, as: fileType)
+                    try await ExportSessionRunner.run(
+                        unsafeSession, to: stagingURL, as: fileType, stallTimeout: Self.stallTimeout,
+                        onProgress: { [weak self] p in Task { @MainActor in self?.setProgress(p) } }
+                    )
                 }
+                activeCancellation = { exportTask.cancel() }
+                setPhase(.exporting)
                 try await withTaskCancellationHandler {
-                    while observationPhase == .pending {
-                        try Task.checkCancellation()
-                        await Task.yield()
-                    }
-                    let canCancelSession = observationPhase == .started
-                    activeCancellation = {
-                        exportTask.cancel()
-                        if canCancelSession { unsafeSession.cancelExport() }
-                    }
-                    setPhase(.exporting)
                     try await exportTask.value
                 } onCancel: {
                     exportTask.cancel()
@@ -336,7 +313,9 @@ final class ExportService {
         func has(_ domain: String, _ code: Int) -> Bool {
             chain.contains { $0.domain == domain && $0.code == code }
         }
-        let reason = if has(AVFoundationErrorDomain, -11801) {
+        let reason = if case ExportError.stalled = error {
+            "stalled"
+        } else if has(AVFoundationErrorDomain, -11801) {
             "out_of_memory"
         } else if has(AVFoundationErrorDomain, -11821) {
             "media_decode"
@@ -446,12 +425,13 @@ final class ExportService {
                 renderSize: renderSize
             )
             try checkCancellation()
+            let audioMixURL = try await ExportAudioMixdown.replaceAudio(in: result.composition, audioMix: result.audioMix)
+            defer { if let audioMixURL { Task { await ExportAudioMixdown.removeFile(at: audioMixURL) } } }
             try await withStagedOutput(to: outputURL) { stagingURL in
                 Log.export.notice("hdr export start size=\(Int(renderSize.width))x\(Int(renderSize.height)) url=\(outputURL.lastPathComponent)")
                 let inputs = HDRVideoExporter.Inputs(
                     composition: result.composition,
-                    videoComposition: result.videoComposition,
-                    audioMix: result.audioMix
+                    videoComposition: result.videoComposition
                 )
                 setPhase(.exporting)
                 try await HDRVideoExporter.export(
@@ -561,7 +541,7 @@ final class ExportService {
         format: ExportFormat,
         resolution: ExportResolution,
         missingMediaRefs: Set<String>
-    ) async throws -> (session: AVAssetExportSession, result: CompositionResult, renderSize: CGSize) {
+    ) async throws -> (session: AVAssetExportSession, result: CompositionResult, renderSize: CGSize, audioMixURL: URL?) {
         let timelineCanvas = CGSize(width: timeline.width, height: timeline.height)
         let renderSize = resolution.renderSize(for: timelineCanvas)
         let mediaURLs = resolver.expectedURLMap()
@@ -589,15 +569,15 @@ final class ExportService {
             renderSize: renderSize
         )
         try Task.checkCancellation()
+        let audioMixURL = try await ExportAudioMixdown.replaceAudio(in: result.composition, audioMix: result.audioMix)
 
         let presetName = exportPresetName(format: format, resolution: resolution)
         guard let session = AVAssetExportSession(asset: result.composition, presetName: presetName) else {
+            if let audioMixURL { await ExportAudioMixdown.removeFile(at: audioMixURL) }
             throw ExportError.unsupportedPreset
         }
-        session.audioMix = result.audioMix
-        session.audioTimePitchAlgorithm = CompositionBuilder.audioTimePitchAlgorithm
         session.videoComposition = result.videoComposition
-        return (session, result, renderSize)
+        return (session, result, renderSize, audioMixURL)
     }
 
     // MARK: - Export preset mapping

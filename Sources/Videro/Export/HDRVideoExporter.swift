@@ -48,7 +48,6 @@ enum HDRVideoExporter {
     struct Inputs: @unchecked Sendable {
         let composition: AVComposition
         let videoComposition: AVVideoComposition
-        let audioMix: AVAudioMix?
     }
 
     static func export(
@@ -62,7 +61,6 @@ enum HDRVideoExporter {
         try Task.checkCancellation()
         let composition = inputs.composition
         let videoComposition = inputs.videoComposition
-        let audioMix = inputs.audioMix
         let videoTracks = try await composition.loadTracks(withMediaType: .video)
         guard !videoTracks.isEmpty else { throw HDRExportError(reason: "no video tracks") }
         let totalSeconds = try await composition.load(.duration).seconds
@@ -100,8 +98,6 @@ enum HDRVideoExporter {
                 AVNumberOfChannelsKey: 2,
                 AVSampleRateKey: 48000,
             ])
-            out.audioMix = audioMix
-            out.audioTimePitchAlgorithm = CompositionBuilder.audioTimePitchAlgorithm
             let aIn = AVAssetWriterInput(mediaType: .audio, outputSettings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVNumberOfChannelsKey: 2,
